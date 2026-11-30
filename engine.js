@@ -36,7 +36,7 @@ const poisson = l => { let L = Math.exp(-Math.max(0, l)), k = 0, p = 1; do { k++
 let G = null;
 let POOL = {};
 let REALCAP = {};       // each team's real dead money and cap space by year (data.json "realCap")          // college players for the future draft boards (data.json "pool"), kept out of the save file
-function attachData(DATA) { POOL = (DATA && DATA.pool) || {}; REALCAP = (DATA && DATA.realCap) || {}; }
+function attachData(DATA) { NAMEDATA = DATA || NAMEDATA; POOL = (DATA && DATA.pool) || {}; REALCAP = (DATA && DATA.realCap) || {}; }
 
 function newGame(DATA, userTeam, seed) {
   attachData(DATA);
@@ -433,7 +433,7 @@ function valueParts(p, forTeam) {
   // --- the player ---
   const eff = p.age <= 25 && p.pot > p.ovr ? p.ovr + (p.pot - p.ovr) * (p.age <= 23 ? .55 : .4) : p.ovr;
   let v = ratingPts(eff);
-  steps.push({g: 'Player', k: 'Talent', note: eff > p.ovr + .5 ? `${p.ovr} OVR with room to grow: valued like a ${eff.toFixed(0)}` : `${p.ovr} OVR. Value doubles about every 6 points`, v});
+  steps.push({g: 'Player', k: 'Talent', note: eff > p.ovr + .5 ? `${p.ovr} OVR with room to grow: valued like ${aN(eff.toFixed(0))}` : `${p.ovr} OVR. Value doubles about every 6 points`, v});
   const pm = p.pos === 'QB' ? Math.round((1 + 1.4 * clamp((p.ovr - 70) / 16, 0, 1)) * 100) / 100 : (TV_POS[p.pos] || 1);
   v *= pm; steps.push({g: 'Player', k: 'Positional value', note: p.pos === 'QB' ? `Starting-caliber QBs carry a premium that grows with how good he is` : pm >= 1.05 ? `${p.pos} is a premium position` : pm >= .95 ? `${p.pos} is valued at par` : `${p.pos}s are cheaper to replace`, m: pm, v});
   const af = ageFactor(p), a = ageAdj(p);
@@ -472,7 +472,7 @@ function valueParts(p, forTeam) {
     if (req) { post *= .92; steps.push({k: 'Wants out', note: `He asked to be traded, and the ${G.teams[forTeam].nick} know it: ×0.92`, m: .92, v}); }
     const pl = forTeam !== G.user && p.tm === G.user ? planForVet(p.id) : null;
     if (pl && (pl.plan === 'start' || pl.plan === 'phase')) { post *= .9; steps.push({k: 'On his way out', note: `Everyone saw ${G.players[pl.young].n} take his snaps. Teams know you have to move him: ×0.90`, m: .9, v}); }
-    else if (pl && pl.plan === 'showcase' && pl.wk >= 2) { post *= 1.06; steps.push({k: 'Showcased', note: `Your coach has featured him for ${pl.wk} games and scouts noticed: ×1.06`, m: 1.06, v}); }
+    else if (pl && pl.plan === 'showcase' && pl.wk >= 2) { post *= 1.06; steps.push({k: 'Showcased', note: `Your coach has featured him for ${plu(pl.wk, 'game')} and scouts noticed: ×1.06`, m: 1.06, v}); }
     const sit = situation(forTeam);
     const contend = sit.status === 'Contender', sell = sit.status === 'Seller' || sit.status === 'Rebuilding';
     let tm = 1, why = '';
@@ -894,7 +894,7 @@ function talkWhy(partner, give, get) {
   key(top(get), false); key(top(give), true);
   const picks = give.filter(id => !G.players[id]);
   if (picks.length) { const sit = situation(partner); out.push(sit.status === 'Rebuilding' || sit.status === 'Seller' ? 'Picks are exactly what a team like ours wants.' : sit.status === 'Contender' ? 'Picks do not help us win this year, so they count for less.' : 'Picks are fine, but we would rather help now.'); }
-  if (ev.spotCost > .1) out.push(`We would have to cut someone to fit ${give.filter(id => G.players[id]).length} players. That costs us too.`);
+  if (ev.spotCost > .1) out.push(`We would have to cut someone to fit ${plu(give.filter(id => G.players[id]).length, 'player')}. That costs us too.`);
   if (ev.trust < 0) out.push('We remember the last deal with you. We want a little more this time.');
   else if (ev.trust > 0) out.push('You have been fair with us before. That helps.');
   ev.issues.filter(i => !i.startsWith('Both')).forEach(i => out.push(i));
@@ -933,7 +933,7 @@ function talkRespond(partner, free) {
   else if (E2.ratio >= .85) { const c = counterTrade(partner, give, get); r = c ? {kind: 'counter', line: say('counter'), counters: c, why} : {kind: 'close', line: say('close'), why}; }
   else r = {kind: 'close', line: say('far'), why: [`You are offering about ${Math.round(E2.ratio * 100)}% of what we need.`, ...why]};
   if (r && r.kind === 'yes' && E2.plan && (E2.plan.cuts.length || (E2.plan.restr || []).length || E2.plan.fill)) {
-    const steps = [...(E2.plan.restr || []).map(x => `restructure ${G.players[x.id].n}`), ...E2.plan.cuts.map(id => `release ${G.players[id].n}`), ...(E2.plan.fill ? [`sign ${E2.plan.fill} minimum player${E2.plan.fill > 1 ? 's' : ''}`] : [])];
+    const steps = [...(E2.plan.restr || []).map(x => `restructure ${G.players[x.id].n}`), ...E2.plan.cuts.map(id => `release ${G.players[id].n}`), ...(E2.plan.fill ? [`sign ${E2.plan.fill} minimum player${E2.plan.fill !== 1 ? 's' : ''}`] : [])];
     r.why = [`To fit it under your cap and roster limits you would ${steps.join(', ')}. That happens when you shake on it.`, ...(r.why || [])];
   }
   // every exchange brings their bar down a little
@@ -1746,7 +1746,9 @@ function simGame(a, h, opts = {}) {
     put(t, k, 'fga', 1); clock -= 5;
     if (rand() < pr) { score[t] += 3; put(t, k, 'fg', 1); sc.push([fmt(), t, `${lastNameE(k)} ${Math.round(dist)}-yd field goal`]); dres = `${lastNameE(k)} ${Math.round(dist)}-yd field goal`; pl(`${lastNameE(k)} ${Math.round(dist)}-yard field goal is good`, 'fg'); newDrive(opp(t), 35); return true; }
     dres = `Missed ${Math.round(dist)}-yd field goal`; pl(`${lastNameE(k)} ${Math.round(dist)}-yard field goal is no good`, 'miss'); newDrive(opp(t), Math.max(20, 100 - (yl + 8))); return false; };
-  const lastNameE = p => p ? surname(p.n) : 'Kicker';
+  const dupS = new Set();
+  for (const t of [a, h]) { const seen = {}; for (const p of roster(t)) { const k = surname(p.n); if (seen[k]) { dupS.add(p.id); dupS.add(seen[k]); } else seen[k] = p.id; } }
+  const lastNameE = p => p ? (dupS.has(p.id) ? shortName(p.n) : surname(p.n)) : 'Kicker';
   // play-calling: the coach's lean, then down and distance, the score and the clock
   const callPass = t => {
     const s = S[t], c = s.coach, diff = score[t] - score[opp(t)], left = (4 - Math.min(4, q)) * 900 + clock;
@@ -1896,8 +1898,8 @@ function injuries(t, tr) {
     out.push(p.id);
     if (t === G.user) {
       (G.injLog = G.injLog || []).push({id: p.id, wk, season: G.season, week: G.week + 1});
-      G.news.unshift(`${p.n} (${p.pos}) is hurt: ${wk === 99 ? 'out for the season' : `out about ${wk} week${wk > 1 ? 's' : ''}`}.`);
-    } else if (p.ovr >= 85 && wk >= 4) G.news.unshift(`${G.teams[t].nick} lose ${p.n} (${p.pos} ${p.ovr}) ${wk === 99 ? 'for the season' : `for about ${wk} weeks`}.`);
+      G.news.unshift(`${p.n} (${p.pos}) is hurt: ${wk === 99 ? 'out for the season' : `out about ${wk} week${wk !== 1 ? 's' : ''}`}.`);
+    } else if (p.ovr >= 85 && wk >= 4) G.news.unshift(`${G.teams[t].nick} lose ${p.n} (${p.pos} ${p.ovr}) ${wk === 99 ? 'for the season' : `for about ${plu(wk, 'week')}`}.`);
   }
   return out;
 }
@@ -2264,7 +2266,7 @@ function offerFA(id, apy, yrs) {
     G.fa.log.unshift(`${p.n} signed with you: ${yrs} yr, $${p.cap}M per year.`);
     return {ok: true, msg: `${p.n} signed: ${yrs} yr at $${p.cap}M per year.`};
   }
-  return {ok: false, msg: `${p.n} turned it down. For ${yrs} years he wants $${price}M per year.`};
+  return {ok: false, msg: `${p.n} turned it down. For ${plu(yrs, 'year')} he wants $${price}M per year.`};
 }
 // ---------- negotiation ----------
 // Each player has a hidden minimum below his asking price. Offers at or above it sign him. Lowballs cost patience;
@@ -2312,7 +2314,7 @@ function negOffer(id, kind, apy, yrs) {
   }
   // a rival can swoop in while you haggle
   if (kind === 'fa') {
-    const rivals = teamList().filter(t => t !== G.user && capSpace(t) > n.ask + 4 && needBoost(t, p) > 1 && interest(p, t).score >= it.score);
+    const rivals = teamList().filter(t => t !== G.user && !posFull(t, p.pos) && capSpace(t) > n.ask + 4 && needBoost(t, p) > 1 && interest(p, t).score >= it.score);
     if (rivals.length && rand() < .12 + .04 * Math.min(4, rivals.length)) {
       const t = rivals[rint(0, rivals.length - 1)];
       p.tm = t; p.cap = Math.round(n.ask * (.95 + rand() * .1) * 10) / 10; p.end = G.season - 1 + yearsFor(p);
@@ -2429,7 +2431,7 @@ function aiFAWave() {
     let n = 0;
     for (const p of pool) {
       if (n >= signs) break;
-      if (p.tm !== 'FA') continue;
+      if (p.tm !== 'FA' || posFull(t, p.pos)) continue;
       const space = capSpace(t);
       const price = Math.round(askOf(p) * (.92 + rand() * .2) * 10) / 10;
       if (price > space - 4) continue;
@@ -2492,7 +2494,7 @@ function faOffer(id, apy, yrs) {
   if (apy - prev > capSpace(G.user) - pendingCap() + .001) return {ok: false, msg: `Your open offers already use your cap space. You have $${(capSpace(G.user) - pendingCap() + prev).toFixed(1)}M left to offer.`};
   if (roster(G.user).length >= 90) return {ok: false, msg: 'Your offseason roster is full (90). Release someone first.'};
   const price = faPrice(p, yrs), it = interest(p, G.user);
-  if (apy < price * .85) return {ok: false, msg: `${p.n} will not consider that. He is looking for about $${price}M per year over ${yrs} years.`};
+  if (apy < price * .85) return {ok: false, msg: `${p.n} will not consider that. He is looking for about $${price}M per year over ${plu(yrs, 'year')}.`};
   if (apy + .001 >= price) { delete F.offers[id]; signFA(p, G.user, apy, yrs); return {ok: true, signed: true, msg: `${p.n} signed on the spot: ${yrs} yr at $${apy}M per year.`}; }
   F.offers[id] = {apy, yrs};
   return {ok: true, msg: `Offer in at ${Math.round(apy / price * 100)}% of his ask. ${p.n} will compare it with other teams when wave ${F.wave} ends. Pay $${price}M to sign him now.`};
@@ -2526,7 +2528,7 @@ function faBid(id, apy, yrs) {
     const c = prev ? Math.max(Math.ceil(floor * 10) / 10, Math.ceil((prev - (prev - apy) * .4) * 10) / 10) : Math.ceil((floor + (price - floor) * .35) * 10) / 10;
     F.counter[id] = {apy: c, yrs};
     if (F.tries[id] >= 4) F.walked[id] = true;
-    const line = !prev ? `Close. He will sign for $${c}M per year over ${yrs} year${yrs > 1 ? 's' : ''}.`
+    const line = !prev ? `Close. He will sign for $${c}M per year over ${yrs} year${yrs !== 1 ? 's' : ''}.`
       : c < prev ? `He came down to $${c}M a year. ${c <= floor + .05 ? 'That is as low as he goes.' : 'Getting close.'}`
       : `He is holding at $${c}M a year.`;
     return {ok: true, result: 'counter', counter: c, yrs, msg: F.walked[id] ? line + ' That is his last word this wave.' : line};
@@ -2607,15 +2609,41 @@ function startDraft() {
 // and invented names, since those players have not been ranked yet.
 const ROUNDS = 7, CLASS_SIZE = 260;
 const CLASS_MIX = [['QB', 9], ['RB', 10], ['WR', 21], ['TE', 9], ['OT', 13], ['IOL', 13], ['EDGE', 17], ['DT', 15], ['LB', 12], ['CB', 19], ['S', 11], ['K', 1]];
-const FIRST = ['Jaylen', 'Marcus', 'Tyler', 'Jordan', 'Caleb', 'Malik', 'Elijah', 'Isaiah', 'Cameron', 'Xavier', 'Darius', 'Trey', 'Mason', 'Logan', 'Bryce', 'Kendrick', 'Andre', 'Devin', 'Jalen', 'Micah', 'Owen', 'Carson', 'Quentin', 'Rashad', 'Tavion', 'Nolan', 'Gavin', 'Javon', 'Cole', 'Desmond', 'Keon', 'Landon', 'Dominic', 'Terrell', 'Brady', 'Amari', 'Zion', 'Corey', 'Myles', 'Jace'];
-const LAST = ['Washington', 'Carter', 'Brooks', 'Mitchell', 'Coleman', 'Hayes', 'Price', 'Bennett', 'Sanders', 'Jenkins', 'Porter', 'Ellis', 'Reed', 'Graham', 'Fields', 'Hunter', 'Dixon', 'Wallace', 'Burke', 'Holloway', 'Freeman', 'Stewart', 'Barnes', 'Fletcher', 'Lawson', 'Moss', 'Tate', 'Vaughn', 'Rhodes', 'McCoy', 'Shaw', 'Pruitt', 'Calloway', 'Whitfield', 'Booker', 'Ingram', 'Dawson', 'Kirkland', 'Lockett', 'Pryor'];
+const FIRST = ['Jaylen', 'Marcus', 'Tyler', 'Jordan', 'Caleb', 'Malik', 'Elijah', 'Isaiah', 'Cameron', 'Xavier', 'Darius', 'Trey', 'Mason', 'Logan', 'Bryce', 'Kendrick', 'Andre', 'Devin', 'Jalen', 'Micah', 'Owen', 'Carson', 'Quentin', 'Rashad', 'Tavion', 'Nolan', 'Gavin', 'Javon', 'Cole', 'Desmond', 'Keon', 'Landon', 'Dominic', 'Terrell', 'Brady', 'Amari', 'Zion', 'Corey', 'Myles', 'Jace',
+  'Damon', 'Tre', 'Kobe', 'Jamal', 'Darnell', 'Austin', 'Hunter', 'Chase', 'Wyatt', 'Brock', 'Garrett', 'Reggie', 'Cedric', 'Dante', 'Jahmir', 'Kamari', 'Ty', 'Lamar', 'DeShawn', 'Jamarcus', 'Omari', 'Khalil', 'Tariq', 'Nate', 'Grant', 'Spencer', 'Blake', 'Colby', 'Drew', 'Evan', 'Jaden', 'Kaden', 'Zach', 'Luke', 'Sam', 'Ben', 'Will', 'Jack', 'Henry', 'Elliot',
+  'Josiah', 'Ezekiel', 'Malachi', 'Gideon', 'Jabari', 'Kwame', 'Emeka', 'Tobi', 'Sione', 'Kalani', 'Tevita', 'Mateo', 'Diego', 'Rico', 'Marco', 'Andres', 'Bryson', 'Kingston', 'Ahmad', 'Idris', 'Rodney', 'Vernon', 'Clarence', 'Maurice', 'Lorenzo', 'Julius', 'Dorian', 'Everett', 'Silas', 'Rhett', 'Beau', 'Cade', 'Tanner', 'Colt', 'Reid', 'Shane', 'Troy', 'Jett', 'Rome', 'Saquan',
+  'Quinton', 'Deion', 'Javion', 'Kyren', 'Treyvon', 'Ladarius', 'Demarcus', 'Cortez', 'Isaac', 'Simeon'];
+const LAST = ['Washington', 'Carter', 'Brooks', 'Mitchell', 'Coleman', 'Hayes', 'Price', 'Bennett', 'Sanders', 'Jenkins', 'Porter', 'Ellis', 'Reed', 'Graham', 'Fields', 'Hunter', 'Dixon', 'Wallace', 'Burke', 'Holloway', 'Freeman', 'Stewart', 'Barnes', 'Fletcher', 'Lawson', 'Moss', 'Tate', 'Vaughn', 'Rhodes', 'McCoy', 'Shaw', 'Pruitt', 'Calloway', 'Whitfield', 'Booker', 'Ingram', 'Dawson', 'Kirkland', 'Lockett', 'Pryor',
+  'Okafor', 'Adebayo', 'Mensah', 'Nwosu', 'Tuilagi', 'Fonoti', 'Mauga', 'Faleolo', 'Alvarez', 'Delgado', 'Navarro', 'Castillo', 'Romero', 'Guerrero', 'Lindqvist', 'Kowalski', 'Novak', 'Brennan', 'Gallagher', 'Doherty', 'Whitaker', 'Hollins', 'Cromartie', 'Batiste', 'Thibodeaux', 'Fontenot', 'Landry', 'Broussard', 'Guidry', 'Boudreaux', 'Pickett', 'Sutton', 'Merriweather', 'Ashford', 'Gaines', 'Hollis',
+  'Strickland', 'McNeal', 'Overstreet', 'Truitt', 'Cheatham', 'Bledsoe', 'Kearse', 'Swanigan', 'Hairston', 'Bynum', 'Ware', 'Cobb', 'Odom', 'Tillman', 'Whitlock', 'Blount', 'Holcomb', 'Ridley', 'Pittman', 'Spurlock', 'Mabry', 'Langston', 'Fenwick', 'Hargrove', 'Stallworth', 'Weathers', 'Pendleton', 'Crutchfield', 'Hightower', 'Lyles', 'Garland', 'Easley', 'Kimbrough', 'Rucker', 'Dorsey', 'Arrington',
+  'Shepard', 'Haskins', 'McGill', 'Prater', 'Vance', 'Thornburg', 'Ogletree', 'Battle', 'Peoples', 'Stokes'];
+// Every generated name comes from a fixed shuffle of first x last, a fresh stretch of it for each year,
+// so an invented player never shares a name with another one, or with a real player.
+const REAL_NAMES = new Set(); let NAMEDATA = null;
+function genName(yr, slot) {
+  const DATA = NAMEDATA;
+  if (!REAL_NAMES.size && DATA) { for (const a of DATA.players || []) REAL_NAMES.add(a[1]); for (const a of DATA.prospects || []) REAL_NAMES.add(a[2]); for (const L of Object.values(DATA.classes || {})) for (const a of L) REAL_NAMES.add(a[2]); }
+  const F = FIRST.length, N = F * LAST.length;
+  for (let k = 0; ; k++) {
+    const i = ((((Math.max(0, yr - 2026) * 500 + slot + k * 7) * 7919 + 1237) % N) + N) % N;
+    const n = FIRST[i % F] + ' ' + LAST[Math.floor(i / F)];
+    if (!REAL_NAMES.has(n) || k > 40) return n;
+  }
+}
+// a street free agent signed to fill a hole: a name nobody in the league has
+function fillName() {
+  const taken = new Set(Object.values(G.players).map(p => p.n));
+  G.fillN = (G.fillN || 0);
+  for (let k = 0; k < 200; k++) { const n = genName(G.season, 380 + (G.fillN++ % 120)); if (!taken.has(n)) return n; }
+  return genName(G.season + 40, G.fillN++);
+}
 const SCHOOLS = ['Alabama', 'Ohio State', 'Georgia', 'Texas', 'Michigan', 'LSU', 'Oregon', 'Penn State', 'Notre Dame', 'Clemson', 'USC', 'Florida', 'Miami', 'Oklahoma', 'Tennessee', 'Texas A&M', 'Auburn', 'Washington', 'Utah', 'Iowa', 'Wisconsin', 'Florida State', 'Ole Miss', 'Missouri', 'Kansas State', 'Arizona State', 'Boise State', 'Louisville', 'Colorado', 'TCU'];
 function genClass(yr, from, count) {
   from = from || 1; count = count || CLASS_SIZE;
   const rng = makeRng(hashStr('class' + yr + from + G.user)), pick = a => a[Math.floor(rng() * a.length)];
   const total = CLASS_MIX.reduce((a, [, n]) => a + n, 0), pos = () => { let r = rng() * total; for (const [p, n] of CLASS_MIX) { if ((r -= n) < 0) return p; } return 'WR'; };
   const used = new Set(), out = [];
-  for (let i = 0; i < count; i++) { let n; do { n = pick(FIRST) + ' ' + pick(LAST); } while (used.has(n)); used.add(n); out.push([from + i, pos(), n, pick(SCHOOLS)]); }
+  for (let i = 0; i < count; i++) { const n = genName(yr, from - 1 + i); let ps = pos(); while (ps === 'K' && from + i < 120) ps = pos(); used.add(n); out.push([from + i, ps, n, pick(SCHOOLS)]); }   // kickers go on day 3
   return out;
 }
 // Real names for the classes after 2027, from the recruiting rankings: the stars of today's college and high school
@@ -2714,12 +2742,18 @@ function makePick(prospect) {
   if (slot.pickId) G.picks = G.picks.filter(x => x.id !== slot.pickId);
   D.at++;
 }
+// nobody drafts three quarterbacks or two kickers in one class, or piles onto a position that is already full
+function draftFit(owner, p) {
+  const D = G.draft, took = D.order.filter(o => o.owner === owner && o.sel && o.sel.pos === p.pos).length;
+  const have = roster(owner).filter(q => q.pos === p.pos).length, kp = p.pos === 'K' || p.pos === 'P';
+  return -took * (p.pos === 'QB' ? 30 : kp ? 80 : 7) - Math.max(0, have - (IDEAL[p.pos] || 3)) * 4 - (kp && D.at < 100 ? 60 : kp && D.at < 150 ? 25 : 0) - (kp && have >= 1 ? 40 : 0);
+}
 function aiPick() {
   const D = G.draft, slot = D.order[D.at];
   let best = null, bs = -1e9;
   for (const p of D.pool.slice(0, 20)) {
     const fake = {pos: p.pos, ovr: p.est != null ? p.est : rookieOvr(p.rank)};
-    const s = -p.rank + (needBoost(slot.owner, fake) > 1 ? 6 : 0) + randn() * 3 + (p.pos === 'QB' && depth(slot.owner).QB[0] && depth(slot.owner).QB[0].ovr > 82 ? -10 : 0) + ((p.pos === 'RB' || p.pos === 'S') ? -3 : 0);
+    const s = -p.rank + (needBoost(slot.owner, fake) > 1 ? 6 : 0) + randn() * 3 + (p.pos === 'QB' && depth(slot.owner).QB[0] && depth(slot.owner).QB[0].ovr > 82 ? -10 : 0) + ((p.pos === 'RB' || p.pos === 'S') ? -3 : 0) + draftFit(slot.owner, p);
     if (s > bs) { bs = s; best = p; }
   }
   makePick(best || D.pool[0]);
@@ -2731,7 +2765,7 @@ function simDraftToUser() {
 }
 function finishDraft() {
   const D = G.draft;
-  while (D.at < D.order.length) { if (D.order[D.at].owner === G.user) { makePick(D.pool[0]); } else aiPick(); }
+  while (D.at < D.order.length) aiPick();   // your remaining picks go the way a sensible scout would take them
   G.draftDone = true;
   G.picks = G.picks.filter(k => k.yr > G.season);   // used picks are spent
   for (const yr of [G.season + 1, G.season + 2]) for (let rd = 1; rd <= ROUNDS; rd++) for (const t of teamList()) if (!G.picks.some(k => k.yr === yr && k.rd === rd && k.orig === t)) G.picks.push({id: `${yr}-${rd}-${t}`, yr, rd, orig: t, owner: t});
@@ -2767,7 +2801,8 @@ function addUndrafted() {
   const rng = makeRng(hashStr('udfa' + G.season + G.user)), pick = a => a[Math.floor(rng() * a.length)];
   const left = (G.draft ? G.draft.pool : []).map(x => ({n: x.n, pos: x.pos, ovr: Math.max(48, (x.ovr || 60) - 2), sch: x.sch}));
   const POSN = CLASS_MIX.flatMap(([pos, n]) => Array(n).fill(pos));
-  for (let i = 0; i < 120; i++) left.push({n: pick(FIRST) + ' ' + pick(LAST), pos: pick(POSN), ovr: Math.round(50 + rng() * 11), sch: pick(SCHOOLS)});
+  const taken = new Set(Object.values(G.players).map(p => p.n));
+  for (let i = 0; i < 120; i++) { const n = genName(G.season, 260 + i); if (taken.has(n)) continue; left.push({n, pos: pick(POSN), ovr: Math.round(50 + rng() * 11), sch: pick(SCHOOLS)}); }
   left.forEach((x, i) => {
     const id = `U${G.season}-${i}`;
     if (G.players[id]) return;
@@ -2783,7 +2818,7 @@ function aiCleanup() {
       while ((d[pos] = depth(t)[pos]).length < MIN_DEPTH[pos]) {
         const fa = faPool().find(p => p.pos === pos);
         if (fa) { fa.tm = t; fa.cap = Math.max(1.1, Math.round(askOf(fa) * .7 * 10) / 10); fa.end = G.season; }
-        else { const id = 'G-' + t + pos + rint(1, 1e6); addPlayer({id, n: 'Depth ' + pos, pos, tm: t, age: 25, ovr: 52, cap: 1.1, end: G.season, st25: '', st26: '', inj: false, rook: false}); }
+        else { const id = 'G-' + t + pos + rint(1, 1e6); addPlayer({id, n: fillName(), pos, tm: t, age: 25, ovr: 52, cap: 1.1, end: G.season, st25: '', st26: '', inj: false, rook: false}); }
       }
     }
     const keepScore = p => p.ovr + (p.rook ? 6 : 0) + (p.age <= 24 ? 4 : p.age <= 27 ? 2 : p.age <= 29 ? 0 : p.age <= 31 ? -3 : p.age <= 33 ? -6 : -9) - Math.max(0, p.cap - market(p)) * .5;
@@ -2798,6 +2833,11 @@ function aiCleanup() {
       if (!vet || !kid || keepScore(kid) <= keepScore(vet) + 1) break;
       vet.tm = 'FA'; vet.cap = 0; vet.end = G.season - 1;
       kid.tm = t; kid.cap = Math.max(.9, Math.min(askOf(kid), 2)); kid.end = G.season + 1;
+    }
+    // nobody carries two kickers, two punters or a fifth quarterback into the season
+    for (const [pos, most] of [['K', 1], ['P', 1], ['QB', 3]]) {
+      const extra = roster(t).filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr).slice(most).sort((a, b) => keepScore(a) - keepScore(b));
+      while (roster(t).filter(p => p.pos === pos).length > most && extra.length) aiRelease(t, extra.shift());
     }
     let ros = roster(t).sort((a, b) => keepScore(a) - keepScore(b));
     const counts = {}; for (const p of roster(t)) counts[p.pos] = (counts[p.pos] || 0) + 1;
@@ -2862,6 +2902,9 @@ function userReady() {
   const d = depth(G.user);
   return issues;
 }
+// one kicker, one punter, three quarterbacks at most: nobody signs a second kicker
+const POS_MAX = {K: 1, P: 1, QB: 3};
+const posFull = (t, pos) => POS_MAX[pos] != null && roster(t).filter(p => p.pos === pos).length >= POS_MAX[pos];
 // Fill empty roster spots with leftover free agents on 1-year minimum deals: thin positions first, then the biggest needs.
 function fillRoster(t, target) {
   t = t || G.user; target = target || ROSTER_MAX;
@@ -2869,7 +2912,7 @@ function fillRoster(t, target) {
   // Only players who would really take the minimum: a starter-quality free agent wants a real contract.
   const cheap = p => askOf(p) <= 2 || p.ovr < 70;
   const depthScore = p => p.ovr + (p.age <= 24 ? 3 : p.age >= 31 ? -3 : 0);
-  const pick = pos => faPool().filter(p => (!pos || p.pos === pos) && cheap(p)).sort((a, b) => depthScore(b) - depthScore(a))[0];
+  const pick = pos => faPool().filter(p => (!pos || p.pos === pos) && cheap(p) && !posFull(t, p.pos)).sort((a, b) => depthScore(b) - depthScore(a))[0];
   const sign = p => { p.tm = t; p.cap = MIN; p.end = G.season; p.how = t === G.user ? 'Free agent' : p.how; signed.push({id: p.id, n: p.n, pos: p.pos, ovr: p.ovr}); };
   for (const pos of POS_ORDER) {
     while (roster(t).filter(p => p.pos === pos && !p.inj).length < MIN_DEPTH[pos] && roster(t).length < target && capSpace(t) >= MIN) { const p = pick(pos); if (!p) break; sign(p); }
@@ -2877,7 +2920,7 @@ function fillRoster(t, target) {
   const needs = teamNeeds(t).map(n => n.pos);
   let i = 0;
   while (roster(t).length < target && capSpace(t) >= MIN && i < 200) { const p = pick(needs[i % needs.length]) || pick(); i++; if (p) sign(p); else if (!faPool().length) break; }
-  if (signed.length && t === G.user) G.news.unshift(`Filled ${signed.length} roster spot${signed.length > 1 ? 's' : ''} with minimum-salary free agents.`);
+  if (signed.length && t === G.user) G.news.unshift(`Filled ${signed.length} roster spot${signed.length !== 1 ? 's' : ''} with minimum-salary free agents.`);
   return signed;
 }
 // After the draft, the other 31 teams sign the good free agents still out there at their asking price, then fill to 53.
@@ -2885,7 +2928,7 @@ function lateMarket() {
   const ts = teamList().filter(t => t !== G.user);
   for (const p of faPool().filter(q => q.ovr >= 68).sort((a, b) => b.ovr - a.ovr)) {
     const price = Math.max(1.1, Math.round(askOf(p) * 10) / 10);
-    const t = ts.filter(x => capSpace(x) >= price + 1 && roster(x).length < ROSTER_MAX + 2).sort((a, b) => needBoost(b, p) - needBoost(a, p) || capSpace(b) - capSpace(a))[0];
+    const t = ts.filter(x => capSpace(x) >= price + 1 && roster(x).length < ROSTER_MAX + 2 && !posFull(x, p.pos)).sort((a, b) => needBoost(b, p) - needBoost(a, p) || capSpace(b) - capSpace(a))[0];
     if (!t) continue;
     p.tm = t; p.cap = price; p.end = G.season - 1 + yearsFor(p);
   }
@@ -2894,7 +2937,7 @@ function lateMarket() {
     fillRoster(t);
     // every team kicks off with 53: the last spots go to minimum-salary players
     while (roster(t).length < ROSTER_MAX) {
-      const p = faPool().filter(q => q.ovr < 70).sort((a, b) => (b.age <= 24) - (a.age <= 24) || b.ovr - a.ovr)[0];
+      const p = faPool().filter(q => q.ovr < 70 && !posFull(t, q.pos)).sort((a, b) => (b.age <= 24) - (a.age <= 24) || b.ovr - a.ovr)[0];
       if (!p) break;
       p.tm = t; p.cap = .9; p.end = G.season;
     }
@@ -2922,7 +2965,7 @@ function startSeason2() {
         if (out) { G.autoFilled.push({id: out.id, n: out.n, pos: out.pos, ovr: out.ovr, released: true}); cutPlayer(out.id); }
       }
       const id = 'G-U' + pos + rint(1, 1e6);
-      addPlayer({id, n: 'Depth ' + pos, pos, tm: G.user, age: 25, ovr: 52, cap: .9, end: G.season, st25: '', st26: '', inj: false, rook: false});
+      addPlayer({id, n: fillName(), pos, tm: G.user, age: 25, ovr: 52, cap: .9, end: G.season, st25: '', st26: '', inj: false, rook: false});
     }
   }
   // the fill-ins never put you over the cap: restructure the biggest deals to make the room
@@ -2981,7 +3024,7 @@ function cutPlan() {
     const pick = p.draft ? (p.draft <= 96 ? 4 : p.draft <= 160 ? 2 : 1) * (freshPick(p) ? 1 : .4) : 0;
     const c = cutCost(p), frees = Math.max(0, c.save - .9);                      // what he costs over a minimum player
     const thin = len <= ideal ? 6 : 0;                                          // a position you are not deep at keeps its bodies
-    const crowd = i > ideal ? -4 * (i - ideal) : 0;                              // a fourth QB or a ninth DT is a roster spot wasted
+    const crowd = (i > ideal ? -4 * (i - ideal) : 0) + ((p.pos === 'K' || p.pos === 'P') && i >= 1 ? -15 : 0) + (p.pos === 'QB' && i >= 3 ? -8 : 0);   // a second kicker, a fourth QB or a ninth DT is a roster spot wasted
     return (p.ovr - 50) * role + upside * (i < ideal ? 1 : .5) + pick + thin + crowd - frees * (tight ? 1.6 : .35) + (c.dead > c.save ? 4 : 0);
   };
   for (let guard = 0; guard < 60 && (pool.length > ROSTER_MAX || over()); guard++) {
@@ -3004,6 +3047,8 @@ function cutPlan() {
       : x.i >= ideal ? `${ord(x.i + 1)} ${p.pos}: more than you need there` : `Backup ${p.pos} (${ord(x.i + 1)} on the depth chart)`;
     plan.push(p.id); pool = pool.filter(q => q !== p); pay -= c.save;
   }
+  // a second kicker or punter never plays: he goes even when the roster has room
+  for (const pos of ['K', 'P']) { const L = pool.filter(p => p.pos === pos).sort((a, b) => b.ovr - a.ovr); for (const p of L.slice(1)) if (!(freshPick(p) && p.draft <= 64)) { plan.push(p.id); why[p.id] = `Second ${pos === 'K' ? 'kicker' : 'punter'}: only one plays`; pool = pool.filter(q => q !== p); pay -= cutCost(p).save; } }
   // still over the cap with every backup gone: the starters who give the least for their money
   if (over()) for (const p of pool.filter(x => x.pos !== 'QB' && x.pos !== 'K' && x.pos !== 'P' && !plan.includes(x.id)).sort((a, b) => playerValue(a) / Math.max(1, cutCost(a).save) - playerValue(b) / Math.max(1, cutCost(b).save))) {
     if (!over()) break;
@@ -3046,7 +3091,7 @@ function stanceAdvice() {
   const pr = project(G.season, 300)[G.user] || {po: .5}, r = record(G.user, G.season), po = pr.po;
   const pick = po >= .55 ? 'buy' : po <= .2 ? 'sell' : 'hold';
   const pct = Math.round(po * 100);
-  const line = pick === 'buy' ? `We are ${r.w}-${r.l} with a ${pct}% shot at the playoffs. Go get me help.`
+  const line = pick === 'buy' ? `We are ${r.w}-${r.l} with ${aN(pct + '%')} shot at the playoffs. Go get me help.`
     : pick === 'sell' ? `${r.w}-${r.l} and ${pct}% playoff odds. Let's get picks for the veterans while they are worth something.`
     : `${r.w}-${r.l}, ${pct}% playoff odds. I would not mortgage the future, and I would not tear it down either.`;
   return {pick, po, line};
@@ -3329,7 +3374,7 @@ function dealFix(partner, give, get) {
   if (!plan.ok) return null;
   if ((plan.restr || []).length) steps.push(`restructure ${plan.restr.map(r => G.players[r.id].n).join(', ')}`);
   if (plan.cuts.length) steps.push(`release ${plan.cuts.map(id => G.players[id].n).join(', ')} (saves $${plan.save}M)`);
-  if (plan.fill) steps.push(`sign ${plan.fill} minimum player${plan.fill > 1 ? 's' : ''} to reach 40`);
+  if (plan.fill) steps.push(`sign ${plan.fill} minimum player${plan.fill !== 1 ? 's' : ''} to reach 40`);
   return {get: g, ev, plan, steps};
 }
 function makeFixed(partner, give, get, how) {
@@ -3579,7 +3624,7 @@ function coachTake(give, get) {
   const lostStar = mine.filter(p => starter(p) || isCaptain(p.id)).sort((a, b) => b.ovr - a.ovr)[0];
   const fill = theirs.find(p => needs.has(p.pos) && !mine.some(q => q.pos === p.pos));
   const young = theirs.some(p => ageAdj(p) <= 25) || get.some(id => !G.players[id]);
-  const sn = n => n.split(' ').slice(-1)[0];
+  const sn = surname;
   let mood, line;
   if (dw >= .4 && !rebuild) { mood = 'love'; line = fill ? `Get it done. ${sn(fill.n)} fixes our ${fill.pos} problem today.` : `Get it done. That makes us better right now.`; }
   else if (dw >= .1) { mood = 'like'; line = fill ? `I like it. ${sn(fill.n)} helps at ${fill.pos}.` : `I like it. We are a little better this year.`; }
@@ -3601,11 +3646,11 @@ function coachMail(w) {
   const say = (key, t, act) => { if (G.coachSaid[key]) return false; G.coachSaid[key] = 1; mail('Coach', t, act, w); return true; };
   const s = G.season, rec = record(G.user, s);
   const hurt = roster(G.user).filter(p => p.inj && p.injW >= 3 && p.injW !== 99 && depth(G.user)[p.pos] && p.ovr >= 75);
-  if (hurt[0] && say(`hurt${s}${hurt[0].id}`, `We lost ${hurt[0].n} for about ${hurt[0].injW} weeks. I need a body at ${hurt[0].pos}. There is help on the street.`, {act: 'faSheet', k: hurt[0].pos})) return;
+  if (hurt[0] && say(`hurt${s}${hurt[0].id}`, `We lost ${hurt[0].n} for about ${plu(hurt[0].injW, 'week')}. I need a body at ${hurt[0].pos}. There is help on the street.`, {act: 'faSheet', k: hurt[0].pos})) return;
   if (w === DEADLINE_WEEK - 3 && !stanceOf() && say(`stance${s}`, `${stanceAdvice().line} Tell me which way we are going: buyer, hold or seller is on the trade screen.`, {act: 'tradeTab'})) return;
   if (w >= DEADLINE_WEEK - 2 && w < DEADLINE_WEEK) {
     const N = teamNeeds(G.user).filter(n => n.level === 'High')[0];
-    if (N && say(`dl${s}`, `The deadline is ${DEADLINE_WEEK - w} week${DEADLINE_WEEK - w > 1 ? 's' : ''} away. ${rec.w >= rec.l ? 'We can make a run.' : 'We need to decide who we are.'} If you can get me help at ${N.pos}, I will use it.`, {act: 'tradeTab'})) return;
+    if (N && say(`dl${s}`, `The deadline is ${DEADLINE_WEEK - w} week${DEADLINE_WEEK - w !== 1 ? 's' : ''} away. ${rec.w >= rec.l ? 'We can make a run.' : 'We need to decide who we are.'} If you can get me help at ${N.pos}, I will use it.`, {act: 'tradeTab'})) return;
   }
   for (const p of roster(G.user)) {
     const C = coachPlans(p.id);
@@ -3831,7 +3876,34 @@ function bump(p, d) {
 }
 
 // ---------- coach plans ----------
-const surname = n => n.replace(/\s+(Jr\.?|Sr\.?|II|III|IV|V)$/,'').split(' ').slice(-1)[0];
+const plu = (n, one, many) => `${n} ${+n === 1 ? one : (many || one + 's')}`;   // 1 week, 2 weeks, 0 weeks
+// a or an: an 87, an 11, an 18-yard, an edge
+const aN = w => (/^(8|11|18)(?!\d)|^8\d|^[aeiou]/i.test(String(w)) ? 'an ' : 'a ') + w;
+// ---------- names ----------
+// "Marvin Harrison Jr." is Harrison, "Amon-Ra St. Brown" is St. Brown, "Jordan van den Berg" is van den Berg,
+// "John Michael Schmitz" is Schmitz. Never "Jr." or "III" on its own.
+const NAME_SUFFIX = /^(jr\.?|sr\.?|ii|iii|iv|v|vi)$/i, NAME_PARTICLE = /^(van|von|vander|vanden|der|den|de|del|della|da|di|du|la|le|st\.?|ste\.?|san|santa)$/i;
+const DOUBLE_SURNAME = {'Levi Drake Rodriguez': 2, 'Yerovi Valdes Alfonso': 2};
+const NAME_MEMO = new Map();
+function nameParts(n) {
+  const hit = NAME_MEMO.get(n); if (hit) return hit;
+  const r = namePartsRaw(n); if (NAME_MEMO.size < 20000) NAME_MEMO.set(n, r); return r;
+}
+function namePartsRaw(n) {
+  const w = String(n || '').trim().split(/\s+/).filter(Boolean);
+  let suf = '';
+  if (w.length > 2 && NAME_SUFFIX.test(w[w.length - 1])) { suf = w.pop(); if (/^[js]r\.?$/i.test(suf)) suf = suf[0].toUpperCase() + 'r.'; else suf = suf.toUpperCase(); }
+  if (w.length < 2) return {first: w[0] || '', last: w[0] || '', suf};
+  let i = w.length - 1;
+  const ds = DOUBLE_SURNAME[w.join(' ')];
+  if (ds) i = w.length - ds; else while (i > 1 && NAME_PARTICLE.test(w[i - 1])) i--;
+  return {first: w.slice(0, i).join(' '), last: w.slice(i).join(' '), suf};
+}
+const surname = n => nameParts(n).last;                                          // in a sentence: Harrison
+const lastLabel = n => { const x = nameParts(n); return x.suf ? `${x.last} ${x.suf}` : x.last; };   // on a chart: Harrison Jr.
+// two teammates named Johnson: L. Johnson and F. Johnson
+const shortName = n => { const x = nameParts(n), f = x.first.split(' ')[0] || ''; return x.first === x.last || !f ? x.last : `${/\./.test(f) ? f : f[0] + '.'} ${x.last}`; };
+const initials = n => { const x = nameParts(n); const f = (x.first.match(/[A-Za-z]/) || [''])[0], l = (x.last.match(/[A-Za-z]/) || [''])[0]; return (f + (x.first === x.last ? '' : l)).toUpperCase() || '?'; };
 const tradeWindow = () => G.phase === 'deadline' || G.phase === 'offseason' || ((G.phase === 'preseason' || G.phase === 'season') && G.week < DEADLINE_WEEK);
 // A young player behind a starter can be worked in: start him now, phase him in over four games, give him spot
 // drives, or keep the starter and showcase him for a trade. Playing time speeds up the young player's growth;
@@ -3890,8 +3962,8 @@ function coachPlans(id) {
   const pick = gap <= 2 || (rebuild && willPass && gap <= 8) ? 'start' : contend && gap >= 5 ? (old && tradeWindow() ? 'showcase' : 'spot') : willPass && upside >= 6 ? 'phase' : old && tradeWindow() ? 'showcase' : 'spot';
   const say = {
     start: pick === 'start' ? (gap < 0 ? `"He's already the better player. I was going to ask you."` : gap === 0 ? `"They're dead even, and only one of them is getting better. Do it."` : `"Do it. ${rebuild ? 'This year is about finding out what he is.' : 'He is close enough, and he only gets better by playing.'}"`)
-      : !willPass ? `"I don't see it. ${pl} is ${gap} points behind ${vl} and I don't think he gets past him. Being younger doesn't make him better."`
-      : contend ? `"I'd push back on that. We're contending and he's ${gap} points behind ${vl}. If you want it, it will cost us games."`
+      : !willPass ? `"I don't see it. ${pl} is ${plu(gap, 'point')} behind ${vl} and I don't think he gets past him. Being younger doesn't make him better."`
+      : contend ? `"I'd push back on that. We're contending and he's ${plu(gap, 'point')} behind ${vl}. If you want it, it will cost us games."`
       : `"I think it's early, but I'll start him if you want."${cap ? ` ${vl} is a captain, the room will notice.` : ''}`,
     phase: pick === 'phase' || pick === 'start' ? `"Smart. We ease him in, ${vl} keeps his dignity, and ${pl} gets real snaps."` : `"I can do that. He'll take a few drives a game and the job after ${PHASE_GAMES} games."`,
     spot: pick === 'spot' ? `"That's my call too. ${vl} gives us the best shot now, and ${pl} gets his reps."` : `"Fine, but he won't grow much at one drive in ten."`,
@@ -4069,7 +4141,7 @@ function rebuildReport() {
   const cats = [
     {k: 'results', label: 'Results', w: .5, s: results, why: (() => { const a = finishOf(Y1), b = finishOf(Y2); return a && b ? `${a.w}-${a.l} in ${Y1}, then ${b.w}-${b.l} in ${Y2}. ${Y2} counts for about two thirds, and your best season carries most of its weight.` : a ? `${a.w}-${a.l} in ${Y1}. ${Y2} is still to come.` : 'No season finished yet.'; })()},
     {k: 'roster', label: 'Roster upgrade', w: .2, s: rosterS, why: `Team OVR ${S.ovr} to ${tr.ovr} (${delta >= 0 ? '+' : ''}${delta}). Now #${rank} of 32.`},
-    {k: 'trades', label: 'Trades', w: .1, s: tradeS, why: grades.length ? `${grades.length} trade${grades.length > 1 ? 's' : ''}. You got back ${Math.round(avgR * 100)}% of the value you sent.` : 'No trades. This one is left out of your grade.'},
+    {k: 'trades', label: 'Trades', w: .1, s: tradeS, why: grades.length ? `${grades.length} trade${grades.length !== 1 ? 's' : ''}. You got back ${Math.round(avgR * 100)}% of the value you sent.` : 'No trades. This one is left out of your grade.'},
     {k: 'future', label: 'Future', w: .12, s: future, why: `Starters average ${age} years old. ${core.length} young core player${core.length === 1 ? '' : 's'} (26 or under, 78+). ${pk28.length} 2028 pick${pk28.length === 1 ? '' : 's'}.`},
     {k: 'cap', label: 'Cap health', w: .08, s: capS, why: `${space >= 0 ? '$' + space.toFixed(1) + 'M under' : '$' + (-space).toFixed(1) + 'M over'} the 2027 cap${space > 40 ? ', much of it unused' : ''}. $${commit28.toFixed(1)}M already owed for 2028.`},
   ];
@@ -4119,7 +4191,11 @@ function rebuildReport() {
 }
 
 function save() { return JSON.stringify({G, rs: R.state()}); }
-function load(str) { const o = JSON.parse(str); G = o.G; R.set(o.rs); return G; }
+function load(str) {
+  const o = JSON.parse(str); G = o.G; R.set(o.rs);
+  for (const p of Object.values(G.players || {})) if (/^Depth [A-Z]+$/.test(p.n)) p.n = fillName();   // older saves: placeholder names
+  return G;
+}
 
 const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC = cached(marketBoard), valueRangeC = cached(valueRange), genOffersC = cached(genOffers), findPackagesC = cached(findPackages), shopPlayerC = cached(shopPlayer), draftOffersC = cached(draftOffers),
   cutPlanC = cached(cutPlan), teamNeedsC = cached(teamNeeds), projectC = cached(project), setExpectationsC = cached(setExpectations), balanceTradeC = cached(balanceTrade);
@@ -4129,6 +4205,7 @@ const api = {
   newGame, get G() { return G; }, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,
+  surname, lastLabel, initials, nameParts, shortName,
   beginOffseason, resignPlayer, finishResign, cutPlayer, faPool, offerFA, aiFAWave, finishFA, startDraft, makePick, aiPick, simDraftToUser, finishDraft,
   userReady, startSeason2, scoutedClass, nextDraftYear, classFor, tradeGrades, rebuildReport, snapshotFromData, save, load, attachData, perfScores, coachTake, inboxMail: (f, t, a) => mail(f, t, a), requestTalk, requestRefuse, activeRequest: () => activeRequest(), chemPrice, capBook, fixRoster, fixCap, playoffMatchups, homeWinP, toCutdown, runCamp, noteDecline, dealFix, makeFixed, coachPlans, setCoachPlan, planOf, planForVet, planTarget, seasonGames, winPct, askFor, yearsFor, rookieOvr, rebuilding, projectedSlot,
 };
