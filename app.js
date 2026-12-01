@@ -66,7 +66,19 @@ function readSave() {
   return str.startsWith('gz1:') ? unpackSave(str.slice(4)) : Promise.resolve(str);
 }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY); } catch (e) { return false; } }
-function toast(m) { document.querySelectorAll('.toast').forEach(x => x.remove()); const d = document.createElement('div'); d.className = 'toast'; d.setAttribute('role', 'status'); d.textContent = m; document.body.appendChild(d); setTimeout(() => d.classList.add('out'), 3150); setTimeout(() => d.remove(), 3400); }
+function toast(m, undo) {
+  document.querySelectorAll('.toast').forEach(x => x.remove());
+  const d = document.createElement('div'); d.className = 'toast' + (undo ? ' hasundo' : ''); d.setAttribute('role', 'status');
+  const t = document.createElement('span'); t.textContent = m; d.appendChild(t);
+  const life = undo ? 7000 : 3150;
+  if (undo) { const b = document.createElement('button'); b.className = 'toastundo'; b.textContent = 'Undo'; b.onclick = () => { d.remove(); undo(); }; d.appendChild(b); }
+  document.body.appendChild(d); setTimeout(() => d.classList.add('out'), life); setTimeout(() => d.remove(), life + 250);
+}
+// A release can be taken back for a few seconds: the whole game is put back exactly as it was before the tap
+function undoable() {
+  const snap = E.save();
+  return () => { if (document.querySelector('#layer .modal')) closeModal(); G = E.load(snap); E.attachData(DATA); UI.cutSel = null; persist(); render(); toast('Release undone'); };
+}
 
 function badge(t, sm) {
   const tm = (G || DATA).teams[t];
@@ -1985,14 +1997,14 @@ function deadlinePlan() {
 function renderTrade() {
   if (!tradeOpen()) {
     const why = G.phase === 'playoffs' ? 'No trades during the playoffs.' : G.phase === 'final' ? 'The run is over.' : G.phase === 'seasondone' ? 'The season is over.' : `The trade deadline passed after Week ${E.DEADLINE_WEEK}, the same as in the NFL.`;
-    return `<section class="hero"><div><div class="kicker">Trade center · closed</div><h2>Trades are closed</h2></div></section>
+    return `<section class="hero"><div><h2>Trades are closed</h2></div></section>
       <div class="card closedcard"><h3>${esc(why)}</h3><p class="muted">Trades reopen when the offseason starts and stay open through the draft, then every week of next season until the deadline after Week ${E.DEADLINE_WEEK}.</p>
       ${midseasonOpen() && G.phase !== 'playoffs' ? '<div class="row"><button class="btn go" data-act="faSheet">Sign a free agent instead</button></div>' : ''}</div>`;
   }
   const draftOffers = G.step === 'draft' ? E.draftOffers().filter(o => !(UI.declined || []).includes(o.id)) : [];
   const n = (G.offers || []).length + draftOffers.length;
   const dl = deadlineLine();
-  const head = `${deadlineBanner().replace('data-act="openInbox"', 'data-act="scrollOffers"')}<section class="hero tight"><div><div class="kicker">Trade center · ${G.phase === 'deadline' ? 'deadline day' : G.phase !== 'offseason' ? `<span class="${G.week >= E.DEADLINE_WEEK - 2 ? 'warn' : ''}">${esc(dl || '')}</span>` : 'offseason'}</div><h2>Trades</h2></div></section>`;
+  const head = `${deadlineBanner().replace('data-act="openInbox"', 'data-act="scrollOffers"')}<section class="hero tight"><div><div class="kicker">${G.phase === 'deadline' ? 'Deadline day' : G.phase !== 'offseason' ? `<span class="${G.week >= E.DEADLINE_WEEK - 2 ? 'warn' : ''}">${esc(dl || '')}</span>` : 'Offseason: trades are open'}</div><h2>Trades</h2></div></section>`;
   const others = E.teamList().filter(t => t !== G.user);
   const S = E.situations();
   // building a deal with one team is the only other screen; everything else lives on this one
@@ -2008,7 +2020,7 @@ function renderTrade() {
     <div class="tradeflow">
     ${plan}
     <div class="ttools">${tool('tradeTeams', ICO.phone, 'Call a team', 'Make your own deal')}${tool('finderSheet', ICO.search, 'Find a player', 'Anyone in the league')}${tool('leagueBlockSheet', ICO.list, 'Other teams\' blocks', shopping ? `${shopping} being shopped` : 'Who is available')}</div>
-    <section id="offersfor"><div class="cardh"><h3>Offers${all.length ? ` <span class="small muted">${all.length}</span>` : ''}</h3><button class="btn sm go" data-act="moreOffers">Ask for offers</button></div>
+    <section id="offersfor"><div class="cardh"><h3>Offers${all.length ? ` <span class="small muted">${all.length}</span>` : ''}</h3><button class="btn sm" data-act="moreOffers">Ask for offers</button></div>
       ${all.length ? `<div class="offers">${shown.join('')}</div>${all.length > 2 ? `<button class="linkbtn morelink" data-act="offersAll">${UI.offersAll ? 'Show fewer' : `See all ${plu(all.length, 'offer')}`}</button>` : ''}` : `<div class="card empty"><p class="muted" style="margin:0">No offers right now. Ask for offers, or put a player on your trade block and teams will call.</p></div>`}</section>
     <section><div class="cardh"><h3>Your trade block</h3></div>${tradeBlock()}</section>
     <section><div class="cardh"><h3>Upgrade a position</h3></div>${upgradeChips()}</section>
@@ -3100,6 +3112,8 @@ function askFirst(c, el) {
   modal(`${vban(c.warn ? 'warn' : 'info', c.title, c.body)}
     <div class="row end"><button class="btn ghost" data-act="closeModal">Not yet</button><button class="btn go" ${keep} data-force="1">${esc(c.go)}</button></div>`);
 }
+const ADVANCE = new Set(['playWeek', 'simRest', 'toDeadline', 'poRun', 'poNext', 'poSkip', 'startS2', 'toCutdown', 'toDraft', 'toFA', 'toMyPick', 'toResign', 'finishDraft', 'simWeeks', 'simTo']);
+let lastAdvance = 0;
 document.addEventListener('click', e => {
   if (UI.guide != null && !e.target.closest('#guide')) showGuide(null);
   if (UI.ddOpen && !e.target.closest('.dd')) { UI.ddOpen = null; if (!e.target.closest('[data-act],[data-tab]')) { render(); return; } }
@@ -3110,6 +3124,8 @@ document.addEventListener('click', e => {
   if (el.dataset.act === 'closeModal' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
   if (el.disabled) return;
   const a = el.dataset.act, id = el.dataset.id;
+  // one tap moves the season once: a second tap while the first is still landing is ignored
+  if (ADVANCE.has(a)) { const now = Date.now(); if (now - lastAdvance < 800) return; lastAdvance = now; }
   if (el.classList.contains('go')) sfx('tap');
   const fromSheet = el.closest('#layer .sheet');
   if (fromSheet && SHEET_NAV.has(a)) UI.pushSheet = {html: fromSheet.innerHTML, wide: fromSheet.classList.contains('wide')};
@@ -3183,7 +3199,7 @@ document.addEventListener('click', e => {
     case 'fixCap': { const r = E.fixCap(); persist(); render();
       popup('Cap room', r.ok ? 'Under the cap' : 'Still over the cap', `${vban(r.ok ? 'yes' : 'warn', r.ok ? `${money(E.capSpace(G.user))} of room now` : `${money(-E.capSpace(G.user))} still over`, r.restr.length ? `Restructured ${r.restr.join(', ')}. Their cap hits move into later years.` : 'No contracts left to restructure.')}${r.ok ? '' : '<div class="row"><button class="btn go" data-act="capRoom">Choose who to cut</button></div>'}`, r.ok ? 'win' : '');
       return; }
-    case 'cutNow': { const p = G.players[id]; if (!p) return; const dead = E.cutPlayer(id); toast(`Released ${p.n}. Cap space is now ${money(E.capSpace(G.user))}${dead ? ` (${money(dead)} dead money)` : ''}.`); persist(); render(); capRoomSheet(); return; }
+    case 'cutNow': { const p = G.players[id]; if (!p) return; const back = undoable(); const dead = E.cutPlayer(id); toast(`Released ${p.n}. Cap space is now ${money(E.capSpace(G.user))}${dead ? ` (${money(dead)} dead money)` : ''}.`, back); persist(); render(); capRoomSheet(); return; }
     case 'blockWant': E.setBlockWant(el.dataset.k); persist(); break;
     case 'blockAddSheet': blockAddSheet(); return;
     case 'relivePerfect': perfectShow(G.season); return;
@@ -3368,7 +3384,7 @@ document.addEventListener('click', e => {
     case 'fixRoster': { const r = E.fixRoster(); UI.cutSel = []; persist(); render();
       popup('Final roster', r.ok ? 'Roster is set' : 'Almost there', `${vban(r.ok ? 'yes' : 'warn', r.ok ? 'Under the cap and at 53 or fewer' : 'Still not ready', [r.restr.length ? `Restructured ${r.restr.join(', ')}` : '', r.cuts.length ? `Released ${r.cuts.join(', ')}` : ''].filter(Boolean).join('. ') || 'Nothing needed changing.')}${r.ok ? '' : `<p class="small bad">${esc(E.userReady().join(' '))}</p>`}`, r.ok ? 'win' : '');
       return; }
-    case 'cutApply': { const r = E.applyCuts(UI.cutSel); UI.cutSel = []; persist(); toast(`Released ${r.cuts.length} player${r.cuts.length === 1 ? '' : 's'}${r.restr.length ? `, restructured ${r.restr.join(', ')}` : ''}.`); break; }
+    case 'cutApply': { const back = undoable(); const r = E.applyCuts(UI.cutSel); UI.cutSel = []; persist(); toast(`Released ${r.cuts.length} player${r.cuts.length === 1 ? '' : 's'}${r.restr.length ? `, restructured ${r.restr.join(', ')}` : ''}.`, r.cuts.length ? back : null); break; }
     case 'startS2': { E.startSeason2(); E.refreshOffers(); UI.tview = null; UI.tab = 'home'; UI.proj = null; persist(); render(); if (G.autoFilled && G.autoFilled.length) fillPopup(G.autoFilled, 'Before kickoff'); return; }
     case 'fillRoster': { const r = E.fillRoster(G.user); persist(); render(); if (r.length) fillPopup(r, 'Roster filled'); else toast('No affordable free agents left. Clear cap space first.'); return; }
     case 'toggle': { const L = UI[el.dataset.side]; const i = L.indexOf(id); i >= 0 ? L.splice(i, 1) : L.push(id); if (document.querySelector('#layer .dealsheet')) { render(); const ds = document.querySelector('[data-act=dealSheet]'); if (ds) ds.click(); return; }
