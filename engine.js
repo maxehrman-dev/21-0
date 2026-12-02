@@ -434,8 +434,10 @@ function valueParts(p, forTeam) {
   const eff = p.age <= 25 && p.pot > p.ovr ? p.ovr + (p.pot - p.ovr) * (p.age <= 23 ? .55 : .4) : p.ovr;
   let v = ratingPts(eff);
   steps.push({g: 'Player', k: 'Talent', note: eff > p.ovr + .5 ? `${p.ovr} OVR with room to grow: valued like ${aN(eff.toFixed(0))}` : `${p.ovr} OVR. Value doubles about every 6 points`, v});
-  const pm = p.pos === 'QB' ? Math.round((1 + 1.4 * clamp((p.ovr - 70) / 16, 0, 1)) * 100) / 100 : (TV_POS[p.pos] || 1);
-  v *= pm; steps.push({g: 'Player', k: 'Positional value', note: p.pos === 'QB' ? `Starting-caliber QBs carry a premium that grows with how good he is` : pm >= 1.05 ? `${p.pos} is a premium position` : pm >= .95 ? `${p.pos} is valued at par` : `${p.pos}s are cheaper to replace`, m: pm, v});
+  // kickers and punters: even the best one brings about a 5th-round pick, never a starter's price
+  const kp = p.pos === 'K' || p.pos === 'P', kpVal = (p.pos === 'K' ? 1 : .85) * (.3 + 2.3 * clamp((eff - 70) / 24, 0, 1));
+  const pm = kp ? Math.round(kpVal / Math.max(.01, v) * 10000) / 10000 : p.pos === 'QB' ? Math.round((1 + 1.4 * clamp((p.ovr - 70) / 16, 0, 1)) * 100) / 100 : (TV_POS[p.pos] || 1);
+  v *= pm; steps.push({g: 'Player', k: 'Positional value', note: kp ? `Teams rarely give more than a late-round pick for a ${p.pos === 'K' ? 'kicker' : 'punter'}` : p.pos === 'QB' ? `Starting-caliber QBs carry a premium that grows with how good he is` : pm >= 1.05 ? `${p.pos} is a premium position` : pm >= .95 ? `${p.pos} is valued at par` : `${p.pos}s are cheaper to replace`, m: pm, v});
   const af = ageFactor(p), a = ageAdj(p);
   v *= af.m; steps.push({g: 'Player', k: 'Age', note: af.note, m: af.m, v});
   if (p.prod != null && p.prod >= 0) {
