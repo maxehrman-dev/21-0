@@ -1709,6 +1709,75 @@ html { scrollbar-gutter: stable; }
 /* nothing a player needs to read is smaller than 11px */
 .slab, .sublbl, .perfect, .award .kicker, .dtag, .ilab, .fbub .kicker, .callh .pwrap .plab, .slot .cpatch { font-size: 11px; }
 @media (max-width: 760px) { .stat span, .outlook .kpis span, .outlook .kpis em, .talk .bub.me .talkdeal .lbl { font-size: 11px; } }
+
+/* game plan */
+.gpcard { padding: 14px; margin-bottom: 14px; }
+.gpside { margin-top: 10px; }
+.gphead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+.gpopts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.gpopt { position: relative; display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 6px 8px; min-height: 76px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); color: var(--chalk); font: inherit; cursor: pointer; text-align: center; }
+.gpopt b { font-size: 13px; line-height: 1.15; }
+.gpopt .gpi { font-size: 16px; line-height: 1; color: var(--muted); }
+.gpopt .gpodds { font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.gpopt.on { border-color: var(--gold); background: rgba(243,181,47,.12); box-shadow: 0 0 0 1px var(--gold) inset; }
+.gpopt.on .gpi { color: var(--gold); }
+.gpcoach { position: absolute; top: -8px; right: 6px; font-size: 10px; font-weight: 700; padding: 1px 6px; border-radius: 6px; background: var(--good); color: #062014; }
+.gpwhy { margin: 8px 0 0; color: var(--chalk); }
+.gplock { display: flex; align-items: center; gap: 8px; margin-top: 10px; font-size: 14px; color: var(--muted); cursor: pointer; }
+.gplock input { width: 18px; height: 18px; accent-color: var(--gold); }
+.gpline { display: flex; align-items: center; gap: 4px 12px; flex-wrap: wrap; width: 100%; margin-top: 12px; padding: 10px 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line2); color: var(--chalk); font: inherit; text-align: left; cursor: pointer; }
+.gpline .kicker { width: 100%; }
+.gpline b { flex: 1; min-width: 0; font-size: 14px; }
+.gpline .gpchange { color: var(--gold); font-weight: 700; font-size: 14px; }
+.gpline:hover { border-color: var(--gold); }
+.gprecap { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
+.cplay.adj { background: rgba(243,181,47,.08); border-left: 3px solid var(--gold2); font-style: italic; }
+@media (max-width: 560px) { .gpopts { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* coaching staff */
+.staffgrid { grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); align-items: stretch; }
+.coachcard { display: flex; flex-direction: column; gap: 10px; }
+.coachcard > .btn { align-self: flex-start; margin-top: auto; }
+.cch { display: flex; align-items: center; gap: 12px; }
+.ccmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.ccmain b { font-size: 16px; }
+.coachav { width: 44px; height: 44px; flex: none; border-radius: 50%; display: grid; place-items: center; background: linear-gradient(160deg, var(--raise), var(--panel2)); border: 1px solid var(--line2); font-weight: 700; color: var(--gold); letter-spacing: .5px; }
+.ccline { line-height: 1.5; }
+.ccfit { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.fitm { width: 90px; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.fitm i { display: block; height: 100%; background: var(--good); }
+.coachrow { align-items: center; gap: 12px; }
+.coachrow .pmain { flex: 1; min-width: 0; }
+.cwins { font-weight: 700; font-size: 13px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.fittag { margin-left: 6px; font-size: 10px; vertical-align: 1px; }
+
+/* offseason review */
+.revhead { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; margin-bottom: 14px; }
+.revgrade { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 104px; height: 104px; border-radius: 18px; background: var(--panel2); border: 2px solid var(--line2); flex: none; }
+.revgrade b { font-family: var(--display); font-size: 52px; line-height: 1; }
+.revgrade span { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.revgrade.gA { border-color: var(--good); } .revgrade.gA b { color: var(--good); }
+.revgrade.gB b { color: var(--gold); } .revgrade.gB { border-color: var(--gold); }
+.revgrade.gC b, .revgrade.gD b { color: var(--warn); }
+.revk { flex: 1; min-width: 260px; margin: 0; }
+.revk .kpi em { font-style: normal; font-weight: 700; font-size: 13px; margin-left: 6px; }
+
+/* depth chart placement + negotiation */
+.dchain { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: var(--panel2); border: 1px solid var(--line); }
+.dcline { font-size: 14px; font-weight: 600; }
+.dcrow { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+.dcs { display: flex; flex-direction: column; align-items: center; min-width: 64px; padding: 5px 6px; border-radius: 9px; background: var(--panel); border: 1px solid var(--line); font-size: 12px; line-height: 1.25; }
+.dcs em { font-style: normal; font-size: 10px; color: var(--muted); font-weight: 700; }
+.dcs b { max-width: 72px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.dcs i { font-style: normal; color: var(--muted); }
+.dcs.st { border-color: var(--line2); } .dcs.st b { font-weight: 700; }
+.dcs.new { border-color: var(--gold); background: rgba(243,181,47,.14); } .dcs.new i, .dcs.new em { color: var(--gold); }
+.negm { position: relative; height: 10px; margin: 12px 0 4px; border-radius: 5px; background: var(--line); overflow: visible; }
+.negm .z { position: absolute; top: 0; bottom: 0; }
+.negm .z.no { left: 0; background: rgba(239,91,81,.55); border-radius: 5px 0 0 5px; } .negm .z.maybe { background: rgba(232,163,60,.7); } .negm .z.yes { background: rgba(63,192,127,.7); } .negm .z.now { background: var(--gold); border-radius: 0 5px 5px 0; }
+.negm i { position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--chalk); box-shadow: 0 0 0 2px var(--ink); transition: left .15s; }
+.negl { display: flex; justify-content: space-between; margin-bottom: 6px; }
+.negcard { border-color: rgba(243,181,47,.45); }
 </style>
 </head>
 <body>
