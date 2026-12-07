@@ -117,6 +117,24 @@ const lastName = n => { if (!AMBIG.has(n)) return E.lastLabel(n); const x = E.na
 const inCamp = p => p && p.camp && p.proj;
 const ovrBadge = (p, cls) => inCamp(p) ? `<span class="ovrb proj ${cls || ''}" title="Scouts' range. The real rating shows after training camp.">${p.proj[0]}–${p.proj[1]}</span>` : `<span class="ovrb ${cls || ''} ${oc(p.ovr)}">${p.ovr}</span>`;
 const ovrNum = p => inCamp(p) ? `${p.proj[0]}–${p.proj[1]}` : p.ovr;
+// Which way a player is going, right next to his name: +3 if his rating climbed this season (or this offseason), −2 if it
+// slipped, and an arrow when he is hot or cold right now. No need to open his card to see it.
+let TREND = null;
+function trendDelta(p) {
+  if (!p || !G || inCamp(p)) return 0;
+  if (p.inGain) return p.inGain;
+  if (!TREND) { TREND = {}; if (G.phase === 'offseason' || G.phase === 'preseason') {
+    if (G.camp && G.camp.season === G.season) for (const x of G.camp.changes) TREND[x.id] = x.now - x.old;
+    else for (const x of (G.prog || [])) if (!x.ret) TREND[x.id] = x.now - x.old; } }
+  return TREND[p.id] || 0;
+}
+function trendOf(p, short) {
+  if (!p || !G) return '';
+  const d = trendDelta(p), f = E.formLabel(p), hot = f ? E.formOf(p) > 0 : null;
+  if (!d && hot == null) return '';
+  const up = d ? d > 0 : hot, tip = [d ? `${d > 0 ? 'Up' : 'Down'} ${Math.abs(d)} ${G.phase === 'offseason' ? 'this offseason' : 'this season'}` : '', f || ''].filter(Boolean).join(' · ');
+  return `<span class="trend ${up ? 'up' : 'down'}${short ? ' sm' : ''}" title="${tip}">${hot != null && (!d || hot === up) ? (up ? '▲' : '▼') : ''}${d ? (d > 0 ? '+' : '−') + Math.abs(d) : ''}</span>`;
+}
 // The answer to anything you propose: big, colored and animated, so a counter or a no can't be missed
 const VB_ICON = {yes: '<path d="M5 12.5l4.5 4.5L19 7"/>', counter: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', no: '<path d="M6 6l12 12M18 6L6 18"/>', warn: '<path d="M12 4l9 16H3z"/><path d="M12 10v4M12 17h.01"/>', info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/>'};
 function vban(kind, title, sub) {
@@ -1423,13 +1441,26 @@ function capRoomSheet() {
     <div class="plist">${L.map(({p, c}) => `<div class="trow">${pRow(p, `${isStarter(p) ? '<b>Starter</b> · ' : ''}saves ${money(c.save)}${c.dead ? ` · ${money(c.dead)} dead` : ''}`)}<button class="btn sm" data-act="cutNow" data-id="${p.id}">Cut</button></div>`).join('') || '<p class="muted">Nobody to cut who would free real money.</p>'}</div>
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
+// One unsigned starter gets one button with his name on it; several get one button that keeps them all.
+// "Make cap room" only shows up when the money is actually the problem.
+function resignBanner(pending) {
+  const R = pendingResign();
+  if (!R.starters.length) return pending.length ? '' : '<div class="card resignwarn ok"><b>Your starters are signed.</b><span class="small muted">Everyone left is a backup. Keep who you like, then move on to free agency.</span></div>';
+  const short = R.fits.length < R.starters.length, capBtn = short ? `<button class="btn${R.fits.length ? '' : ' go'}" data-act="capRoom">Make cap room</button>` : '';
+  if (R.starters.length === 1) {
+    const p = R.starters[0], yrs = E.yearsFor(p), c = E.resignPrice(p, yrs);
+    return `<div class="card resignwarn">${face(p, 'sm')}<div class="rwtxt"><b>${esc(p.n)} is your only unsigned starter</b><span class="small muted">${p.pos} ${ovrNum(p)} · about ${R.wins.toFixed(1)} wins if he walks${short ? ' · his ask is over your cap space' : ''}</span></div>${short ? capBtn : `<button class="btn go" data-act="resign" data-id="${esc(p.id)}">Re-sign · ${money(c)} × ${yrs} yr</button>`}</div>`;
+  }
+  return `<div class="card resignwarn"><div class="rwtxt"><b>${R.starters.length} unsigned starters</b><span class="small muted">${R.starters.slice(0, 4).map(p => esc(lastName(p.n))).join(', ')}${R.starters.length > 4 ? '…' : ''} · about ${R.wins.toFixed(1)} wins if they all walk</span></div>${R.fits.length ? `<button class="btn go" data-act="resignStarters">${short ? `Keep the ${R.fits.length} I can afford` : `Keep all ${R.starters.length}`} · ${money(R.fitCost)}</button>` : ''}${capBtn}</div>`;
+}
 function leaveResignSheet() {
   const R = pendingResign();
-  modal(`<div class="sheeth"><div><div class="kicker">Before free agency</div><h3>${R.starters.length} starter${R.starters.length !== 1 ? 's' : ''} will leave</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <p>Their contracts are up. If you move on now, they become free agents and other teams can sign them. That costs you about <b class="bad">${R.wins.toFixed(1)} wins</b> next season.</p>
+  const one = R.starters.length === 1, p1 = R.starters[0];
+  modal(`<div class="sheeth"><div><div class="kicker">Before free agency</div><h3>${one ? `${esc(p1.n)} will leave` : `${R.starters.length} starters will leave`}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <p>${one ? 'His contract is up. If you move on now, he becomes a free agent and other teams can sign him.' : 'Their contracts are up. If you move on now, they become free agents and other teams can sign them.'} That costs you about <b class="bad">${R.wins.toFixed(1)} wins</b> next season.</p>
     <div class="plist">${R.starters.map(p => `<div class="trow">${pRow(p, `Starter · asks ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)} yr`)}</div>`).join('')}</div>
     ${R.fits.length < R.starters.length ? `<p class="small warn">${R.fits.length ? `You can afford ${R.fits.length} of them at their asking price.` : 'None of them fit under your cap at their asking price.'} Negotiate for less, or <button class="linkbtn" data-act="capRoom">make cap room</button>.</p>` : ''}
-    <div class="row end">${R.fits.length ? `<button class="btn ghost" data-act="toFA" data-force="1">Let them go</button><button class="btn" data-act="closeModal">Decide one by one</button><button class="btn go" data-act="resignStarters" data-then="toFA">Keep ${R.fits.length < R.starters.length ? plu(R.fits.length, 'starter') : 'my starters'} · ${money(R.fitCost)}</button>` : `<button class="btn" data-act="closeModal">Negotiate</button><button class="btn go" data-act="toFA" data-force="1">Let them go</button>`}</div>`, true);
+    <div class="row end">${R.fits.length ? `<button class="btn ghost" data-act="toFA" data-force="1">Let ${one ? 'him' : 'them'} go</button><button class="btn go" data-act="resignStarters" data-then="toFA">${one ? `Re-sign ${esc(lastName(p1.n))}` : R.fits.length < R.starters.length ? `Keep the ${R.fits.length} I can afford` : `Keep all ${R.starters.length}`} · ${money(R.fitCost)}, then free agency</button>` : `<button class="btn" data-act="capRoom">Make cap room</button><button class="btn go" data-act="toFA" data-force="1">Let ${one ? 'him' : 'them'} go</button>`}</div>`, true);
 }
 // The books: what you pay the players you have, the dead money from players who are gone, and what is left
 function capBookSheet() {
@@ -1460,7 +1491,7 @@ function homeResign() {
     <p class="lead">${money(E.capSpace(G.user))} cap space. Anyone you do not keep becomes a free agent.</p></div>
     <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button></div></section>
   ${optionCard()}
-  ${(() => { const R = pendingResign(); return R.starters.length ? `<div class="card resignwarn"><div><b>${R.starters.length} unsigned starter${R.starters.length !== 1 ? 's' : ''}</b><span class="small muted">About ${R.wins.toFixed(1)} wins walk out the door if they leave</span></div>${R.fits.length ? `<button class="btn go" data-act="resignStarters">Keep ${R.fits.length < R.starters.length ? plu(R.fits.length, 'starter') : 'my starters'} · ${money(R.fitCost)}</button>` : '<span class="small warn">Over your cap at their asking prices.</span>'}<button class="btn" data-act="capRoom">Make cap room</button></div>` : pending.length ? '' : '<div class="card resignwarn ok"><b>Your starters are signed.</b></div>'; })()}
+  ${resignBanner(pending)}
   ${(() => { UI.rsShown = list.filter(x => UI.rsAll || starter(x.p) || x.p.ovr >= 70 || x.r.done).map(x => x.p.id); return ''; })()}
   <div class="card"><div class="plist">${list.slice().sort((a, b) => (starter(b.p) - starter(a.p)) || b.p.ovr - a.p.ovr).filter(x => UI.rsShown.includes(x.p.id)).map(({p, r}) => `<div class="trow ${r.done === 'signed' ? 'sel' : ''}" ${r.done ? '' : `data-act="negOpen" data-id="${p.id}"`}>${pRow(p, `${starter(p) ? '<b>Starter</b> · ' : ''}${r.done ? money(r.ask) + ' × ' + r.yrs + ' yr' : 'wants ' + E.yearsFor(p) + ' yr'}`)}
     ${r.done ? `<span class="tag ${r.done === 'signed' ? 'good' : 'bad'}">${r.done === 'signed' ? 'Re-signed' : 'Let go'}</span>` : `<div class="row nowrap"><span class="chev deskonly-inline" aria-hidden="true">›</span><button class="btn sm go" data-act="resign" data-id="${p.id}">Pay ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}</button></div>`}</div>`).join('') || '<p class="muted">No expiring contracts.</p>'}</div>${list.length > UI.rsShown.length ? `<button class="btn ghost morebtn" data-act="rsAll">Show ${list.length - UI.rsShown.length} more expiring backups</button>` : ''}</div>`;
@@ -1682,7 +1713,7 @@ function slotChip(d, pos, i, needs) {
   const n = needs.find(x => x.pos === pos);
   const lab = E.STARTERS[pos] > 1 ? pos + (i + 1) : pos;
   if (!p) return `<button class="slot empty" data-act="depthPos" data-pos="${pos}"><span class="slab">${lab}</span><span class="sname">Empty</span></button>`;
-  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span>${E.formLabel(p) ? `<span class="sform ${E.formOf(p) > 0 ? 'up' : 'down'}" title="${E.formLabel(p)}">${E.formOf(p) > 0 ? '▲' : '▼'}</span>` : ''}<span class="sname">${esc(lastName(p.n))}${cPatch(p)}</span><span class="slab">${lab}</span></button>`;
+  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span><span class="sname">${esc(lastName(p.n))}${cPatch(p)}${trendOf(p, 1)}</span><span class="slab">${lab}</span></button>`;
 }
 function lineupView() {
   const d = E.depth(G.user), needs = E.teamNeeds(), tr = E.teamRating(G.user);
@@ -1691,10 +1722,10 @@ function lineupView() {
   const order = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL', 'EDGE', 'DT', 'LB', 'CB', 'S', 'K', 'P'];
   const bench = pos => d[pos].slice(E.STARTERS[pos]);
   const hurt = pos => E.roster(G.user).filter(p => p.inj && p.pos === pos);
-  const mob = `<div class="mobonly card mdepth">${order.map(pos => { const L = d[pos], n = E.STARTERS[pos], nd = needs.find(x => x.pos === pos), B = bench(pos), H = hurt(pos); return `<button class="mrow" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}${nd ? `<i class="g${RANK_LETTER(nd.rank)}">${RANK_LETTER(nd.rank)}</i>` : ''}</span><span class="mcol"><span class="mfaces">${L.slice(0, n).map(p => `<span class="mp">${face(p, 'sm')}<span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b> ${esc(lastName(p.n))}</span></span>`).join('') || '<span class="bad small">Empty</span>'}</span>${B.length || H.length ? `<span class="mbench">${B.map(p => `${esc(lastName(p.n))} <b>${ovrNum(p)}</b>`).join(' · ')}${H.length ? `${B.length ? ' · ' : ''}<span class="bad">${H.map(p => `${esc(lastName(p.n))} (hurt)`).join(' · ')}</span>` : ''}</span>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>`;
+  const mob = `<div class="mobonly card mdepth">${order.map(pos => { const L = d[pos], n = E.STARTERS[pos], nd = needs.find(x => x.pos === pos), B = bench(pos), H = hurt(pos); return `<button class="mrow" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}${nd ? `<i class="g${RANK_LETTER(nd.rank)}">${RANK_LETTER(nd.rank)}</i>` : ''}</span><span class="mcol"><span class="mfaces">${L.slice(0, n).map(p => `<span class="mp">${face(p, 'sm')}<span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b> ${esc(lastName(p.n))}${trendOf(p, 1)}</span></span>`).join('') || '<span class="bad small">Empty</span>'}</span>${B.length || H.length ? `<span class="mbench">${B.map(p => `${esc(lastName(p.n))} <b>${ovrNum(p)}</b>`).join(' · ')}${H.length ? `${B.length ? ' · ' : ''}<span class="bad">${H.map(p => `${esc(lastName(p.n))} (hurt)`).join(' · ')}</span>` : ''}</span>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>`;
   // everyone who is not starting, by position, so nobody disappears off the depth chart
   const benchCard = `<div class="card benchcard"><div class="cardh"><h3>Bench</h3><span class="small muted">${order.reduce((a, pos) => a + bench(pos).length, 0)} backups · tap to change the depth chart</span></div>
-    <div class="benchgrid">${order.filter(pos => bench(pos).length || hurt(pos).length).map(pos => `<button class="benchpos" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}</span><span class="benchlist">${bench(pos).map(p => `<span class="bp">${face(p, 'xs')}<span class="bpn">${esc(lastName(p.n))}</span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b>${p.pos !== pos ? `<span class="small muted">${p.pos}</span>` : ''}</span>`).join('')}${hurt(pos).map(p => `<span class="bp hurt">${face(p, 'xs')}<span class="bpn">${esc(lastName(p.n))}</span><span class="tag bad">Hurt</span></span>`).join('')}</span></button>`).join('')}</div></div>`;
+    <div class="benchgrid">${order.filter(pos => bench(pos).length || hurt(pos).length).map(pos => `<button class="benchpos" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}</span><span class="benchlist">${bench(pos).map(p => `<span class="bp">${face(p, 'xs')}<span class="bpn">${esc(lastName(p.n))}${trendOf(p, 1)}</span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b>${p.pos !== pos ? `<span class="small muted">${p.pos}</span>` : ''}</span>`).join('')}${hurt(pos).map(p => `<span class="bp hurt">${face(p, 'xs')}<span class="bpn">${esc(lastName(p.n))}</span><span class="tag bad">Hurt</span></span>`).join('')}</span></button>`).join('')}</div></div>`;
   return `${captainsCard()}${mob}<div class="deskonly"><p class="hint">Tap a player to change the depth chart. Red ring: a big need.</p>
     <div class="grid">${field('Offense', OFF_ROWS, `${tr.off} OVR`)}${field('Defense', DEF_ROWS, `${tr.def} OVR`)}</div>
     <div class="card" style="margin-top:14px"><div class="cardh"><h3>Specialists</h3></div><div class="frow left">${slotChip(d, 'K', 0, needs)}${slotChip(d, 'P', 0, needs)}</div></div>
@@ -2514,7 +2545,7 @@ function statLine(p) {
   const cols = COLS[SCHEMA[p.pos]];
   return `<b>${row.label}</b> ` + cols.filter(([k]) => row.s[k] != null).map(([k, l]) => `${fmtStat(row.s[k])} ${l}`).join(' · ');
 }
-const pname = p => `<button class="pname" data-act="player" data-id="${esc(p.id)}">${esc(p.n)}</button>`;
+const pname = p => `<button class="pname" data-act="player" data-id="${esc(p.id)}">${esc(p.n)}</button>${trendOf(p)}`;
 
 
 function defaultStatKey() {
@@ -3019,7 +3050,7 @@ function renderInner() {
   if (a && hero && UI.tab !== 'home') hero.insertAdjacentHTML('beforeend', `<button class="btn go pagenext" data-act="${a.act}" ${a.k ? `data-k="${a.k}"` : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>${esc(a.label)}</button>`);
 }
 function render() {
-  NEEDSET = null; buildAmbig();
+  NEEDSET = null; TREND = null; buildAmbig();
   if (!G) {
     renderHeader();
     if (UI.tab === 'resume') $('#app').innerHTML = renderResume(); else renderPicker();
