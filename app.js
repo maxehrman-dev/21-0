@@ -31,11 +31,11 @@ const RANK_LETTER = r => r <= 4 ? 'A' : r <= 12 ? 'B' : r <= 20 ? 'C' : r <= 26 
 // older save that finishes late never overwrites a newer one.
 const SAVE = {t: null, dirty: false, busy: false, seq: 0, wrote: 0, warned: false, gen: 0};
 function persist() { if (!G) return; SAVE.dirty = true; clearTimeout(SAVE.t); SAVE.t = setTimeout(flushSave, 600); }
-function writeLocal(str, seq) {
+function writeLocal(str, seq, quiet) {
   if (seq < SAVE.wrote) return true;
   try { localStorage.setItem(SAVE_KEY, str); localStorage.setItem(SAVE_KEY + '-ver', String(Date.now())); SAVE.wrote = seq; return true; }
   catch (e) {
-    if (!SAVE.warned) { SAVE.warned = true; toast('Could not save on this device: its storage is full. Free some space in your browser and keep playing; the game saves again on your next move.'); }
+    if (!SAVE.warned && !quiet) { SAVE.warned = true; toast('Could not save on this device: its storage is full. Free some space in your browser and keep playing; the game saves again on your next move.'); }
     return false;
   }
 }
@@ -55,7 +55,7 @@ async function flushSave() {
   } catch (e) { /* the next change saves again */ } finally { SAVE.busy = false; }
 }
 // leaving the page: write now, plain, so nothing is lost
-function saveNow() { if (!SAVE.dirty || !G) return; SAVE.dirty = false; clearTimeout(SAVE.t); try { writeLocal(E.save(), ++SAVE.seq); } catch (e) { /* storage unavailable */ } }
+function saveNow() { if (!SAVE.dirty || !G) return; clearTimeout(SAVE.t); try { if (writeLocal(E.save(), ++SAVE.seq, true)) SAVE.dirty = false; } catch (e) { /* storage unavailable */ } if (SAVE.dirty) flushSave(); }
 function forgetSave() { SAVE.dirty = false; clearTimeout(SAVE.t); SAVE.gen++; }
 window.addEventListener('pagehide', saveNow);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveNow(); });
@@ -889,6 +889,7 @@ function renderPicker() {
   <section class="hero picker-hero"><div>
     <h1 class="display">Go 21-0.</h1>
     <p class="lead">17-0, then four playoff wins. Pick a team. <button class="linkbtn" data-act="onbAgain">How it works</button> · <button class="linkbtn" data-act="modeSheet">${(UI.mode || 'standard') === 'standard' ? 'Try Worst to first' : 'Worst to first is on'}</button></p>
+    ${IN_APP ? '<p class="small muted inapp">Playing inside Instagram or TikTok? Your save stays in this app. To keep playing elsewhere, open this page in Safari or Chrome from the ··· menu first.</p>' : ''}
   </div>${hasSave() ? `<button class="btn go lg" data-act="resume">Resume saved game</button>` : ''}</section>
   <div class="mobonly confseg">${seg('pconf', [['AFC', 'AFC'], ['NFC', 'NFC']], UI.pconf || 'AFC')}</div>
   <div class="pickwrap show-${UI.pconf || 'AFC'}">${order.map(d => `<div class="div-${d.slice(0, 3)}"><h2 class="divh">${d}</h2><div class="teams">${(divs[d] || []).sort((a, b) => b.ovr - a.ovr).map(r => { const c = coached[r.t]; return `
@@ -2203,7 +2204,7 @@ function renderResume() {
   const winPct = T.w + T.l ? (T.w / (T.w + T.l)).toFixed(3).replace(/^0/, '') : '.000';
   UI.share = [`21-0 GM résumé · ${C.gmName || 'Anonymous GM'}`, `Titles: ${T.titles.length}${T.titles.length ? ' (' + T.titles.map(s => `${s.yr} ${DATA.teams[s.team].nick}`).join(', ') + ')' : ''}`,
     `Perfect seasons: ${T.perfect.length}`, `Career record: ${T.w}-${T.l} (${winPct}) · ${T.po} playoff trips · ${T.sb} Super Bowl appearances`,
-    `Teams run: ${Object.keys(T.teams).length} of 32${T.best ? ` · Best rebuild: ${T.best.grade} with the ${DATA.teams[T.best.team].nick}` : ''}`, 'Can you beat it?'].join('\n');
+    `Teams run: ${Object.keys(T.teams).length} of 32${T.best ? ` · Best rebuild: ${T.best.grade} with the ${DATA.teams[T.best.team].nick}` : ''}`, 'Can you beat it? ' + SITE_URL].join('\n');
   return `<section class="hero"><div class="gmhead"><span class="gmav" aria-hidden="true">${esc(ini)}</span><div><div class="kicker">General manager</div>
       <div class="row"><label class="namefield"><span class="sr">GM name</span><input id="gmName" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}"></label><button class="btn sm" data-act="saveName">Save name</button></div>
       <p class="small muted">${T.runs.length ? `GM since ${new Date(Math.min(...T.runs.map(r => r.startedAt || Date.now()))).toLocaleDateString()} · ` : ''}${esc(store)}</p></div></div>
@@ -2567,6 +2568,10 @@ async function drawFace(ctx, p, x, y, r, ring) {
 const CARD_SIZES = {post: [1080, 1350, 'Post · 4:5'], story: [1080, 1920, 'Story · 9:16']};
 const FD = '"Big Shoulders Display", Impact, sans-serif', FB = '"Barlow", sans-serif';
 const CARD_URL = '21-0-rust.vercel.app';
+const SITE_URL = 'https://' + CARD_URL;
+// Instagram, TikTok, Facebook and Snapchat open links in their own browser, which cannot download files
+const IN_APP = /Instagram|FBAN|FBAV|TikTok|musical_ly|Bytedance|Snapchat|Line\//i.test(navigator.userAgent || '');
+const canShareFiles = () => { try { return !!(navigator.canShare && navigator.canShare({files: [new File([''], 'x.png', {type: 'image/png'})]})); } catch (e) { return false; } };
 function rgbOf(hex) { const n = parseInt(String(hex).replace('#', ''), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; }
 function hexA(hex, a) { const [r, g, b] = rgbOf(hex); return `rgba(${r},${g},${b},${a})`; }
 function lum(hex) { return rgbOf(hex).map(v => { v /= 255; return v <= .04 ? v / 12.9 : Math.pow((v + .055) / 1.055, 2.4); }).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0); }
@@ -2738,7 +2743,7 @@ async function rebuildCard(size) {
   footer(ctx, W, H, perfect ? 'PERFECT. 21-0.' : 'CAN YOU DO BETTER?', story);
   const f26 = G.history[2026] && G.history[2026].finish, f27 = G.history[2027] && G.history[2027].finish;
   const recs = S.map(s => `${s.f.w}-${s.f.l}`).join(', then ');
-  const caption = `I rebuilt the ${team.name} in 21-0: ${R.then.ovr} → ${R.now.ovr} OVR, ${recs || (f26 && f27 ? `${f26.w}-${f26.l} then ${f27.w}-${f27.l}` : '')}${rings ? ` with ${rings > 1 ? rings + ' rings' : 'a ring'}` : ''}. Rebuild grade ${R.grade}. Can you do better?`;
+  const caption = `I rebuilt the ${team.name} in 21-0: ${R.then.ovr} → ${R.now.ovr} OVR, ${recs || (f26 && f27 ? `${f26.w}-${f26.l} then ${f27.w}-${f27.l}` : '')}${rings ? ` with ${rings > 1 ? rings + ' rings' : 'a ring'}` : ''}. Rebuild grade ${R.grade}. Can you do better? ${SITE_URL}`;
   return {cv, caption, file: `21-0-${G.user}-rebuild-${size || 'post'}.png`};
 }
 async function resumeCard(size) {
@@ -2800,7 +2805,7 @@ async function resumeCard(size) {
   ].filter(Boolean);
   await flow(ctx, H, story ? 130 : 50, cardBottom(story), blocks);
   footer(ctx, W, H, 'CAN YOU BEAT IT?', story);
-  const caption = `My 21-0 GM résumé: ${T.titles.length} Super Bowl${T.titles.length === 1 ? '' : 's'}, ${T.w}-${T.l} career, ${Object.keys(T.teams).length} of 32 teams run. Can you beat it?`;
+  const caption = `My 21-0 GM résumé: ${T.titles.length} Super Bowl${T.titles.length === 1 ? '' : 's'}, ${T.w}-${T.l} career, ${Object.keys(T.teams).length} of 32 teams run. Can you beat it? ${SITE_URL}`;
   return {cv, caption, file: `21-0-resume-${size || 'post'}.png`};
 }
 async function openShare(kind, size) {
@@ -2814,13 +2819,22 @@ async function openShare(kind, size) {
   modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>${kind === 'resume' ? 'Your GM résumé' : 'Your rebuild'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="seg sharesize">${Object.entries(CARD_SIZES).map(([k, v]) => `<button class="${k === size ? 'on' : ''}" data-act="shareSize" data-k="${k}">${v[2]}</button>`).join('')}</div>
     <img class="sharepreview ${size}" src="${url}" alt="${esc(r.caption)}">
-    <div class="row end"><button class="btn" data-act="copy">Copy caption</button><a class="btn" href="https://twitter.com/intent/tweet?text=${enc}" target="_blank" rel="noopener">Post on X</a><a class="btn" href="https://www.threads.net/intent/post?text=${enc}" target="_blank" rel="noopener">Threads</a><button class="btn go" data-act="saveCard" id="saveCardBtn">Save image</button></div>
+    <div class="row end"><button class="btn" data-act="copy">Copy caption</button><a class="btn" href="https://twitter.com/intent/tweet?text=${enc}" target="_blank" rel="noopener">Post on X</a><a class="btn" href="https://www.threads.net/intent/post?text=${enc}" target="_blank" rel="noopener">Threads</a>${canShareFiles() ? '<button class="btn" data-act="saveCard" id="saveCardBtn">Save image</button><button class="btn go" data-act="shareCard">Share</button>' : '<button class="btn go" data-act="saveCard" id="saveCardBtn">Save image</button>'}</div>
     <p class="small muted">${size === 'story' ? 'Sized for Instagram, TikTok and Snapchat stories.' : 'Sized for Instagram and X feeds.'} Save it, then attach it to your post.</p>`, true);
+}
+// the phone's own share sheet: straight to a story, a group chat or a post, image and caption together
+async function shareCard() {
+  const r = UI.shareCard; if (!r) return;
+  try {
+    const blob = await new Promise(res => r.cv.toBlob(res, 'image/png'));
+    await navigator.share({files: [new File([blob], r.file, {type: 'image/png'})], text: r.caption});
+  } catch (e) { if (!e || e.name !== 'AbortError') toast('Sharing did not work here. Save the image instead, or press and hold it.'); }
 }
 async function saveCard() {
   const r = UI.shareCard; if (!r) return;
   const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null;
   if (!dl) {
+    if (IN_APP) { toast('Press and hold the image to save it.'); return; }
     if (!window.claude) { const a = document.createElement('a'); a.href = r.cv.toDataURL('image/png'); a.download = r.file; document.body.appendChild(a); a.click(); a.remove(); toast('Saved.'); return; }
     toast('Saving is not available here. Long-press or right-click the image to save it.'); return;
   }
@@ -3494,6 +3508,7 @@ document.addEventListener('click', e => {
     case 'share': openShare(el.dataset.k); return;
     case 'shareSize': openShare(UI.shareKind, el.dataset.k); return;
     case 'saveCard': saveCard(); return;
+    case 'shareCard': shareCard(); return;
     case 'onbNext': UI.onbStep = (UI.onbStep || 0) + 1; render(); window.scrollTo(0, 0); return;
     case 'onbBack': UI.onbStep = Math.max(0, (UI.onbStep || 0) - 1); render(); return;
     case 'onbDone': ONB_SEEN = true; try { localStorage.setItem('21-0-onboard', '1'); } catch (err) { /* storage unavailable */ } UI.onbStep = null; render(); window.scrollTo(0, 0); return;

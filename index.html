@@ -1701,6 +1701,9 @@ html { scrollbar-gutter: stable; }
 .toast.hasundo > span { flex: 1; min-width: 0; }
 .ngkey.good, .ngkey.bad, .coachline.love, .coachline.like, .coachline.hate { border-left-color: var(--line); }
 .toastundo { min-height: 44px; padding: 0 14px; border: 0; border-radius: 8px; background: rgba(0,0,0,.08); color: inherit; font: inherit; font-weight: 800; cursor: pointer; }
+/* nothing a player needs to read is smaller than 11px */
+.slab, .sublbl, .perfect, .award .kicker, .dtag, .ilab, .fbub .kicker, .callh .pwrap .plab, .slot .cpatch { font-size: 11px; }
+@media (max-width: 760px) { .stat span, .outlook .kpis span, .outlook .kpis em, .talk .bub.me .talkdeal .lbl { font-size: 11px; } }
 </style>
 </head>
 <body>

@@ -674,7 +674,7 @@ function stanceOffers(st, n) {
         pkg = padPackage(t, [p.id], pkg, 1.06);
         const ev = evalTrade(t, [p.id], pkg);
         if (!ev.ok || ev.fair < .97) continue;
-        offers.push({id: 'o' + G.week + 's' + t + p.id, from: t, kind: 'want', give: [p.id], get: pkg, msg: `The ${G.teams[t].nick} are making a playoff push and want ${p.n}.`});
+        offers.push({id: 'o' + G.week + 's' + t + p.id, from: t, kind: 'want', give: [p.id], get: pkg, msg: `The ${G.teams[t].nick} are making a playoff push and want ${endName(p.n)}`});
         per++;
       }
       if (offers.length >= n) break;
@@ -691,7 +691,7 @@ function stanceOffers(st, n) {
       const ev = evalTrade(t, ask, [vet.id]);
       if (!ev.ok || ev.fair < .95 || ev.fair > 1.3) continue;
       used.add(vet.id);
-      offers.push({id: 'o' + G.week + 'b' + t + vet.id, from: t, kind: 'sell', give: ask, get: [vet.id], msg: `The ${G.teams[t].nick} are selling and will move ${vet.n}.`});
+      offers.push({id: 'o' + G.week + 'b' + t + vet.id, from: t, kind: 'sell', give: ask, get: [vet.id], msg: `The ${G.teams[t].nick} are selling and will move ${endName(vet.n)}`});
     }
   }
   return offers;
@@ -1153,7 +1153,7 @@ function genOffers(n, minimum) {
         const fv = ask ? evalTrade(t, ask, [vet.id]).fair : 0;
         if (ask && ask.length <= 3 && offerFresh(t, [vet.id]) && !ask.some(id => used.has(id)) && fv <= 1.35 && fv >= .93 && winsDelta(G.user, [vet.id], ask) >= .15) {
           ask.forEach(id => used.add(id));
-          offers.push({id: 'o' + G.week + t + vet.id, from: t, kind: 'sell', give: ask, get: [vet.id], msg: `The ${G.teams[t].nick} are rebuilding and will move ${vet.n}.`});
+          offers.push({id: 'o' + G.week + t + vet.id, from: t, kind: 'sell', give: ask, get: [vet.id], msg: `The ${G.teams[t].nick} are rebuilding and will move ${endName(vet.n)}`});
           continue;
         }
       }
@@ -1177,7 +1177,7 @@ function genOffers(n, minimum) {
     const pkg = buildPackage(t, tgt.id, true);
     if (!pkg || !offerSense([tgt.id], pkg, evalTrade(t, [tgt.id], pkg).fair).ok) continue;
     used.add(tgt.id);
-    offers.push({id: 'o' + G.week + (G.step || '') + t + tgt.id, from: t, kind: 'want', give: [tgt.id], get: pkg, msg: `The ${G.teams[t].nick} called about ${tgt.n}.`});
+    offers.push({id: 'o' + G.week + (G.step || '') + t + tgt.id, from: t, kind: 'want', give: [tgt.id], get: pkg, msg: `The ${G.teams[t].nick} called about ${tgt.n.replace(/\.$/, "")}.`});
   }
   // still nobody: go through every team and your best players in turn, so you always hear from someone
   if (offers.length < minimum) {
@@ -1187,7 +1187,7 @@ function genOffers(n, minimum) {
       const pkg = buildPackage(t, tgt.id, true);
       if (!pkg || !offerSense([tgt.id], pkg, evalTrade(t, [tgt.id], pkg).fair).ok) continue;
       used.add(tgt.id);
-      offers.push({id: 'o' + G.week + (G.step || '') + t + tgt.id, from: t, kind: 'want', give: [tgt.id], get: pkg, msg: `The ${G.teams[t].nick} called about ${tgt.n}.`});
+      offers.push({id: 'o' + G.week + (G.step || '') + t + tgt.id, from: t, kind: 'want', give: [tgt.id], get: pkg, msg: `The ${G.teams[t].nick} called about ${tgt.n.replace(/\.$/, "")}.`});
       if (offers.length >= minimum) break outer;
     }
   }
@@ -3727,7 +3727,7 @@ function coachDepth(w) {
   const why = m => m.inn.ovr > m.out.ovr ? `${m.inn.ovr} to ${m.out.ovr}${m.inn.inGain > 0 ? `, and he has climbed ${m.inn.inGain} this year` : ''}` : `he is playing better right now`;
   const lines = news.slice(0, 3).map(m => `${m.inn.n} starts at ${m.pos} over ${m.out.n} (${why(m)})${m.manual ? '. You had it the other way' : ''}`);
   mail('Coach', `Lineup change for Week ${w}: ${lines.join('; ')}.${news.some(m => m.manual) ? ' If you disagree, set it back on the depth chart and turn off Coach handles the depth chart.' : ''}`, {act: 'depthOpen', k: news[0].pos}, w);
-  for (const m of news.slice(0, 3)) G.news.unshift(`Week ${w}: ${m.inn.n} takes over at ${m.pos} from ${m.out.n}.`);
+  for (const m of news.slice(0, 3)) G.news.unshift(`Week ${w}: ${m.inn.n} takes over at ${m.pos} from ${endName(m.out.n)}`);
 }
 function lineupSpot(id) {
   const p = G.players[id]; if (!p || p.tm !== G.user) return null;
@@ -3901,6 +3901,8 @@ function namePartsRaw(n) {
   if (ds) i = w.length - ds; else while (i > 1 && NAME_PARTICLE.test(w[i - 1])) i--;
   return {first: w.slice(0, i).join(' '), last: w.slice(i).join(' '), suf};
 }
+// a name that ends a sentence: Frank Gore Jr. takes no second period
+const endName = n => /\.$/.test(n) ? n : n + '.';
 const surname = n => nameParts(n).last;                                          // in a sentence: Harrison
 const lastLabel = n => { const x = nameParts(n); return x.suf ? `${x.last} ${x.suf}` : x.last; };   // on a chart: Harrison Jr.
 // two teammates named Johnson: L. Johnson and F. Johnson
