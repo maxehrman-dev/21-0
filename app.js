@@ -263,7 +263,7 @@ function depthChain(p, out) {
   const line = D.starter ? `Starts at ${lab(D.at)}${D.bumped ? `. ${esc(lastName(D.bumped.n))} (${ovrNum(D.bumped)}) moves to the bench` : ''}.` : `Backup: ${lab(D.at)}, behind ${esc(lastName(D.over.n))} (${ovrNum(D.over)}).`;
   return `<div class="dchain"><span class="kicker">Your depth chart</span><span class="dcline ${D.starter ? 'good' : ''}">${line}</span><div class="dcrow">${show.map((x, i) => `<span class="dcs ${x === p ? 'new' : ''} ${i < D.n ? 'st' : ''}"><em>${lab(i)}</em><b>${esc(lastName(x.n))}</b><i class="num">${ovrNum(x)}</i></span>`).join('')}</div></div>`;
 }
-const depthShort = (p, out) => { const D = depthPlace(p, out); if (!D) return ''; const lab = D.n > 1 || D.at > 0 ? `${D.pos}${D.at + 1}` : D.pos; return D.starter ? `<span class="good">Starts at ${lab}</span>` : `Backup · ${lab}`; };
+const depthShort = (p, out) => { const D = depthPlace(p, out); if (!D) return ''; const lab = D.n > 1 || D.at > 0 ? `${D.pos}${D.at + 1}` : D.pos; return D.starter ? `<span class="good">Starts at ${lab}</span>${D.bumped ? ` <span class="muted">over ${esc(lastName(D.bumped.n))} ${ovrNum(D.bumped)}</span>` : ''}` : `Backup · ${lab}`; };
 // how close an offer is: red is a no, amber gets a counter, green gets a yes, gold signs on the spot
 function negMeter(p, yrs, val) {
   const price = E.faPrice(p, yrs), floor = E.faFloor(p, yrs), lo = price * .7, hi = price * 1.08, x = v => Math.max(0, Math.min(100, (v - lo) / (hi - lo) * 100));
@@ -968,7 +968,7 @@ function faSheet(pos) {
   modal(`<div class="sheeth"><div><div class="kicker">Free agents · ${money(space)} cap space</div><h3>Sign a free agent</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <p class="small muted">Signed for the rest of the season at about half his offseason price.</p>
     ${posChips('faSheetPos', UI.faSheetPos)}
-    <div class="plist">${L.map(p => { const st = d[p.pos][E.STARTERS[p.pos] - 1], up = st ? p.ovr - st.ovr : p.ovr, price = E.midseasonPrice(p); return `<div class="trow">${pRow(p, !st ? '<span class="good">Fills an empty spot</span>' : depthShort(p) + (up > 0 ? ` <span class="good">(+${up})</span>` : ''))}<button class="btn sm go" data-act="midSign" data-id="${p.id}" ${price > space ? 'disabled title="Not enough cap space"' : ''}>Sign ${money(price)}</button></div>`; }).join('') || '<p class="muted">Nobody available at that position.</p>'}</div>`, true);
+    <div class="plist">${L.map(p => { const st = d[p.pos][E.STARTERS[p.pos] - 1], up = st ? p.ovr - st.ovr : p.ovr, price = E.midseasonPrice(p); return `<div class="trow">${pRow(p, !st ? '<span class="good">Fills an empty spot</span>' : depthShort(p))}<button class="btn sm go" data-act="midSign" data-id="${p.id}" ${price > space ? 'disabled title="Not enough cap space"' : ''}>Sign ${money(price)}</button></div>`; }).join('') || '<p class="muted">Nobody available at that position.</p>'}</div>`, true);
 }
 function injuryPopup(mark) {
   if (G.phase === 'seasondone') return false;
@@ -1592,9 +1592,10 @@ function homeResign() {
     <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button></div></section>
   ${optionCard()}
   ${resignBanner(pending)}
+  ${staffStrip()}
   ${(() => { UI.rsShown = list.filter(x => UI.rsAll || starter(x.p) || x.p.ovr >= 70 || x.r.done).map(x => x.p.id); return ''; })()}
   <div class="card"><div class="plist">${list.slice().sort((a, b) => (starter(b.p) - starter(a.p)) || b.p.ovr - a.p.ovr).filter(x => UI.rsShown.includes(x.p.id)).map(({p, r}) => `<div class="trow ${r.done === 'signed' ? 'sel' : ''}" ${r.done ? '' : `data-act="negOpen" data-id="${p.id}"`}>${pRow(p, `${starter(p) ? '<b>Starter</b> · ' : ''}${r.done ? money(r.ask) + ' × ' + r.yrs + ' yr' : 'wants ' + E.yearsFor(p) + ' yr'}`)}
-    ${r.done ? `<span class="tag ${r.done === 'signed' ? 'good' : 'bad'}">${r.done === 'signed' ? 'Re-signed' : 'Let go'}</span>` : `<div class="row nowrap"><span class="chev deskonly-inline" aria-hidden="true">›</span><button class="btn sm go" data-act="resign" data-id="${p.id}">Pay ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}</button></div>`}</div>`).join('') || '<p class="muted">No expiring contracts.</p>'}</div>${list.length > UI.rsShown.length ? `<button class="btn ghost morebtn" data-act="rsAll">Show ${list.length - UI.rsShown.length} more expiring backups</button>` : ''}</div>`;
+    ${r.done ? `<span class="tag ${r.done === 'signed' ? 'good' : 'bad'}">${r.done === 'signed' ? 'Re-signed' : 'Let go'}</span>` : `<div class="row nowrap"><span class="chev deskonly-inline" aria-hidden="true">›</span><button class="btn sm ${starter(p) ? 'go' : ''}" data-act="resign" data-id="${p.id}">Pay ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}</button></div>`}</div>`).join('') || '<p class="muted">No expiring contracts.</p>'}</div>${list.length > UI.rsShown.length ? `<button class="btn ghost morebtn" data-act="rsAll">Show ${list.length - UI.rsShown.length} more expiring backups</button>` : ''}</div>`;
 }
 // Fifth-year options: your first-round picks entering the last year of their rookie deals
 function optionCard() {
@@ -1897,6 +1898,15 @@ const fitTone = f => f >= .15 ? 'good' : f <= -.4 ? 'bad' : '';
 function fitMeter(F) { const pc = F.n ? Math.round(F.good / F.n * 100) : 0; return `<span class="fitm"><i style="width:${pc}%"></i></span><span class="small"><b>${F.good}</b> of ${F.n} starters fit${F.poor ? ` · <span class="bad">${F.poor} poor fit${F.poor !== 1 ? 's' : ''}</span>` : ''}</span>`; }
 function coachDesc(c, role) {
   return `${role === 'HC' ? `<span class="tag">${esc(c.tr)}</span> <span class="small muted">${esc(E.HC_TRAITS[c.tr] || '')}</span>` : `<span class="tag gold">${esc(c.sch)}</span> <span class="small muted">${esc((role === 'OC' ? E.OFF_SCHEMES : E.DEF_SCHEMES)[c.sch].d)}</span>`}`;
+}
+// the staff in one line during the offseason, with the way to change it right there
+function staffStrip() {
+  if (!E.hireOpen()) return '';
+  const S = E.staffOf(G.user), F = E.rosterFit(G.user, 'off'), D = E.rosterFit(G.user, 'def');
+  const gain = Math.max(...['HC', 'OC', 'DC'].map(r => Math.max(0, ...E.coachCandidates(r).map(c => E.coachWins(r, c)))));
+  const moved = (G.news || []).filter(n => /^Black Monday|fired head coach/.test(n) && !/^You/.test(n)).length;
+  return `<div class="card staffstrip"><div class="sstxt"><b>Coaching staff</b><span class="small muted">HC ${esc(lastName(S.HC.n))} ${S.HC.rat} · OC ${esc(lastName(S.OC.n))} ${S.OC.rat}, ${esc(S.OC.sch)} (${F.good}/${F.n} fit) · DC ${esc(lastName(S.DC.n))} ${S.DC.rat}, ${esc(S.DC.sch)} (${D.good}/${D.n} fit)${moved ? ` · ${moved} head coach${moved !== 1 ? 'es' : ''} fired around the league` : ''}</span></div>
+    <button class="btn sm ${gain >= .3 ? 'go' : ''}" data-act="staffSheet">${gain >= .3 ? `Hire coaches · up to +${gain.toFixed(1)} wins` : 'Coaches'}</button></div>`;
 }
 function staffView() {
   const S = E.staffOf(G.user), open = E.hireOpen();
@@ -3071,7 +3081,7 @@ function homeFA() {
   const row = p => {
     const it = E.interest(p, G.user), [ic, il] = interestWord(it.score), up = upOf(p), price = E.faPrice(p), yrs = E.yearsFor(p), c = F.counter[p.id];
     return `<div class="farow2" data-act="faOpen" data-id="${p.id}">${face(p, 'sm')}<div class="pmain"><div class="pn">${esc(p.n)}${needPos.has(p.pos) && up > 0 ? ' <span class="tag gold">Need</span>' : ''}</div>
-      <div class="psub">${p.pos} · ${Math.floor(p.age)} · ${!d[p.pos][E.STARTERS[p.pos] - 1] ? '<span class="good">Fills an empty spot</span>' : depthShort(p)}${up > 0 && d[p.pos][E.STARTERS[p.pos] - 1] ? ` <span class="good">(+${up})</span>` : ''} · <span class="${ic}">${il}</span>${fitTag(p)}</div></div>
+      <div class="psub">${p.pos} · ${Math.floor(p.age)} · ${!d[p.pos][E.STARTERS[p.pos] - 1] ? '<span class="good">Fills an empty spot</span>' : depthShort(p)} · <span class="${ic}">${il}</span>${fitTag(p)}</div></div>
       ${ovrBadge(p)}
       <div class="faprice"><b class="num">${money(c ? c.apy : price)}</b><span class="small muted">${c ? 'his counter' : `× ${yrs} yr`}</span></div>
       <button class="btn sm ${price <= space ? 'go' : ''}" data-act="${price <= space ? 'faSign' : 'faOpen'}" data-id="${p.id}">${price <= space ? 'Sign' : 'Offer'}</button></div>`;
@@ -3087,7 +3097,7 @@ function homeFA() {
   <div class="toolbar fatool"><label class="search fasearch"><span class="sr">Search free agents</span><input id="faQ" type="search" placeholder="Search a name or position" value="${esc(UI.faQ || '')}" autocomplete="off"></label>
     <button class="chip ${UI.faAfford ? 'on' : ''}" data-act="faAfford">Upgrades I can afford</button></div>
   ${posChips('faPos', UI.faPos || 'ALL')}
-  <div class="grid fa-grid"><div class="card falist">${pool.map(row).join('')}${faMore && pool.length < 40 ? `<button class="btn ghost morebtn" data-act="faMore">Show more free agents</button>` : ''}${'' || (q ? `<p class="muted">Nobody matches "${esc(UI.faQ)}". He may have signed already.</p>` : UI.faAfford ? '<p class="muted">No upgrade fits your cap space. Turn off the filter to see everyone, or make cap room.</p>' : '<p class="muted">Nobody left at that position.</p>')}</div>
+  <div class="grid fa-grid"><div class="card falist">${pool.map(row).join('')}${faMore && pool.length < 40 ? `<button class="btn ghost morebtn" data-act="faMore">Show more free agents</button>` : ''}${pool.length ? '' : (q ? `<p class="muted">Nobody matches "${esc(UI.faQ)}". He may have signed already.</p>` : UI.faAfford ? '<p class="muted">No upgrade fits your cap space. Turn off the filter to see everyone, or make cap room.</p>' : '<p class="muted">Nobody left at that position.</p>')}</div>
   <div class="grid">
     <div class="card"><h3>Signed this offseason</h3>${mine.length ? mine.map(x => `<div class="trow">${pRow(G.players[x.id], `${money(x.apy)}`)}</div>`).join('') : '<p class="small muted">Nobody yet.</p>'}</div>
     <details class="fold card" data-fold="wire" ${foldOpen('wire')}><summary>Around the league <span class="small muted">${F.log.length}</span></summary><ul class="news">${F.log.slice(0, 40).map(n => `<li>${esc(n)}</li>`).join('') || '<li class="muted">Nobody has signed yet.</li>'}</ul></details>
@@ -3120,7 +3130,7 @@ function faModal(id, msg, kind) {
   const val = UI.faApy[id] != null ? UI.faApy[id] : c && !walked ? (mid && mid < c.apy ? mid : c.apy) : price;
   const odds = E.faOdds(p, val, yrs);
   modal(`<div class="pchead">${face(p, 'xl')}<div class="pcmid"><div class="kicker">${p.pos} · ${Math.floor(p.age)} · ${p.fromTeam ? 'last ' + esc(tname(p.fromTeam)) : 'free agent'}</div><h3>${esc(p.n)}</h3>
-      <div class="pchips"><span class="tag ${ic}">${il}</span><span class="tag ${up > 0 ? 'gold' : ''}">${!st ? 'Fills an empty spot' : up > 0 ? '+' + up + ' over your starter' : 'Depth'}</span></div></div>
+      <div class="pchips"><span class="tag ${ic}">${il}</span><span class="tag ${up > 0 || !st ? 'gold' : ''}">${!st ? 'Fills an empty spot' : up > 0 ? 'Would start' : 'Depth'}</span>${fitTag(p)}</div></div>
       ${inCamp(p) ? `<div class="pcovr proj"><b>${p.proj[0]}–${p.proj[1]}</b><span>Scouts</span></div>` : `<div class="pcovr ${oc(p.ovr)}"><b>${p.ovr}</b><span>OVR</span></div>`}<button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     ${depthChain(p)}
     <div class="fachat">${chat.slice(-6).map(x => `<div class="fbub ${x.agent ? 'them' : 'me'}"><span class="kicker">${x.agent ? 'His agent' : 'You'}</span>${esc(x.t)}</div>`).join('')}</div>
