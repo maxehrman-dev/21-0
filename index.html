@@ -280,6 +280,7 @@ nav.tabs .sidenext { display: none; }
 .stepper li span { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 12px; font-weight: 700; border: 1px solid var(--line2); }
 .stepper li.done span { background: var(--good); border-color: var(--good); color: #062014; }
 .stepper li.on { color: var(--chalk); font-weight: 600; }
+.stepper li em { font-style: normal; }
 .stepper li.on span { background: var(--gold); border-color: var(--gold); color: #1b1203; }
 .stepper li + li::before { content: ""; width: 18px; height: 1px; background: var(--line2); margin-right: 4px; }
 
@@ -809,6 +810,15 @@ a.btn { text-decoration: none; }
   .stepper li:not(.on) { font-size: 0; padding-right: 2px; }
   .stepper li:not(.on) span { font-size: 11px; }
   .stepper li + li::before { width: 10px; }
+  /* every step fits the width: the connectors stretch or shrink, and the current label shortens before it is ever cut */
+  .stepper { overflow: hidden; gap: 0; }
+  .stepper li { flex: 1 1 auto; min-width: 0; padding-right: 0; gap: 4px; }
+  .stepper li:first-child { flex: 0 0 auto; }
+  .stepper li + li::before { flex: 1 1 8px; width: auto; min-width: 6px; margin: 0 2px 0 0; }
+  .stepper li.on { flex: 0 0 auto; }
+  .stepper li.on em { flex: none; }
+  .stepper li.on::before { flex: 0 1 8px; }
+  .stepper li span { flex: none; }
   .lgseg { width: 100%; overflow-x: auto; scrollbar-width: none; }
   .lgseg .seg { display: flex; width: max-content; min-width: 100%; }
   .lgseg .seg button { flex: 1; white-space: nowrap; }

@@ -1444,7 +1444,7 @@ function verdictLine(s) {
 }
 function stepper(i) {
   const L = ['Re-sign', 'Free agency', 'Draft', 'Review', 'Training camp', 'Final roster'];
-  return `<ol class="stepper">${L.map((l, j) => `<li class="${j < i ? 'done' : j === i ? 'on' : ''}"><span>${j + 1}</span>${l}</li>`).join('')}</ol>`;
+  return `<ol class="stepper">${L.map((l, j) => `<li class="${j < i ? 'done' : j === i ? 'on' : ''}"${j === i ? ' aria-current="step"' : ''}><span>${j + 1}</span><em>${l}</em></li>`).join('')}</ol>`;
 }
 // Before camp: the whole offseason on one screen. Who came, who left, your draft class against the board, your
 // coaching hires, where the team stands now against where it started, and what the rest of the league did.
