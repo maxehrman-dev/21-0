@@ -2757,6 +2757,19 @@ async function drawFace(ctx, p, x, y, r, ring) {
 // ---------- your GM photo: any selfie becomes a grey-backdrop studio headshot ----------
 const PHOTO_KEY = '21-0-gmphoto', PH_W = 480, PH_H = 600;
 let GM_PHOTO = null; try { GM_PHOTO = localStorage.getItem(PHOTO_KEY) || null; } catch (e) { /* storage unavailable */ }
+// the parts of the photo, so the suit can come off and the tie can change color with the team
+const PH = {get: k => { try { return localStorage.getItem(PHOTO_KEY + '-' + k); } catch (e) { return null; } }, set: (k, v) => { try { if (v == null) localStorage.removeItem(PHOTO_KEY + '-' + k); else localStorage.setItem(PHOTO_KEY + '-' + k, v); } catch (e) { /* storage full */ } }};
+const suitOn = () => PH.get('suit') !== '0';
+const tieColor = () => G && G.teams[G.user] ? accentOf(G.teams[G.user]) : '#f3b52f';
+async function recomposePhoto(force) {
+  const base = PH.get('base'); if (!base) return false;
+  const want = (suitOn() ? 'suit' : 'plain') + (suitOn() ? tieColor() : '');
+  if (!force && PH.get('look') === want && GM_PHOTO) return false;
+  let geo = null; try { geo = JSON.parse(PH.get('geo') || 'null'); } catch (e) { geo = null; }
+  const url = await composeHeadshot(base, geo, suitOn(), tieColor(), PH.get('cut') === '1');
+  GM_PHOTO = url; try { localStorage.setItem(PHOTO_KEY, url); } catch (e) { /* storage full */ } PH.set('look', want);
+  return true;
+}
 const PHOTO_IMG = {src: null, im: null};
 function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
 async function gmPhotoImg() { if (!GM_PHOTO) return null; if (PHOTO_IMG.src !== GM_PHOTO) { PHOTO_IMG.src = GM_PHOTO; PHOTO_IMG.im = await loadImg(GM_PHOTO).catch(() => null); } return PHOTO_IMG.im; }
@@ -2788,51 +2801,156 @@ async function makeHeadshot(file) {
     if (m) { mask = {a: m.getAsFloat32Array().slice(), w: m.width, h: m.height}; }
     if (r.close) r.close();
   } catch (e) { mask = null; }
-  // frame head and shoulders: from the mask's outline when there is one, otherwise the upper middle of the shot
-  let box = {x: W * .15, y: H * .05, w: W * .7, h: H * .8};
-  if (mask) {
-    let x0 = mask.w, x1 = 0, y0 = mask.h, y1 = 0;
-    for (let y = 0; y < mask.h; y++) for (let x = 0; x < mask.w; x++) if (mask.a[y * mask.w + x] > .5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    if (x1 > x0 && y1 > y0) { const fx = W / mask.w, fy = H / mask.h; box = {x: x0 * fx, y: y0 * fy, w: (x1 - x0) * fx, h: (y1 - y0) * fy}; } else mask = null;
-  }
   const OW = 640, OH = 800;
-  let cw = Math.min(W, Math.max(box.w * 1.2, W * .45)), ch = cw * OH / OW;
-  if (ch > H) { ch = H; cw = ch * OW / OH; }
-  let cx = clampN(box.x + box.w / 2 - cw / 2, 0, W - cw), cy = clampN(box.y - ch * .08, 0, H - ch);
+  // frame it like a team headshot: the head about a third of the width, its top just under the edge.
+  // Without a cut-out, the upper middle of the shot.
+  let s, cx, cy;
+  const P = mask && headProfile((x, y) => mask.a[y * mask.w + x] > .5, mask.w, mask.h);
+  if (P) {
+    const fx = W / mask.w, fy = H / mask.h;
+    s = Math.max(P.hw * fx / (OW * .42), .25); cx = P.hcx * fx - OW * s / 2; cy = P.top * fy - OH * s * .08;
+  } else { mask = null; s = Math.min(W / OW, H / OH) * .9; cx = (W - OW * s) / 2; cy = Math.max(0, (H - OH * s) * .25); }
   const out = document.createElement('canvas'); out.width = OW; out.height = OH;
   const ctx = out.getContext('2d');
-  // the studio backdrop: grey-blue, lighter behind the head, with a painted mottle
-  const g = ctx.createRadialGradient(OW * .5, OH * .38, OW * .08, OW * .5, OH * .45, OW * .85);
-  g.addColorStop(0, '#a3adb9'); g.addColorStop(.55, '#7d8896'); g.addColorStop(1, '#4b5562');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, OW, OH);
-  let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
-  for (let i = 0; i < 70; i++) { const x = rnd() * OW, y = rnd() * OH, r = 30 + rnd() * 110; const b = ctx.createRadialGradient(x, y, 0, x, y, r); const l = rnd() < .5; b.addColorStop(0, l ? 'rgba(255,255,255,.07)' : 'rgba(20,30,45,.08)'); b.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = b; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  studioBackdrop(ctx, OW, OH);
   // the person, graded: a touch more contrast and warmth, a little less saturation
   const person = document.createElement('canvas'); person.width = OW; person.height = OH;
   const pc = person.getContext('2d');
   pc.filter = 'contrast(1.08) saturate(.94) brightness(1.04)';
-  pc.drawImage(src, cx, cy, cw, ch, 0, 0, OW, OH); pc.filter = 'none';
+  pc.drawImage(src, -cx / s, -cy / s, W / s, H / s); pc.filter = 'none';
+  let geo = null;
   if (mask) {
-    // the mask, cropped the same way and softened at the edge so hair does not look cut out with scissors
+    // the mask, framed the same way and softened at the edge so hair does not look cut out with scissors
     const mc = document.createElement('canvas'); mc.width = mask.w; mc.height = mask.h;
     const id = mc.getContext('2d').createImageData(mask.w, mask.h);
     for (let i = 0; i < mask.a.length; i++) { const v = clampN((mask.a[i] - .25) / .5, 0, 1); id.data[i * 4 + 3] = Math.round(v * 255); }
     mc.getContext('2d').putImageData(id, 0, 0);
     const mo = document.createElement('canvas'); mo.width = OW; mo.height = OH;
     const mx = mo.getContext('2d'); mx.filter = 'blur(2px)';
-    mx.drawImage(mc, cx * mask.w / W, cy * mask.h / H, cw * mask.w / W, ch * mask.h / H, 0, 0, OW, OH);
+    mx.drawImage(mc, -cx / s, -cy / s, W / s, H / s);
     pc.globalCompositeOperation = 'destination-in'; pc.drawImage(mo, 0, 0); pc.globalCompositeOperation = 'source-over';
     // a soft shadow behind the shoulders sells the studio
     ctx.save(); ctx.filter = 'blur(18px)'; ctx.globalAlpha = .35; ctx.drawImage(mo, 10, 14); ctx.restore();
     ctx.drawImage(person, 0, 0);
+    geo = bodyGeo(mo.getContext('2d').getImageData(0, 0, OW, OH).data, OW, OH);
   } else {
     ctx.drawImage(person, 0, 0);
   }
-  // studio light falloff
+  return {base: out.toDataURL('image/jpeg', .9), geo, cut: !!mask};
+}
+// grey-blue, lighter behind the head, with a painted mottle; always the same, so it can be repainted later
+function studioBackdrop(ctx, OW, OH) {
+  const g = ctx.createRadialGradient(OW * .5, OH * .38, OW * .08, OW * .5, OH * .45, OW * .85);
+  g.addColorStop(0, '#a3adb9'); g.addColorStop(.55, '#7d8896'); g.addColorStop(1, '#4b5562');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, OW, OH);
+  let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { const x = rnd() * OW, y = rnd() * OH, r = 30 + rnd() * 110; const b = ctx.createRadialGradient(x, y, 0, x, y, r); const l = rnd() < .5; b.addColorStop(0, l ? 'rgba(255,255,255,.07)' : 'rgba(20,30,45,.08)'); b.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = b; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+}
+// Read a silhouette from the top: the head widens to the ears, then either narrows into the neck and spreads into the
+// shoulders, or (a collar, a hood, long hair) jumps straight out to the body. Returns the head and the neck.
+function headProfile(on, W, H) {
+  const L = [], R = [];
+  for (let y = 0; y < H; y++) { let l = -1, r = -1; for (let x = 0; x < W; x++) if (on(x, y)) { if (l < 0) l = x; r = x; } L.push(l); R.push(r); }
+  const w = y => L[y] < 0 ? 0 : R[y] - L[y] + 1;
+  let top = -1; for (let y = 0; y < H; y++) if (w(y) > W * .03) { top = y; break; }
+  if (top < 0) return null;
+  let hw = 0, hy = top, narrowing = false, minW = Infinity, ny = -1;
+  for (let y = top; y < H; y++) {
+    const ww = w(y); if (!ww) continue;
+    if (!narrowing) {
+      if (hw && y - top > hw * .9 && ww > hw * 1.3) { ny = Math.round(y - hw * .12); minW = hw * .6; break; }   // straight into the body
+      if (ww >= hw) { hw = ww; hy = y; } else if (ww < hw * .88 && y - top > hw * .6) { narrowing = true; minW = ww; ny = y; }
+    } else { if (ww < minW) { minW = ww; ny = y; } else if (ww > minW * 1.45) break; }
+  }
+  if (ny < 0) { ny = Math.min(H - 1, Math.round(top + hw * 1.25)); minW = hw * .55; }
+  const hcx = L[hy] >= 0 ? (L[hy] + R[hy]) / 2 : W / 2, ncx = L[ny] >= 0 ? (L[ny] + R[ny]) / 2 : hcx;
+  return {top, hw, hy, hcx, ny, nw: Math.min(minW, hw * .75), ncx, L, R};
+}
+// Where the neck and shoulders are in the framed photo, and the body's outline below the neck, which the jacket follows
+function bodyGeo(a, W, H) {
+  const P = headProfile((x, y) => a[(y * W + x) * 4 + 3] > 128, W, H); if (!P) return null;
+  const S = 8, rows = [];
+  for (let y = P.ny; y < H; y += S) rows.push(P.L[y] >= 0 ? [P.L[y], P.R[y]] : null);
+  return {cx: Math.round(P.ncx), ny: P.ny, nw: Math.max(30, Math.round(P.nw)), hw: P.hw, top: P.top, hy: P.hy, hcx: Math.round(P.hcx), S, rows};
+}
+// The suit, drawn to fit the neck and head it sits under: shoulders that slope away from the neck, a white collar that
+// wraps it, a tie in the team's color and a dark jacket with lapels. Whatever of the old outfit shows past the jacket
+// goes back to the studio backdrop.
+function drawSuit(ctx, W, H, g, tie, back) {
+  const {cx, nw} = g, hw = Math.max(g.hw, nw * 1.5), cy = g.ny + nw * .35;
+  const sw = hw * 1.22, sy = cy + hw * .3, vy = cy + nw * 1.95;
+  const nL = cx - nw * .58, nR = cx + nw * .58, nY = cy - nw * .2;
+  const jacket = new Path2D();
+  jacket.moveTo(nL, nY);
+  // trapezius: a gentle line down from the neck, a rounded shoulder, then the sleeve straight down
+  jacket.bezierCurveTo(nL - (sw - nw * .58) * .3, nY + hw * .06, cx - sw + hw * .2, sy - hw * .07, cx - sw + hw * .06, sy - hw * .02);
+  jacket.quadraticCurveTo(cx - sw - hw * .02, sy + hw * .02, cx - sw - hw * .03, sy + hw * .14);
+  jacket.lineTo(cx - sw - hw * .08, H + 4);
+  jacket.lineTo(cx + sw + hw * .08, H + 4);
+  jacket.lineTo(cx + sw + hw * .03, sy + hw * .14);
+  jacket.quadraticCurveTo(cx + sw + hw * .02, sy + hw * .02, cx + sw - hw * .06, sy - hw * .02);
+  jacket.bezierCurveTo(cx + sw - hw * .2, sy - hw * .07, nR + (sw - nw * .58) * .3, nY + hw * .06, nR, nY);
+  jacket.quadraticCurveTo(cx, cy + nw * .3, nL, nY);
+  jacket.closePath();
+  if (back) {
+    // below the neck, outside the jacket and the neck itself: back to backdrop, with a feathered edge
+    const m = document.createElement('canvas'); m.width = W; m.height = H; const mc = m.getContext('2d');
+    mc.fillStyle = '#fff'; mc.fillRect(0, g.ny, W, H);
+    mc.globalCompositeOperation = 'destination-out'; mc.fill(jacket);
+    mc.beginPath(); mc.moveTo(cx - nw * .52, g.ny - 2); mc.lineTo(cx + nw * .52, g.ny - 2); mc.lineTo(cx + nw * .58, cy + nw * .3); mc.lineTo(cx - nw * .58, cy + nw * .3); mc.closePath(); mc.fill();
+    const f = document.createElement('canvas'); f.width = W; f.height = H; const fc = f.getContext('2d');
+    fc.filter = 'blur(3px)'; fc.drawImage(m, 0, 0); fc.filter = 'none';
+    fc.globalCompositeOperation = 'source-in'; fc.drawImage(back, 0, 0);
+    ctx.drawImage(f, 0, 0);
+  }
+  // a soft shadow under the jaw so the collar sits under the chin, not on top of the photo
+  ctx.save(); ctx.filter = 'blur(8px)'; ctx.fillStyle = 'rgba(10,12,18,.35)'; ctx.beginPath(); ctx.ellipse(cx, cy - nw * .05, nw * .5, nw * .2, 0, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+  // the shirt: a collar band that wraps the neck, the front down to the V
+  const shirt = ctx.createLinearGradient(0, cy - nw * .3, 0, vy); shirt.addColorStop(0, '#f6f8fb'); shirt.addColorStop(1, '#dde2ea');
+  ctx.fillStyle = shirt; ctx.beginPath();
+  ctx.moveTo(cx - nw * .6, cy - nw * .34); ctx.quadraticCurveTo(cx - nw * .42, cy + nw * .12, cx, cy + nw * .14); ctx.quadraticCurveTo(cx + nw * .42, cy + nw * .12, cx + nw * .6, cy - nw * .34);
+  ctx.lineTo(cx + nw * .66, cy + nw * .2); ctx.lineTo(cx + nw * .4, vy); ctx.lineTo(cx - nw * .4, vy); ctx.lineTo(cx - nw * .66, cy + nw * .2); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.14)'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(cx - nw * .6, cy - nw * .34); ctx.quadraticCurveTo(cx - nw * .42, cy + nw * .12, cx, cy + nw * .14); ctx.quadraticCurveTo(cx + nw * .42, cy + nw * .12, cx + nw * .6, cy - nw * .34); ctx.stroke();
+  // the tie: a knot, then the blade
+  const tg = ctx.createLinearGradient(cx - nw * .2, 0, cx + nw * .2, 0); tg.addColorStop(0, mix(tie, '#000000', .3)); tg.addColorStop(.45, tie); tg.addColorStop(1, mix(tie, '#000000', .4));
+  ctx.fillStyle = tg;
+  ctx.beginPath(); ctx.moveTo(cx - nw * .15, cy + nw * .14); ctx.lineTo(cx + nw * .15, cy + nw * .14); ctx.lineTo(cx + nw * .09, cy + nw * .44); ctx.lineTo(cx - nw * .09, cy + nw * .44); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx - nw * .08, cy + nw * .44); ctx.lineTo(cx + nw * .08, cy + nw * .44); ctx.lineTo(cx + nw * .2, vy + nw * .3); ctx.lineTo(cx, vy + nw * .48); ctx.lineTo(cx - nw * .2, vy + nw * .3); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.beginPath(); ctx.moveTo(cx - nw * .09, cy + nw * .44); ctx.lineTo(cx + nw * .09, cy + nw * .44); ctx.lineTo(cx + nw * .08, cy + nw * .52); ctx.lineTo(cx - nw * .08, cy + nw * .52); ctx.closePath(); ctx.fill();
+  // collar points over the knot
+  ctx.fillStyle = '#fbfcfd'; ctx.strokeStyle = 'rgba(0,0,0,.16)'; ctx.lineWidth = 1.5;
+  for (const sd of [-1, 1]) { ctx.beginPath(); ctx.moveTo(cx + sd * nw * .04, cy + nw * .13); ctx.lineTo(cx + sd * nw * .3, cy + nw * .6); ctx.lineTo(cx + sd * nw * .6, cy + nw * .26); ctx.quadraticCurveTo(cx + sd * nw * .4, cy + nw * .1, cx + sd * nw * .04, cy + nw * .13); ctx.closePath(); ctx.fill(); ctx.stroke(); }
+  // the jacket, with the V open at the front
+  ctx.save(); ctx.clip(jacket);
+  const vcut = new Path2D(); vcut.rect(0, 0, W, H); vcut.moveTo(cx - nw * .52, cy - nw * .5); vcut.lineTo(cx + nw * .52, cy - nw * .5); vcut.lineTo(cx + nw * .52, cy - nw * .05); vcut.lineTo(cx, vy + nw * .2); vcut.lineTo(cx - nw * .52, cy - nw * .05); vcut.closePath();
+  ctx.clip(vcut, 'evenodd');
+  const jg = ctx.createLinearGradient(0, nY, 0, H); jg.addColorStop(0, '#323b4b'); jg.addColorStop(.3, '#202734'); jg.addColorStop(1, '#12161e');
+  ctx.fillStyle = jg; ctx.fillRect(0, 0, W, H);
+  // light on the shoulders, shadow down the sides
+  for (const sd of [-1, 1]) { const sh = ctx.createRadialGradient(cx + sd * sw * .7, sy - hw * .05, 2, cx + sd * sw * .7, sy, hw * .55); sh.addColorStop(0, 'rgba(255,255,255,.09)'); sh.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = sh; ctx.fillRect(0, 0, W, H); }
+  const side = ctx.createLinearGradient(cx - sw - hw * .14, 0, cx + sw + hw * .14, 0); side.addColorStop(0, 'rgba(0,0,0,.35)'); side.addColorStop(.18, 'rgba(0,0,0,0)'); side.addColorStop(.82, 'rgba(0,0,0,0)'); side.addColorStop(1, 'rgba(0,0,0,.35)');
+  ctx.fillStyle = side; ctx.fillRect(0, 0, W, H);
+  // lapels: a lighter band along each edge of the V with a notch, and the roll line
+  for (const sd of [-1, 1]) {
+    ctx.fillStyle = 'rgba(255,255,255,.045)'; ctx.beginPath(); ctx.moveTo(cx + sd * nw * .54, cy - nw * .08); ctx.lineTo(cx + sd * nw * 1.0, cy + nw * .5); ctx.lineTo(cx + sd * nw * .8, cy + nw * .66); ctx.lineTo(cx + sd * nw * .92, cy + nw * .9); ctx.lineTo(cx + sd * nw * .06, vy + nw * .18); ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(cx + sd * nw * 1.0, cy + nw * .5); ctx.lineTo(cx + sd * nw * .8, cy + nw * .66); ctx.lineTo(cx + sd * nw * .92, cy + nw * .9); ctx.lineTo(cx + sd * nw * .06, vy + nw * .18); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(cx + sd * nw * .52, cy - nw * .05); ctx.lineTo(cx, vy + nw * .2); ctx.stroke();
+  }
+  ctx.restore();
+  // a soft edge, so it is not a sticker
+  ctx.save(); ctx.strokeStyle = 'rgba(8,10,14,.5)'; ctx.lineWidth = 3; ctx.filter = 'blur(1.5px)'; ctx.stroke(jacket); ctx.restore();
+}
+// Put the photo together: the cut-out, the suit if it is on, then the studio light falloff
+async function composeHeadshot(base, geo, suit, tie, cut) {
+  const im = await loadImg(base), OW = 640, OH = 800;
+  const out = document.createElement('canvas'); out.width = OW; out.height = OH;
+  const ctx = out.getContext('2d'); ctx.drawImage(im, 0, 0, OW, OH);
+  if (suit) { const back = document.createElement('canvas'); back.width = OW; back.height = OH; if (cut) studioBackdrop(back.getContext('2d'), OW, OH);
+    drawSuit(ctx, OW, OH, geo || {cx: OW / 2, ny: Math.round(OH * .6), nw: 130, hw: 250, S: 8, rows: []}, tie, cut ? back : null); }
   const v = ctx.createRadialGradient(OW / 2, OH * .42, OW * .35, OW / 2, OH * .5, OW * .85);
-  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(10,14,22,${mask ? .38 : .55})`);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(10,14,22,${cut ? .38 : .55})`);
   ctx.fillStyle = v; ctx.fillRect(0, 0, OW, OH);
-  return {url: out.toDataURL('image/jpeg', .86), cut: !!mask};
+  return out.toDataURL('image/jpeg', .86);
 }
 // No photo yet: a suited silhouette on the same backdrop, tie in the team colour
 function drawGmFigure(ctx, x, y, w, h, tie) {
@@ -2900,24 +3018,28 @@ function hiredSheet(guide) {
   modal(`<div class="sheeth"><div><div class="kicker">Official</div><h3>You're the ${esc(team.nick)} GM</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="hired"><img id="hiredImg" class="sharepreview post" alt="Your hiring card"><div class="hiredside">
       <label class="namefield"><span class="small muted">Your name</span><input id="gmNameH" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}" autocomplete="name"></label>
-      <button class="btn" data-act="gmPhoto">${GM_PHOTO ? 'Change photo' : 'Add your photo'}</button>${GM_PHOTO ? ' <button class="btn sm" data-act="gmPhotoClear">Remove photo</button>' : ''}
-      <p class="small muted" id="photoStatus">Any selfie works. It becomes a studio headshot and stays on this device.</p>
+      <button class="btn" data-act="gmPhoto">${GM_PHOTO ? 'Change photo' : 'Add your photo'}</button>${PH.get('base') ? `<label class="suitsw"><input type="checkbox" data-act="gmSuit" ${suitOn() ? 'checked' : ''}> Suit and tie</label>` : ''}${GM_PHOTO ? ' <button class="btn sm" data-act="gmPhotoClear">Remove photo</button>' : ''}
+      <p class="small muted" id="photoStatus">Any selfie works: face the camera, head and shoulders. It becomes a suit-and-tie studio headshot and stays on this device.</p>
     </div></div>
     <div class="row end"><button class="btn" data-act="share" data-k="hired">Share card</button><button class="btn go" data-act="hiredGo">Start the job</button></div>`, true);
   drawHiredPreview();
 }
 async function drawHiredPreview() {
   const img = $('#hiredImg'); if (!img || !G) return;
+  try { await recomposePhoto(); } catch (e) { console.error(e); }
   try { const r = await hiredCard('post'); const i2 = $('#hiredImg'); if (i2) i2.src = r.cv.toDataURL('image/jpeg', .9); } catch (e) { console.error(e); }
 }
 async function pickGmPhoto(file) {
   if (!file || !/^image\//.test(file.type || 'image/')) { toast('That is not a photo.'); return; }
   try {
     const box = $('#photoStatus'); if (box) box.textContent = 'Setting up the studio…';
-    const r = await makeHeadshot(file), url = r.url;
-    GM_PHOTO = url; try { localStorage.setItem(PHOTO_KEY, url); } catch (e) { toast('Photo is set for now, but this browser would not save it.'); }
+    const r = await makeHeadshot(file);
+    PH.set('base', r.base); PH.set('geo', r.geo ? JSON.stringify(r.geo) : null); PH.set('cut', r.cut ? '1' : '0'); PH.set('look', null);
+    if (!PH.get('base')) toast('Photo is set for now, but this browser would not save it.');
+    const url = await composeHeadshot(r.base, r.geo, suitOn(), tieColor(), r.cut);
+    GM_PHOTO = url; try { localStorage.setItem(PHOTO_KEY, url); } catch (e) { /* storage full */ } PH.set('look', (suitOn() ? 'suit' : 'plain') + (suitOn() ? tieColor() : ''));
     toast(r.cut ? 'Headshot ready.' : 'Headshot ready. The background stayed: this browser could not run the cut-out.');
-  } catch (e) { toast('Could not read that photo. Try another one.'); return; }
+  } catch (e) { console.error(e); toast('Could not read that photo. Try another one.'); return; }
   if ($('#hiredImg')) hiredSheet(UI.hiredGuide); else render();
 }
 // ---------- card toolkit: two social sizes, team colors, one flowing layout ----------
@@ -3391,6 +3513,8 @@ function render() {
     return;
   }
   renderCached();
+  // the tie follows the team: after a switch or a reload, redraw the headshot once if it was made for another team
+  if (PH.get('base') && !UI.recomposing) { UI.recomposing = true; recomposePhoto().then(ch => { UI.recomposing = false; if (ch && !$('#hiredImg')) render(); }).catch(() => { UI.recomposing = false; }); }
   // the screen's own copy of the Next action hides where the bottom bar or the sidebar already shows it
   { const nx = nextAction(); if (nx) document.querySelectorAll(`#app .hero [data-act="${nx.act}"]`).forEach(b => b.classList.add('dupnext')); }
   const key = [UI.tab, G.phase, G.step, G.season, UI.league, UI.tview || '', UI.rview].join('|');
@@ -3939,7 +4063,8 @@ document.addEventListener('click', e => {
     case 'switchPick': switchSheet(el.dataset.t); return;
     case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(() => hiredSheet(false), 200); return; }
     case 'gmPhoto': { const i = $('#gmPhotoIn'); if (i) i.click(); return; }
-    case 'gmPhotoClear': GM_PHOTO = null; try { localStorage.removeItem(PHOTO_KEY); } catch (err) { /* storage unavailable */ } toast('Photo removed.'); if ($('#hiredImg')) { hiredSheet(UI.hiredGuide); return; } break;
+    case 'gmSuit': PH.set('suit', suitOn() ? '0' : '1'); recomposePhoto(true).then(() => { if ($('#hiredImg')) hiredSheet(UI.hiredGuide); else render(); }); return;
+    case 'gmPhotoClear': GM_PHOTO = null; try { localStorage.removeItem(PHOTO_KEY); } catch (err) { /* storage unavailable */ } ['base', 'geo', 'cut', 'look'].forEach(k => PH.set(k, null)); toast('Photo removed.'); if ($('#hiredImg')) { hiredSheet(UI.hiredGuide); return; } break;
     case 'hiredGo': { const g = UI.hiredGuide; UI.hiredGuide = false; closeModal(); if (g) setTimeout(() => showGuide(0), 300); return; }
     case 'hiredCard': hiredSheet(false); return;
     case 'shareSize': openShare(UI.shareKind, el.dataset.k); return;
