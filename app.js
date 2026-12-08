@@ -880,7 +880,7 @@ function renderHeader() {
   const a = nextAction();
   $('#hdr').innerHTML = `<div class="hbar">
     <button class="logo" data-tab="home" aria-label="Home" title="Shortcuts: N for the next step, 1 to 5 for sections">21<span>-</span>0</button>
-    <button class="hteam" data-act="switchTeam" aria-label="Switch team" title="Switch team">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span>${esc(phaseLabel())}</span></div><svg class="hswap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+    <button class="hteam" data-act="switchTeam" aria-label="Switch team" title="Switch team">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span>${esc(phaseLabel())}</span></div><span class="hswitch">Switch<svg class="hswap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></span></button>
     <div class="hstats">
       <div class="stat"><b class="num">${rec(G.user)}</b><span>${(() => { const k = E.streak(G.user, G.season); return k && G.phase !== 'offseason' ? `<em class="${k.win ? 'good' : 'bad'}">${k.win ? 'W' : 'L'}${k.n}</em> streak` : 'Record'; })()}</span></div>
       <div class="stat"><b class="num ${oc(tr.ovr)}">${tr.ovr}</b><span>OVR · #${rank}</span></div>
@@ -892,7 +892,7 @@ function renderHeader() {
   <nav class="tabs" aria-label="Sections">
     ${a ? `<button class="sidenext" data-act="${a.act}" ${a.k ? `data-k="${a.k}"` : ''} title="Shortcut: N"><span class="kicker">${esc(a.sub || 'Next')}</span><b>${esc(a.label)}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>` : ''}
     ${tabs.map(([k, l]) => `<button data-tab="${k}" class="${UI.tab === k || (k === 'league' && UI.tab === 'league') ? 'on' : ''} ${k === 'resume' ? 'minor' : ''}" aria-current="${UI.tab === k ? 'page' : 'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg><span>${l}</span>${k === 'trade' && n ? ` <span class="count">${n}</span>` : k === 'trade' && tradeOpen() ? ' <span class="dot" aria-label="open"></span>' : ''}</button>`).join('')}
-    <span class="tabtools">${a && UI.tab !== 'home' ? `<button class="btn go sm tabnext" data-act="${a.act}" title="Shortcut: N">Next: ${esc(a.label.replace(/^Next: /, ''))}</button>` : ''}<button class="btn ghost sm sidelink" data-act="guide">How to play</button><button class="btn ghost sm sidelink dangertxt" data-act="askReset">Start over</button><button class="ibtn2" data-act="help" data-k="${helpKey()}" aria-label="How this works" title="How this works">?</button></span></nav>`;
+    <span class="tabtools">${a && UI.tab !== 'home' ? `<button class="btn go sm tabnext" data-act="${a.act}" title="Shortcut: N">Next: ${esc(a.label.replace(/^Next: /, ''))}</button>` : ''}<button class="btn ghost sm sidelink" data-act="guide">How to play</button><button class="btn sm sidelink" data-act="switchTeam">New team</button><button class="ibtn2" data-act="help" data-k="${helpKey()}" aria-label="How this works" title="How this works">?</button></span></nav>`;
 }
 
 // ---------- team picker ----------
@@ -1027,7 +1027,7 @@ function offerCard(o, draft) {
 }
 // ---------- home building blocks ----------
 // Four numbers at a glance, then one row per thing that might need you. Every row opens the full detail.
-const ICO = {phone: '<path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 5.6 5.6l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trade: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', hurt: '<path d="M12 5v14M5 12h14"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+const ICO = {swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>', phone: '<path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 5.6 5.6l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trade: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', hurt: '<path d="M12 5v14M5 12h14"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
   goal: '<path d="M4 12.5l4.5 4.5L20 6"/>', chem: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 19c.5-3 2.8-5 5.5-5 1.6 0 3 .7 4 1.8 1-1.1 2.4-1.8 4-1.8 2.7 0 5 2 5.5 5"/>',
   money: '<path d="M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4 1.3-4 3s1.6 2.5 4 3 4 1.3 4 3-1.6 3-4.3 3c-2 0-3.6-.8-4.4-2"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'};
 const srow = (ico, label, value, attrs, tone) => `<button class="srow ${tone || ''}" ${attrs}><span class="sicon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[ico]}</svg></span><span class="slabel">${label}</span><span class="sval">${value}</span><span class="chev" aria-hidden="true">›</span></button>`;
@@ -1088,6 +1088,7 @@ function homeRows(season) {
   rows.push(srow('chem', 'Locker room', E.chemLabel(c), 'data-act="chemSheet"', c >= 75 ? 'good' : c < 35 ? 'bad' : ''));
   { const N = (G.inbox || []).filter(m => !m.read).length; if ((G.inbox || []).length) rows.unshift(srow('list', 'Inbox', N ? `${N} new from your coach` : 'All read', 'data-act="inboxSheet"', N ? 'hot' : '')); }
   { const rq = E.activeRequest(); if (rq) rows.unshift(srow('trade', 'Trade request', `${esc(G.players[rq[0]].n)} wants out`, `data-act="requestSheet" data-id="${rq[0]}"`, 'bad')); }
+  rows.push(srow('swap', 'New team', 'Run a different franchise', 'data-act="switchTeam"'));
   return `<div class="card slist">${rows.join('')}</div>`;
 }
 // In season: the best unsigned player who would start for you at a position you need, if you can afford him

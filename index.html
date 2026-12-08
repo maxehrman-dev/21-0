@@ -1804,7 +1804,10 @@ html { scrollbar-gutter: stable; }
 /* switch team */
 button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; min-height: 44px; display: flex; align-items: center; gap: 10px; }
 .hswap { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-@media (hover: hover) and (pointer: fine) { button.hteam:hover .hswap { stroke: var(--gold); } }
+.hswitch { margin-right: 6px; display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 3px 6px 3px 9px; border: 1px solid var(--line2); border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--chalk); background: var(--panel); }
+.hswitch .hswap { width: 14px; height: 14px; stroke: var(--gold); }
+@media (hover: hover) and (pointer: fine) { button.hteam:hover .hswitch { border-color: var(--gold); } }
+@media (max-width: 340px) { .hswitch { font-size: 0; padding: 3px 4px; gap: 0; } }
 .swgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
 @media (min-width: 761px) { .swgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .swrow { display: grid; gap: 6px; margin-top: 6px; }
