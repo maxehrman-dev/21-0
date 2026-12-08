@@ -512,6 +512,9 @@ function valueParts(p, forTeam) {
     }
     const fit = needBoost(forTeam, p);
     if (fit !== 1) { v *= fit; steps.push({k: 'Fit', note: fit > 1 ? `Would start for the ${G.teams[forTeam].nick}: ×${fit}` : `Would be a backup for the ${G.teams[forTeam].nick}: ×${fit}`, m: fit, v}); }
+    // a player built for their scheme is worth a little more to them, one who is not a little less
+    { const sf = schemeFit(p, forTeam), sm = Math.round((1 + sf * .06) * 100) / 100;
+      if (Math.abs(sm - 1) >= .02) { v *= sm; steps.push({k: 'Scheme', note: `${sf > 0 ? 'Fits' : 'Not built for'} the ${G.teams[forTeam].nick}' ${OFF_L.includes(p.pos) ? schemeOf(forTeam, 'off') + ' offense' : schemeOf(forTeam, 'def') + ' defense'}: ×${sm}`, m: sm, v}); } }
     // how much a win is worth to them right now: most for a bubble team, least for one that is tanking
     const lev = 4 * sit.po * (1 - sit.po), nowShare = a >= 29 ? .8 : a >= 26 ? .5 : .25, lm = Math.round((1 + nowShare * (lev - .5) * .36) * 100) / 100;
     if (Math.abs(lm - 1) >= .03) { v *= lm; steps.push({k: 'Win leverage', note: lev > .6 ? `Every win swings their playoff chances (${Math.round(sit.po * 100)}%), and he helps now` : `A few more wins barely move their season (${Math.round(sit.po * 100)}% playoff odds)`, m: lm, v}); }
@@ -580,7 +583,7 @@ function pickValue(pk, forTeam) {
   v *= fut; // next year's pick holds most of its value (about 80% of the same slot now), two years out a little less
   if (forTeam && G.teams[forTeam]) {
     const st = situation(forTeam).status;
-    v *= st === 'Rebuilding' ? 1.22 : st === 'Seller' ? 1.15 : st === 'Bubble' ? .95 : .82;
+    v *= st === 'Rebuilding' ? 1.22 : st === 'Seller' ? 1.15 : st === 'Bubble' ? .97 : .9;
     v *= .92 + gmOf(forTeam).youth * .16; // some front offices love the draft
     // each front office reads the draft with its own chart: old-school teams prize the top of the draft,
     // analytics teams see more value in a pile of later picks
@@ -896,7 +899,7 @@ function talkWhy(partner, give, get) {
   const fmt = v => v < 20 ? v.toFixed(1) : String(Math.round(v)), vin = fmt(ev.vIn * (1 + T.boost)), need = fmt(talkBar(partner, give, get)), vout = fmt(ev.vOut);
   if (ev.standing) out.push(`That is the deal we offered you, and we stand by it.`);
   else out.push(`To us, what we give up is worth ${vout}. Your side is worth ${vin}. We need about ${need} to do it.`);
-  const team = st => ['Scouting', 'GM style', 'Age taste', 'Situation', 'Deadline push', 'Fit', 'Our guy', 'Franchise QB', 'Cap room', 'Rental', 'Control', 'Scarcity', 'Next year cap', 'Injury need', 'Risk', 'Win leverage', 'Timeline', 'Depth glut', 'Deadline clock'].includes(st.k) && st.m != null && Math.abs(st.m - 1) >= .04;
+  const team = st => ['Scouting', 'GM style', 'Age taste', 'Situation', 'Deadline push', 'Fit', 'Our guy', 'Franchise QB', 'Cap room', 'Rental', 'Control', 'Scarcity', 'Next year cap', 'Injury need', 'Risk', 'Win leverage', 'Timeline', 'Depth glut', 'Deadline clock', 'Scheme'].includes(st.k) && st.m != null && Math.abs(st.m - 1) >= .04;
   const top = ids => ids.filter(id => G.players[id]).map(id => G.players[id]).sort((a, b) => playerValue(b, partner) - playerValue(a, partner))[0];
   const key = (p, mine) => {
     if (!p) return;
@@ -3975,7 +3978,7 @@ function refreshCoachPool(r) {
     P[role].sort((a, b) => b.rat - a.rat);
   }
 }
-const schemeOf = (t, side) => { const S = staffOf(t); return S ? (side === 'off' ? S.OC.sch : S.DC.sch) : null; };
+const schemeOf = (t, side) => { const S = staffOf(t); return S ? ((side === 'off' ? S.OC : S.DC) || {}).sch || null : null; };
 // how well a player's strengths suit a scheme: -1 (wrong kind of player) to +1 (built for it)
 function fitFor(p, sch) {
   if (!p || !p.at || !sch) return 0;

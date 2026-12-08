@@ -716,7 +716,7 @@ function helpSheet(k) {
   modal(`<div class="sheeth"><div><div class="kicker">How it works</div><h3>${title}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="helplist">${rows.map(([h, t]) => `<div class="helprow"><b>${h}</b><span>${t}</span></div>`).join('')}</div>
     <p class="small muted soundline">Sound effects are ${SND.on ? 'on' : 'off'}. <button class="linkbtn" data-act="sound">Turn ${SND.on ? 'off' : 'on'}</button></p>
-    <div class="row helpfoot">${G ? '<button class="btn ghost dangertxt" data-act="askReset">Start over</button>' : ''}${k !== 'run' ? '<button class="btn ghost" data-act="help" data-k="run">How a run works</button>' : G ? '<button class="btn ghost" data-act="guide">Show me around</button>' : ''}<button class="btn go" data-act="closeModal">Got it</button></div>`, true);
+    <div class="row helpfoot">${G ? '<button class="btn ghost dangertxt" data-act="switchTeam">New team</button>' : ''}${k !== 'run' ? '<button class="btn ghost" data-act="help" data-k="run">How a run works</button>' : G ? '<button class="btn ghost" data-act="guide">Show me around</button>' : ''}<button class="btn go" data-act="closeModal">Got it</button></div>`, true);
 }
 // ---------- first-time guide ----------
 // Four stops, one thing lit up at a time: the goal, the button that moves the season, trades, and your roster.
@@ -823,10 +823,10 @@ function nextAction() {
   if (P === 'deadline') { const n = offerCount(); return {label: `Play Week ${G.week + 1}`, act: 'playWeek', sub: `Trade deadline${n ? ` · ${n} offer${n !== 1 ? 's' : ''} waiting` : ': trades close after this game'}`, alt: {label: 'Sim rest of season', act: 'simRest'}}; }
   if (P === 'playoffs') { const R = G.playoffs[G.season]; return {label: `Play the ${E.ROUND_NAMES[R.round]}`, act: 'poNext', sub: `${G.season} playoffs`, alt: {label: 'Skip', act: 'poSkip'}}; }
   if (P === 'seasondone' && G.fired && !needsReport()) return {label: 'Pick a new team', act: 'newgame', sub: 'You were fired'};
-  if (P === 'seasondone') return needsReport() ? {label: 'See your report card', act: 'final', sub: `${G.season} is over`} : {label: `Start the ${G.season + 1} offseason`, act: 'offseason', sub: `${G.season} is over`};
+  if (P === 'seasondone') return needsReport() ? {label: 'See your report card', act: 'final', sub: `${G.season} is over`} : {label: `Start the ${G.season + 1} offseason`, act: 'offseason', sub: `${G.season} is over`, alt: {label: 'Let my staff run it', act: 'autoOff'}};
   if (P === 'offseason') {
-    if (S === 'progress') return {label: 'Next: re-sign players', act: 'toResign', sub: 'Offseason · step 1 of 5'};
-    if (S === 'resign') { const n = pendingResign().starters.length; return {label: 'Next: free agency', act: 'toFA', sub: n ? `${n} starter${n !== 1 ? 's' : ''} unsigned` : 'Offseason · step 1 of 5'}; }
+    if (S === 'progress') return {label: 'Next: re-sign players', act: 'toResign', sub: 'Offseason · step 1 of 5', alt: {label: 'Let my staff run it', act: 'autoOff'}};
+    if (S === 'resign') { const n = pendingResign().starters.length; return {label: 'Next: free agency', act: 'toFA', sub: n ? `${n} starter${n !== 1 ? 's' : ''} unsigned` : 'Offseason · step 1 of 5', alt: {label: 'Let my staff run it', act: 'autoOff'}}; }
     if (S === 'fa') {
       if ((G.fa.decisions || []).length) return {label: 'Match or let go', act: 'tabHome', sub: `${G.fa.decisions.length} decision${G.fa.decisions.length !== 1 ? 's' : ''} waiting`};
       return G.fa.wave <= 3 ? {label: `End wave ${G.fa.wave}`, act: 'faWave', sub: `Free agency · wave ${G.fa.wave} of 3`, alt: {label: 'Draft', act: 'toDraft'}} : {label: 'Next: the draft', act: 'toDraft', sub: 'Free agency is over'};
@@ -880,7 +880,7 @@ function renderHeader() {
   const a = nextAction();
   $('#hdr').innerHTML = `<div class="hbar">
     <button class="logo" data-tab="home" aria-label="Home" title="Shortcuts: N for the next step, 1 to 5 for sections">21<span>-</span>0</button>
-    <div class="hteam">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span>${esc(phaseLabel())}</span></div></div>
+    <button class="hteam" data-act="switchTeam" aria-label="Switch team" title="Switch team">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span>${esc(phaseLabel())}</span></div><svg class="hswap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
     <div class="hstats">
       <div class="stat"><b class="num">${rec(G.user)}</b><span>${(() => { const k = E.streak(G.user, G.season); return k && G.phase !== 'offseason' ? `<em class="${k.win ? 'good' : 'bad'}">${k.win ? 'W' : 'L'}${k.n}</em> streak` : 'Record'; })()}</span></div>
       <div class="stat"><b class="num ${oc(tr.ovr)}">${tr.ovr}</b><span>OVR · #${rank}</span></div>
@@ -1185,7 +1185,7 @@ function injurySheet() {
 }
 
 // ---------- home by phase ----------
-const homeFoot = () => `<div class="homefoot"><button class="btn ghost sm" data-act="guide">How to play</button><button class="btn ghost sm dangertxt" data-act="askReset">Start over</button></div>`;
+const homeFoot = () => `<div class="homefoot"><button class="btn ghost sm" data-act="guide">How to play</button><button class="btn ghost sm dangertxt" data-act="switchTeam">New team</button></div>`;
 function renderHome() {
   // recent activity on every home screen: the ones built around the season have it in their side column already
   const own = (G.phase === 'preseason' || G.phase === 'season' || G.phase === 'deadline');
@@ -1429,7 +1429,7 @@ function homeSeasonDone() {
   return `<section class="hero"><div><div class="kicker">${G.season} final</div>
     <h2>${f.w}-${f.l}. ${esc(f.label)}.</h2>
     <p class="lead">${f.perfect ? 'You did it. 21-0.' : `${esc(G.teams[P.champ].nick)} won it all.`}${gm ? ` Goal <b class="${gm.met ? 'gold' : 'bad'}">${gm.met ? 'met' : 'missed'}</b>.` : ''}</p>${verdictLine(G.season)}</div>
-    <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button></section>
+    <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button>${!needsReport() && !G.fired ? '<button class="btn" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run it</button>' : ''}</section>
   ${f.perfect ? `<div class="perfbanner"><b>21-0</b><span>The perfect season. Nobody has ever done it.</span><button class="btn go" data-act="relivePerfect">Relive it</button></div>` : ''}
   ${P.champ === G.user ? `<div class="champbanner"><span class="kicker">Super Bowl champions</span><b>${esc(G.teams[G.user].name)}</b><span class="small muted">${f.perfect ? 'And nobody beat them. 21-0.' : `${f.w}-${f.l}, ${G.season}`}</span></div>` : ''}
   ${resultsStrip(G.season)}${E.goalStatus(G.season).length ? `<div class="card"><div class="cardh"><h3>Season goals</h3><span class="small muted">${E.goalStatus(G.season).filter(x => x.done).length} of 3</span></div>${goalsList(G.season)}</div>` : ''}${awardsCard(G.season)}
@@ -1589,7 +1589,7 @@ function homeResign() {
   const starter = p => d[p.pos].indexOf(p) > -1 && d[p.pos].indexOf(p) < E.STARTERS[p.pos];
   return `${stepper(0)}${overCapBar()}<section class="hero"><div><h2>Expiring contracts${helpBtn('resign')}</h2>
     <p class="lead">${money(E.capSpace(G.user))} cap space. Anyone you do not keep becomes a free agent.</p></div>
-    <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button></div></section>
+    <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button><button class="btn ghost" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run the rest</button></div></section>
   ${optionCard()}
   ${resignBanner(pending)}
   ${staffStrip()}
@@ -2344,7 +2344,7 @@ function renderLeague() {
   else if (UI.league === 'classview') body = classView();
   else if (UI.league === 'moves') body = `<div class="grid g2"><div class="card"><h3>Your trades</h3>${G.trades.length ? G.trades.map(t => `<div class="offer slim"><div class="offerh">${badge(t.partner, 1)}<div><b>${t.season} ${esc(t.when)}</b></div></div><div class="small"><b>Got</b> ${t.got.map(esc).join(', ')}<br><span class="muted"><b>Gave</b> ${t.gave.map(esc).join(', ')}</span></div></div>`).join('') : '<p class="muted">No trades yet.</p>'}</div>
     <div class="card"><h3>League wire</h3><ul class="news">${G.news.map(n => `<li>${esc(n)}</li>`).join('') || '<li class="muted">Quiet so far.</li>'}</ul></div></div>
-    <p style="margin-top:20px"><button class="btn danger" data-act="askReset">Start over with a new team</button></p>`;
+    <p style="margin-top:20px"><button class="btn" data-act="switchTeam">Switch to a new team</button></p>`;
   else body = G.phase === 'offseason' ? `<p class="muted">${G.season} has not started. Final ${G.season - 1} results set the draft order.</p>` : `<div class="grid g2">${divStandings('AFC')}${divStandings('NFC')}</div>`;
   return `<section class="hero tight"><div><div class="kicker">${G.phase === 'offseason' ? G.season - 1 : G.season}</div><h2>League</h2></div>${nav}</section>${body}`;
 }
@@ -2413,7 +2413,7 @@ function renderResume() {
   ${leaderboardCard()}
   <div class="card" style="margin-top:14px"><h3>Run history</h3>${T.runs.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Team</th><th>2026</th><th>2027</th><th>Later</th><th>OVR</th><th>Grade</th><th>Style</th></tr></thead><tbody>
     ${T.runs.map(r => { const a = (r.seasons || {})[2026], b = (r.seasons || {})[2027]; const cell = s => s ? `<b class="num">${s.w}-${s.l}</b> <span class="small muted">${esc(s.label)}</span>${s.champ ? ' <span class="tag good">Champs</span>' : ''}` : '<span class="muted">In progress</span>'; return `<tr><td><div class="row nowrap">${badge(r.team, 1)} ${esc(DATA.teams[r.team].nick)} ${modeTag(r.mode)}${r.fired ? ' <span class="tag bad">Fired</span>' : ''}${r.extended ? ' <span class="tag good">Extended</span>' : ''}</div></td><td>${cell(a)}</td><td>${cell(b)}</td><td class="small">${Object.entries(r.seasons || {}).filter(([y]) => +y > 2027).map(([y, x]) => `${y}: <b class="num">${x.w}-${x.l}</b>${x.champ ? ' <span class="tag good">Champs</span>' : ''}`).join('<br>') || '<span class="muted">–</span>'}</td><td class="num">${r.startOvr || ''}${r.endOvr ? ' → ' + r.endOvr : ''}</td><td>${r.grade ? `<span class="tag ${gclass(r.grade)}">${r.grade}</span>` : ''}</td><td class="small">${esc(r.style || '')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Finish a season and it shows up here.</p>'}</div>
-  ${G ? '<p style="margin-top:20px"><button class="btn danger" data-act="askReset">Start over with a new team</button></p>' : ''}
+  ${G ? '<p style="margin-top:20px"><button class="btn" data-act="switchTeam">Switch to a new team</button></p>' : ''}
   <p class="egg" aria-hidden="true">max ehrman is my idol</p>`;
 }
 
@@ -2764,34 +2764,74 @@ function studioBack(ctx, w, h) {
   g.addColorStop(0, '#a3a9b1'); g.addColorStop(.5, '#737a83'); g.addColorStop(1, '#30343a');
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 }
-// Crop to a 4:5 portrait (faces sit high), soften the colour, lift the contrast, cool the shadows,
-// then let the edges fall off into studio grey like a team headshot.
-async function studioize(file) {
-  const url = URL.createObjectURL(file);
+// A selfie becomes a studio headshot in the browser: an on-device model cuts the person out onto a grey backdrop.
+// If the model cannot load here, the photo is framed and graded with its own background.
+let SEG = null;
+async function segmenter() {
+  if (SEG) return SEG;
+  const base = new URL('vendor/mediapipe/', location.href).href;
+  const v = await import(base + 'vision_bundle.mjs');
+  const files = await v.FilesetResolver.forVisionTasks(base + 'wasm');
+  SEG = await v.ImageSegmenter.createFromOptions(files, {baseOptions: {modelAssetPath: base + 'selfie_segmenter.tflite'}, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false});
+  return SEG;
+}
+async function makeHeadshot(file) {
+  const img = await createImageBitmap(file, {imageOrientation: 'from-image'});
+  const sc = Math.min(1, 900 / Math.max(img.width, img.height)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+  const src = document.createElement('canvas'); src.width = W; src.height = H; src.getContext('2d').drawImage(img, 0, 0, W, H);
+  // the person: a soft mask from the model, or nothing if it will not load here
+  let mask = null;
   try {
-    const im = await loadImg(url);
-    const cv = document.createElement('canvas'); cv.width = PH_W; cv.height = PH_H;
-    const ctx = cv.getContext('2d');
-    studioBack(ctx, PH_W, PH_H);
-    const iw = im.naturalWidth, ih = im.naturalHeight, ar = PH_W / PH_H;
-    let sw = iw, sh = iw / ar; if (sh > ih) { sh = ih; sw = ih * ar; }
-    ctx.drawImage(im, (iw - sw) / 2, (ih - sh) * .22, sw, sh, 0, 0, PH_W, PH_H);
-    const d = ctx.getImageData(0, 0, PH_W, PH_H), px = d.data;
-    for (let i = 0; i < px.length; i += 4) {
-      const r = px[i], g = px[i + 1], b = px[i + 2], l = .299 * r + .587 * g + .114 * b;
-      const cool = l < 100 ? (100 - l) * .06 : 0, warm = l > 150 ? (l - 150) * .03 : 0;
-      px[i] = (l + (r - l) * .84 - 128) * 1.1 + 131 + warm;
-      px[i + 1] = (l + (g - l) * .84 - 128) * 1.1 + 129;
-      px[i + 2] = (l + (b - l) * .84 - 128) * 1.1 + 127 + cool - warm;
-    }
-    ctx.putImageData(d, 0, 0);
-    const v = ctx.createRadialGradient(PH_W * .5, PH_H * .4, PH_H * .3, PH_W * .5, PH_H * .46, PH_H * .8);
-    v.addColorStop(0, 'rgba(48,52,58,0)'); v.addColorStop(.6, 'rgba(46,50,56,.35)'); v.addColorStop(1, 'rgba(40,44,50,.82)');
-    ctx.fillStyle = v; ctx.fillRect(0, 0, PH_W, PH_H);
-    const k = ctx.createLinearGradient(0, 0, PH_W, PH_H); k.addColorStop(0, 'rgba(255,255,255,.07)'); k.addColorStop(.5, 'rgba(255,255,255,0)'); k.addColorStop(1, 'rgba(0,0,0,.12)');
-    ctx.fillStyle = k; ctx.fillRect(0, 0, PH_W, PH_H);
-    return cv.toDataURL('image/jpeg', .86);
-  } finally { URL.revokeObjectURL(url); }
+    const seg = await Promise.race([segmenter(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 25000))]);
+    const r = seg.segment(src), m = r.confidenceMasks && r.confidenceMasks[0];
+    if (m) { mask = {a: m.getAsFloat32Array().slice(), w: m.width, h: m.height}; }
+    if (r.close) r.close();
+  } catch (e) { mask = null; }
+  // frame head and shoulders: from the mask's outline when there is one, otherwise the upper middle of the shot
+  let box = {x: W * .15, y: H * .05, w: W * .7, h: H * .8};
+  if (mask) {
+    let x0 = mask.w, x1 = 0, y0 = mask.h, y1 = 0;
+    for (let y = 0; y < mask.h; y++) for (let x = 0; x < mask.w; x++) if (mask.a[y * mask.w + x] > .5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 > x0 && y1 > y0) { const fx = W / mask.w, fy = H / mask.h; box = {x: x0 * fx, y: y0 * fy, w: (x1 - x0) * fx, h: (y1 - y0) * fy}; } else mask = null;
+  }
+  const OW = 640, OH = 800;
+  let cw = Math.min(W, Math.max(box.w * 1.2, W * .45)), ch = cw * OH / OW;
+  if (ch > H) { ch = H; cw = ch * OW / OH; }
+  let cx = clampN(box.x + box.w / 2 - cw / 2, 0, W - cw), cy = clampN(box.y - ch * .08, 0, H - ch);
+  const out = document.createElement('canvas'); out.width = OW; out.height = OH;
+  const ctx = out.getContext('2d');
+  // the studio backdrop: grey-blue, lighter behind the head, with a painted mottle
+  const g = ctx.createRadialGradient(OW * .5, OH * .38, OW * .08, OW * .5, OH * .45, OW * .85);
+  g.addColorStop(0, '#a3adb9'); g.addColorStop(.55, '#7d8896'); g.addColorStop(1, '#4b5562');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, OW, OH);
+  let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { const x = rnd() * OW, y = rnd() * OH, r = 30 + rnd() * 110; const b = ctx.createRadialGradient(x, y, 0, x, y, r); const l = rnd() < .5; b.addColorStop(0, l ? 'rgba(255,255,255,.07)' : 'rgba(20,30,45,.08)'); b.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = b; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  // the person, graded: a touch more contrast and warmth, a little less saturation
+  const person = document.createElement('canvas'); person.width = OW; person.height = OH;
+  const pc = person.getContext('2d');
+  pc.filter = 'contrast(1.08) saturate(.94) brightness(1.04)';
+  pc.drawImage(src, cx, cy, cw, ch, 0, 0, OW, OH); pc.filter = 'none';
+  if (mask) {
+    // the mask, cropped the same way and softened at the edge so hair does not look cut out with scissors
+    const mc = document.createElement('canvas'); mc.width = mask.w; mc.height = mask.h;
+    const id = mc.getContext('2d').createImageData(mask.w, mask.h);
+    for (let i = 0; i < mask.a.length; i++) { const v = clampN((mask.a[i] - .25) / .5, 0, 1); id.data[i * 4 + 3] = Math.round(v * 255); }
+    mc.getContext('2d').putImageData(id, 0, 0);
+    const mo = document.createElement('canvas'); mo.width = OW; mo.height = OH;
+    const mx = mo.getContext('2d'); mx.filter = 'blur(2px)';
+    mx.drawImage(mc, cx * mask.w / W, cy * mask.h / H, cw * mask.w / W, ch * mask.h / H, 0, 0, OW, OH);
+    pc.globalCompositeOperation = 'destination-in'; pc.drawImage(mo, 0, 0); pc.globalCompositeOperation = 'source-over';
+    // a soft shadow behind the shoulders sells the studio
+    ctx.save(); ctx.filter = 'blur(18px)'; ctx.globalAlpha = .35; ctx.drawImage(mo, 10, 14); ctx.restore();
+    ctx.drawImage(person, 0, 0);
+  } else {
+    ctx.drawImage(person, 0, 0);
+  }
+  // studio light falloff
+  const v = ctx.createRadialGradient(OW / 2, OH * .42, OW * .35, OW / 2, OH * .5, OW * .85);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(10,14,22,${mask ? .38 : .55})`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, OW, OH);
+  return {url: out.toDataURL('image/jpeg', .86), cut: !!mask};
 }
 // No photo yet: a suited silhouette on the same backdrop, tie in the team colour
 function drawGmFigure(ctx, x, y, w, h, tie) {
@@ -2860,7 +2900,7 @@ function hiredSheet(guide) {
     <div class="hired"><img id="hiredImg" class="sharepreview post" alt="Your hiring card"><div class="hiredside">
       <label class="namefield"><span class="small muted">Your name</span><input id="gmNameH" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}" autocomplete="name"></label>
       <button class="btn" data-act="gmPhoto">${GM_PHOTO ? 'Change photo' : 'Add your photo'}</button>${GM_PHOTO ? ' <button class="btn sm" data-act="gmPhotoClear">Remove photo</button>' : ''}
-      <p class="small muted">Any selfie works. It becomes a studio headshot and stays on this device.</p>
+      <p class="small muted" id="photoStatus">Any selfie works. It becomes a studio headshot and stays on this device.</p>
     </div></div>
     <div class="row end"><button class="btn" data-act="share" data-k="hired">Share card</button><button class="btn go" data-act="hiredGo">Start the job</button></div>`, true);
   drawHiredPreview();
@@ -2872,9 +2912,10 @@ async function drawHiredPreview() {
 async function pickGmPhoto(file) {
   if (!file || !/^image\//.test(file.type || 'image/')) { toast('That is not a photo.'); return; }
   try {
-    const url = await studioize(file);
+    const box = $('#photoStatus'); if (box) box.textContent = 'Setting up the studio…';
+    const r = await makeHeadshot(file), url = r.url;
     GM_PHOTO = url; try { localStorage.setItem(PHOTO_KEY, url); } catch (e) { toast('Photo is set for now, but this browser would not save it.'); }
-    toast('Headshot ready.');
+    toast(r.cut ? 'Headshot ready.' : 'Headshot ready. The background stayed: this browser could not run the cut-out.');
   } catch (e) { toast('Could not read that photo. Try another one.'); return; }
   if ($('#hiredImg')) hiredSheet(UI.hiredGuide); else render();
 }
@@ -3225,7 +3266,7 @@ function homeFA() {
       <div class="psub">${p.pos} · ${Math.floor(p.age)} · ${!d[p.pos][E.STARTERS[p.pos] - 1] ? '<span class="good">Fills an empty spot</span>' : depthShort(p)} · <span class="${ic}">${il}</span>${fitTag(p)}</div></div>
       ${ovrBadge(p)}
       <div class="faprice"><b class="num">${money(c ? c.apy : price)}</b><span class="small muted">${c ? 'his counter' : `× ${yrs} yr`}</span></div>
-      <button class="btn sm ${price <= space ? 'go' : ''}" data-act="${price <= space ? 'faSign' : 'faOpen'}" data-id="${p.id}">${price <= space ? 'Sign' : 'Offer'}</button></div>`;
+      ${G.fa && G.fa.offers && G.fa.offers[p.id] ? `<button class="btn sm" data-act="faOpen" data-id="${p.id}">Offer out</button>` : `<button class="btn sm ${price <= space ? 'go' : ''}" data-act="${price <= space ? 'faSign' : 'faOpen'}" data-id="${p.id}">${price <= space ? 'Sign' : 'Offer'}</button>`}</div>`;
   };
   return `${stepper(1)}${overCapBar()}<section class="hero"><div><div class="kicker">Wave ${Math.min(F.wave, 3)} of 3 · prices drop each wave</div><h2>Free agency${helpBtn('fa')}</h2>
     <p class="lead">Every offer gets an answer right away.</p></div>
@@ -3271,7 +3312,7 @@ function faModal(id, msg, kind) {
   const val = UI.faApy[id] != null ? UI.faApy[id] : c && !walked ? (mid && mid < c.apy ? mid : c.apy) : price;
   const odds = E.faOdds(p, val, yrs);
   modal(`<div class="pchead">${face(p, 'xl')}<div class="pcmid"><div class="kicker">${p.pos} · ${Math.floor(p.age)} · ${p.fromTeam ? 'last ' + esc(tname(p.fromTeam)) : 'free agent'}</div><h3>${esc(p.n)}</h3>
-      <div class="pchips"><span class="tag ${ic}">${il}</span><span class="tag ${up > 0 || !st ? 'gold' : ''}">${!st ? 'Fills an empty spot' : up > 0 ? 'Would start' : 'Depth'}</span>${fitTag(p)}</div></div>
+      <div class="pchips"><span class="tag ${ic}">${il}</span><span class="tag ${up > 0 || !st ? 'gold' : ''}">${!st ? 'Fills an empty spot' : up > 0 ? 'Would start' : 'Depth'}</span>${fitTag(p)}${(() => { const n = E.teamList().filter(t => t !== G.user && E.needBoost(t, p) > 1 && E.capSpace(t) >= price + 3).length; return `<span class="tag ${n >= 4 ? 'bad' : ''}">${n ? `${n} other team${n !== 1 ? 's' : ''} in the market` : 'No other team in the market'}</span>`; })()}</div></div>
       ${inCamp(p) ? `<div class="pcovr proj"><b>${p.proj[0]}–${p.proj[1]}</b><span>Scouts</span></div>` : `<div class="pcovr ${oc(p.ovr)}"><b>${p.ovr}</b><span>OVR</span></div>`}<button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     ${depthChain(p)}
     <div class="fachat">${chat.slice(-6).map(x => `<div class="fbub ${x.agent ? 'them' : 'me'}"><span class="kicker">${x.agent ? 'His agent' : 'You'}</span>${esc(x.t)}</div>`).join('')}</div>
@@ -3349,6 +3390,8 @@ function render() {
     return;
   }
   renderCached();
+  // the screen's own copy of the Next action hides where the bottom bar or the sidebar already shows it
+  { const nx = nextAction(); if (nx) document.querySelectorAll(`#app .hero [data-act="${nx.act}"]`).forEach(b => b.classList.add('dupnext')); }
   const key = [UI.tab, G.phase, G.step, G.season, UI.league, UI.tview || '', UI.rview].join('|');
   if (key !== UI.lastKey) {
     const stage = [G.phase, G.step, G.season].join('|');
@@ -3398,6 +3441,60 @@ function endSeasonIfDone() {
     if (!G.awards[G.season]) G.awards[G.season] = E.awards(G.season);
     recordRun(false);
   }
+}
+// Switch team: every team on one sheet, one tap to choose, one to confirm
+function switchSheet(pick) {
+  const order = ['AFC East', 'AFC North', 'AFC South', 'AFC West', 'NFC East', 'NFC North', 'NFC South', 'NFC West'];
+  if (pick) {
+    const t = DATA.teams[pick], same = G && pick === G.user;
+    modal(`<div class="sheeth"><div><div class="kicker">New team</div><h3>${same ? `Start the ${esc(t.nick)} over?` : `Take over the ${esc(t.name)}?`}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+      <div class="swconfirm">${badge(pick)}<div><b>${esc(t.name)}</b><span class="small muted">${E.teamRating(pick).ovr} OVR · Week 1, 2026</span></div></div>
+      <p class="muted">${G ? 'Your current run ends here. Finished seasons stay on your résumé.' : ''}</p>
+      <div class="row end"><button class="btn" data-act="switchTeam">Pick another</button><button class="btn go" data-act="switchGo" data-t="${pick}">${same ? 'Start over' : `Start with the ${esc(t.nick)}`}</button></div>`);
+    return;
+  }
+  modal(`<div class="sheeth"><div><div class="kicker">New team</div><h3>Pick a team</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="swgrid">${order.map(dv => `<div><div class="small muted">${dv}</div><div class="swrow">${Object.keys(DATA.teams).filter(t => DATA.teams[t].div === dv).sort().map(t => `<button class="swteam ${G && t === G.user ? 'cur' : ''}" data-act="switchPick" data-t="${t}" aria-label="${esc(DATA.teams[t].name)}">${badge(t)}<span>${esc(DATA.teams[t].nick)}</span></button>`).join('')}</div></div>`).join('')}</div>`, true);
+}
+// Your staff runs the offseason: keep the starters you can afford, sign free agents for the real holes, draft, and hand you the review
+function autoOffseason() {
+  if (G.phase === 'seasondone') { E.beginOffseason(); G.phase = 'offseason'; }
+  if (G.phase !== 'offseason') return;
+  if (G.step === 'progress') G.step = 'resign';
+  if (G.step === 'resign') {
+    const d = E.depth(G.user);
+    for (const rid of Object.keys(G.resign || {})) {
+      const p = G.players[rid], r = G.resign[rid];
+      if (!p || r.done) continue;
+      const i = d[p.pos].indexOf(p), starter = i > -1 && i < E.STARTERS[p.pos], young = p.age <= 26 && (p.pot || p.ovr) >= 72;
+      if ((starter || young) && r.ask <= E.capSpace(G.user) - 4) E.resignPlayer(rid, true);
+    }
+    E.finishResign();
+  }
+  if (G.step === 'fa') {
+    for (let guard = 0; guard < 6 && G.fa && G.fa.wave <= 3; guard++) {
+      let signed = 0;
+      for (const n of E.teamNeeds(G.user).filter(x => x.level !== 'Low')) {
+        if (signed >= 3) break;
+        const bar = n.starters.length ? n.starters[n.starters.length - 1].ovr : 0;
+        const c = E.faPool().filter(p => p.pos === n.pos && p.ovr >= bar + 2 && p.age <= 32).sort((a, b) => b.ovr - a.ovr)
+          .find(p => E.faPrice(p, E.yearsFor(p)) <= E.capSpace(G.user) - 8);
+        if (!c) continue;
+        let r = E.faBid(c.id, E.faPrice(c, E.yearsFor(c)), E.yearsFor(c));
+        const k = r && r.result === 'counter' ? (G.fa.counter || {})[c.id] : null;
+        if (k && k.apy <= E.capSpace(G.user) - 8) r = E.faBid(c.id, k.apy, k.yrs);
+        if (r && r.result === 'signed') signed++;
+      }
+      E.faEndWave();
+      for (const dd of (G.fa.decisions || []).slice()) { const q = G.players[dd.id]; E.faDecide(dd.id, !!q && dd.match <= E.capSpace(G.user) - 8 && dd.match <= dd.apy * 1.15); }
+    }
+    E.finishFA();
+  }
+  if (G.step === 'draft') E.finishDraft({review: true});
+  // rookie deals can tip the books over: the staff restructures first and only then releases the least useful
+  if (E.capSpace(G.user) < 0) E.applyCuts(E.cutPlan());
+  UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0);
+  toast('Your staff ran the offseason. Here is how it went.');
 }
 function startGame(t) {
   G = E.newGame(DATA, t);
@@ -3836,6 +3933,10 @@ document.addEventListener('click', e => {
       return;
     }
     case 'share': openShare(el.dataset.k); return;
+    case 'autoOff': autoOffseason(); return;
+    case 'switchTeam': switchSheet(); return;
+    case 'switchPick': switchSheet(el.dataset.t); return;
+    case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(() => hiredSheet(false), 200); return; }
     case 'gmPhoto': { const i = $('#gmPhotoIn'); if (i) i.click(); return; }
     case 'gmPhotoClear': GM_PHOTO = null; try { localStorage.removeItem(PHOTO_KEY); } catch (err) { /* storage unavailable */ } toast('Photo removed.'); if ($('#hiredImg')) { hiredSheet(UI.hiredGuide); return; } break;
     case 'hiredGo': { const g = UI.hiredGuide; UI.hiredGuide = false; closeModal(); if (g) setTimeout(() => showGuide(0), 300); return; }

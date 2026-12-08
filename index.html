@@ -1791,6 +1791,19 @@ html { scrollbar-gutter: stable; }
 .negm i { position: absolute; top: -5px; width: 4px; height: 20px; margin-left: -2px; border-radius: 2px; background: var(--chalk); box-shadow: 0 0 0 2px var(--ink); transition: left .15s; }
 .negl { display: flex; justify-content: space-between; margin-bottom: 6px; }
 .negcard { border-color: rgba(243,181,47,.45); }
+/* switch team */
+button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; min-height: 44px; display: flex; align-items: center; gap: 10px; }
+.hswap { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+@media (hover: hover) and (pointer: fine) { button.hteam:hover .hswap { stroke: var(--gold); } }
+.swgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+@media (min-width: 761px) { .swgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.swrow { display: grid; gap: 6px; margin-top: 6px; }
+.swteam { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; }
+.swteam.cur { border-color: var(--gold); }
+.swteam .badge { width: 30px; height: 30px; font-size: 11px; flex: none; }
+.swteam span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swconfirm { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; } .swconfirm > div { display: grid; }
+@media (max-width: 760px), (min-width: 1100px) { body.ingame .hero .dupnext { display: none; } }
 </style>
 </head>
 <body>
