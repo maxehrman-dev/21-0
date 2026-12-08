@@ -1704,6 +1704,36 @@ html { scrollbar-gutter: stable; }
 /* nothing a player needs to read is smaller than 11px */
 .slab, .sublbl, .perfect, .award .kicker, .dtag, .ilab, .fbub .kicker, .callh .pwrap .plab, .slot .cpatch { font-size: 11px; }
 @media (max-width: 760px) { .stat span, .outlook .kpis span, .outlook .kpis em, .talk .bub.me .talkdeal .lbl { font-size: 11px; } }
+/* switch team */
+button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px 0; color: inherit; font: inherit; text-align: left; cursor: pointer; border-radius: 10px; min-height: 44px; }
+.hswap { width: 16px; height: 16px; fill: none; stroke: var(--muted); stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+@media (hover: hover) and (pointer: fine) { button.hteam:hover .hswap { stroke: var(--gold); } }
+.swgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 16px; }
+@media (min-width: 761px) { .swgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.swrow { display: grid; gap: 6px; margin-top: 6px; }
+.swteam { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: inherit; font: inherit; font-weight: 600; font-size: 14px; text-align: left; cursor: pointer; }
+.swteam.cur { border-color: var(--gold); }
+.swteam .badge { width: 30px; height: 30px; font-size: 11px; flex: none; }
+.swteam span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swconfirm { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; } .swconfirm > div { display: grid; }
+.trend { display: inline-block; margin-left: 5px; font-size: 12px; font-weight: 800; font-variant-numeric: tabular-nums; vertical-align: 1px; }
+.trend.up { color: var(--good); } .trend.down { color: var(--bad); }
+.staffrow { display: flex; align-items: center; gap: 12px; } .staffrow .pmain { flex: 1; min-width: 0; } .staffrow .pn { font-weight: 700; }
+/* the hire card and headshots */
+.hired { background: #f4f4f2; color: #111; border-radius: 14px; padding: 10px; display: grid; gap: 0; max-width: 360px; margin: 0 auto 10px; box-shadow: 0 10px 30px rgba(0,0,0,.35); }
+.hired-top { background: var(--c1); color: #fff; font: 900 52px/1 var(--display); text-align: center; padding: 10px 0 6px; letter-spacing: .01em; }
+.hired-role { text-align: center; font: 800 18px/1 var(--display); text-transform: uppercase; letter-spacing: .02em; padding: 9px 0 8px; }
+.hired-photo .gmphoto { display: block; width: 100%; aspect-ratio: 4 / 5; object-fit: cover; }
+.gmphoto.empty { display: grid; place-items: center; background: radial-gradient(circle at 50% 40%, #a3adb9, #4b5562); }
+.gmphoto.empty svg { width: 46%; fill: rgba(255,255,255,.4); }
+.hired-foot { display: grid; grid-template-columns: 92px 1fr; min-height: 92px; }
+.hired-logo { background: var(--c1); display: grid; place-items: center; } .hired-logo .badge { width: 60px; height: 60px; font-size: 18px; }
+.hired-name { background: #fff; display: grid; place-items: center; text-align: center; font: 900 30px/1 var(--display); text-transform: uppercase; padding: 8px; color: #111; }
+.hired-team { background: #16181d; color: #fff; text-align: center; font-size: 13px; font-weight: 600; letter-spacing: .32em; text-transform: uppercase; padding: 9px 0; }
+.hiredname { margin: 6px 0; } .hiredname .namefield { flex: 1; } .hiredname input { width: 100%; }
+.photobtn { cursor: pointer; }
+.gmav.gmimg { width: 64px; height: 80px; border-radius: 10px; object-fit: cover; padding: 0; }
+@media (max-width: 760px), (min-width: 1100px) { body.ingame .hero .dupnext { display: none; } }
 </style>
 </head>
 <body>

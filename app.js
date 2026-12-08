@@ -289,6 +289,7 @@ function sheetReady() {
 new MutationObserver(() => { document.documentElement.classList.toggle('modal-open', !!$('#layer .modal:not(.closing)')); sheetReady(); }).observe(document.getElementById('layer') || document.body, {childList: true, subtree: true});
 const closeModal = () => {
   UI.sheetStack = []; UI.pushSheet = null;
+  if (UI.guideNext && G) { UI.guideNext = false; setTimeout(() => { if (!document.querySelector('#layer .modal:not(.closing)')) showGuide(0); }, 350); }   // a first hire: the guide follows the card
   if (UI.reelAfter != null) { const at = UI.reelAfter; UI.reelAfter = null; setTimeout(() => pickReel(at), 260); }   // the picks made after yours
   const m = $('#layer .modal');
   if (!m || reducedMotion()) { $('#layer').innerHTML = ''; return; }
@@ -673,7 +674,7 @@ function helpSheet(k) {
   modal(`<div class="sheeth"><div><div class="kicker">How it works</div><h3>${title}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="helplist">${rows.map(([h, t]) => `<div class="helprow"><b>${h}</b><span>${t}</span></div>`).join('')}</div>
     <p class="small muted soundline">Sound effects are ${SND.on ? 'on' : 'off'}. <button class="linkbtn" data-act="sound">Turn ${SND.on ? 'off' : 'on'}</button></p>
-    <div class="row helpfoot">${G ? '<button class="btn ghost dangertxt" data-act="askReset">Start over</button>' : ''}${k !== 'run' ? '<button class="btn ghost" data-act="help" data-k="run">How a run works</button>' : G ? '<button class="btn ghost" data-act="guide">Show me around</button>' : ''}<button class="btn go" data-act="closeModal">Got it</button></div>`, true);
+    <div class="row helpfoot">${G ? '<button class="btn ghost dangertxt" data-act="switchTeam">New team</button>' : ''}${k !== 'run' ? '<button class="btn ghost" data-act="help" data-k="run">How a run works</button>' : G ? '<button class="btn ghost" data-act="guide">Show me around</button>' : ''}<button class="btn go" data-act="closeModal">Got it</button></div>`, true);
 }
 // ---------- first-time guide ----------
 // Four stops, one thing lit up at a time: the goal, the button that moves the season, trades, and your roster.
@@ -780,10 +781,10 @@ function nextAction() {
   if (P === 'deadline') { const n = offerCount(); return {label: `Play Week ${G.week + 1}`, act: 'playWeek', sub: `Trade deadline${n ? ` · ${n} offer${n !== 1 ? 's' : ''} waiting` : ': trades close after this game'}`, alt: {label: 'Sim rest of season', act: 'simRest'}}; }
   if (P === 'playoffs') { const R = G.playoffs[G.season]; return {label: `Play the ${E.ROUND_NAMES[R.round]}`, act: 'poNext', sub: `${G.season} playoffs`, alt: {label: 'Skip', act: 'poSkip'}}; }
   if (P === 'seasondone' && G.fired && !needsReport()) return {label: 'Pick a new team', act: 'newgame', sub: 'You were fired'};
-  if (P === 'seasondone') return needsReport() ? {label: 'See your report card', act: 'final', sub: `${G.season} is over`} : {label: `Start the ${G.season + 1} offseason`, act: 'offseason', sub: `${G.season} is over`};
+  if (P === 'seasondone') return needsReport() ? {label: 'See your report card', act: 'final', sub: `${G.season} is over`} : {label: `Start the ${G.season + 1} offseason`, act: 'offseason', sub: `${G.season} is over`, alt: {label: 'Let my staff run it', act: 'autoOff'}};
   if (P === 'offseason') {
-    if (S === 'progress') return {label: 'Next: re-sign players', act: 'toResign', sub: 'Offseason · step 1 of 5'};
-    if (S === 'resign') { const n = pendingResign().starters.length; return {label: 'Next: free agency', act: 'toFA', sub: n ? `${n} starter${n !== 1 ? 's' : ''} unsigned` : 'Offseason · step 1 of 5'}; }
+    if (S === 'progress') return {label: 'Next: re-sign players', act: 'toResign', sub: 'Offseason · step 1 of 5', alt: {label: 'Let my staff run it', act: 'autoOff'}};
+    if (S === 'resign') { const n = pendingResign().starters.length; return {label: 'Next: free agency', act: 'toFA', sub: n ? `${n} starter${n !== 1 ? 's' : ''} unsigned` : 'Offseason · step 1 of 5', alt: {label: 'Let my staff run it', act: 'autoOff'}}; }
     if (S === 'fa') {
       if ((G.fa.decisions || []).length) return {label: 'Match or let go', act: 'tabHome', sub: `${G.fa.decisions.length} decision${G.fa.decisions.length !== 1 ? 's' : ''} waiting`};
       return G.fa.wave <= 3 ? {label: `End wave ${G.fa.wave}`, act: 'faWave', sub: `Free agency · wave ${G.fa.wave} of 3`, alt: {label: 'Draft', act: 'toDraft'}} : {label: 'Next: the draft', act: 'toDraft', sub: 'Free agency is over'};
@@ -836,7 +837,7 @@ function renderHeader() {
   const a = nextAction();
   $('#hdr').innerHTML = `<div class="hbar">
     <button class="logo" data-tab="home" aria-label="Home" title="Shortcuts: N for the next step, 1 to 5 for sections">21<span>-</span>0</button>
-    <div class="hteam">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span>${esc(phaseLabel())}</span></div></div>
+    <button class="hteam" data-act="switchTeam" aria-label="Switch team" title="Switch team">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span>${esc(phaseLabel())}</span></div><svg class="hswap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
     <div class="hstats">
       <div class="stat"><b class="num">${rec(G.user)}</b><span>${(() => { const k = E.streak(G.user, G.season); return k && G.phase !== 'offseason' ? `<em class="${k.win ? 'good' : 'bad'}">${k.win ? 'W' : 'L'}${k.n}</em> streak` : 'Record'; })()}</span></div>
       <div class="stat"><b class="num ${oc(tr.ovr)}">${tr.ovr}</b><span>OVR · #${rank}</span></div>
@@ -848,7 +849,7 @@ function renderHeader() {
   <nav class="tabs" aria-label="Sections">
     ${a ? `<button class="sidenext" data-act="${a.act}" ${a.k ? `data-k="${a.k}"` : ''} title="Shortcut: N"><span class="kicker">${esc(a.sub || 'Next')}</span><b>${esc(a.label)}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>` : ''}
     ${tabs.map(([k, l]) => `<button data-tab="${k}" class="${UI.tab === k || (k === 'league' && UI.tab === 'league') ? 'on' : ''} ${k === 'resume' ? 'minor' : ''}" aria-current="${UI.tab === k ? 'page' : 'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg><span>${l}</span>${k === 'trade' && n ? ` <span class="count">${n}</span>` : k === 'trade' && tradeOpen() ? ' <span class="dot" aria-label="open"></span>' : ''}</button>`).join('')}
-    <span class="tabtools">${a && UI.tab !== 'home' ? `<button class="btn go sm tabnext" data-act="${a.act}" title="Shortcut: N">Next: ${esc(a.label.replace(/^Next: /, ''))}</button>` : ''}<button class="btn ghost sm sidelink" data-act="guide">How to play</button><button class="btn ghost sm sidelink dangertxt" data-act="askReset">Start over</button><button class="ibtn2" data-act="help" data-k="${helpKey()}" aria-label="How this works" title="How this works">?</button></span></nav>`;
+    <span class="tabtools">${a && UI.tab !== 'home' ? `<button class="btn go sm tabnext" data-act="${a.act}" title="Shortcut: N">Next: ${esc(a.label.replace(/^Next: /, ''))}</button>` : ''}<button class="btn ghost sm sidelink" data-act="guide">How to play</button><button class="btn ghost sm sidelink dangertxt" data-act="switchTeam">New team</button><button class="ibtn2" data-act="help" data-k="${helpKey()}" aria-label="How this works" title="How this works">?</button></span></nav>`;
 }
 
 // ---------- team picker ----------
@@ -1139,7 +1140,7 @@ function injurySheet() {
 }
 
 // ---------- home by phase ----------
-const homeFoot = () => `<div class="homefoot"><button class="btn ghost sm" data-act="guide">How to play</button><button class="btn ghost sm dangertxt" data-act="askReset">Start over</button></div>`;
+const homeFoot = () => `<div class="homefoot"><button class="btn ghost sm" data-act="guide">How to play</button><button class="btn ghost sm dangertxt" data-act="switchTeam">New team</button></div>`;
 function renderHome() {
   // recent activity on every home screen: the ones built around the season have it in their side column already
   const own = (G.phase === 'preseason' || G.phase === 'season' || G.phase === 'deadline');
@@ -1354,7 +1355,7 @@ function homeSeasonDone() {
   return `<section class="hero"><div><div class="kicker">${G.season} final</div>
     <h2>${f.w}-${f.l}. ${esc(f.label)}.</h2>
     <p class="lead">${f.perfect ? 'You did it. 21-0.' : `${esc(G.teams[P.champ].nick)} won it all.`}${gm ? ` Goal <b class="${gm.met ? 'gold' : 'bad'}">${gm.met ? 'met' : 'missed'}</b>.` : ''}</p>${verdictLine(G.season)}</div>
-    <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button></section>
+    <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button>${!needsReport() && !G.fired ? '<button class="btn" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run it</button>' : ''}</section>
   ${f.perfect ? `<div class="perfbanner"><b>21-0</b><span>The perfect season. Nobody has ever done it.</span><button class="btn go" data-act="relivePerfect">Relive it</button></div>` : ''}
   ${P.champ === G.user ? `<div class="champbanner"><span class="kicker">Super Bowl champions</span><b>${esc(G.teams[G.user].name)}</b><span class="small muted">${f.perfect ? 'And nobody beat them. 21-0.' : `${f.w}-${f.l}, ${G.season}`}</span></div>` : ''}
   ${resultsStrip(G.season)}${E.goalStatus(G.season).length ? `<div class="card"><div class="cardh"><h3>Season goals</h3><span class="small muted">${E.goalStatus(G.season).filter(x => x.done).length} of 3</span></div>${goalsList(G.season)}</div>` : ''}${awardsCard(G.season)}
@@ -1423,13 +1424,18 @@ function capRoomSheet() {
     <div class="plist">${L.map(({p, c}) => `<div class="trow">${pRow(p, `${isStarter(p) ? '<b>Starter</b> · ' : ''}saves ${money(c.save)}${c.dead ? ` · ${money(c.dead)} dead` : ''}`)}<button class="btn sm" data-act="cutNow" data-id="${p.id}">Cut</button></div>`).join('') || '<p class="muted">Nobody to cut who would free real money.</p>'}</div>
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
+// what the keep button says: one starter by name, otherwise how many
+function keepLabel(R) {
+  if (R.fits.length === 1) return `Keep ${esc(surname(R.fits[0].n))} · ${money(R.fitCost)}`;
+  return `Keep ${R.fits.length < R.starters.length ? plu(R.fits.length, 'starter') : R.starters.length === 2 ? 'both starters' : `all ${R.starters.length} starters`} · ${money(R.fitCost)}`;
+}
 function leaveResignSheet() {
   const R = pendingResign();
-  modal(`<div class="sheeth"><div><div class="kicker">Before free agency</div><h3>${R.starters.length} starter${R.starters.length !== 1 ? 's' : ''} will leave</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+  modal(`<div class="sheeth"><div><div class="kicker">Before free agency</div><h3>${R.starters.length === 1 ? `${esc(R.starters[0].n)} will leave` : `${R.starters.length} starters will leave`}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <p>Their contracts are up. If you move on now, they become free agents and other teams can sign them. That costs you about <b class="bad">${R.wins.toFixed(1)} wins</b> next season.</p>
     <div class="plist">${R.starters.map(p => `<div class="trow">${pRow(p, `Starter · asks ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)} yr`)}</div>`).join('')}</div>
     ${R.fits.length < R.starters.length ? `<p class="small warn">${R.fits.length ? `You can afford ${R.fits.length} of them at their asking price.` : 'None of them fit under your cap at their asking price.'} Negotiate for less, or <button class="linkbtn" data-act="capRoom">make cap room</button>.</p>` : ''}
-    <div class="row end">${R.fits.length ? `<button class="btn ghost" data-act="toFA" data-force="1">Let them go</button><button class="btn" data-act="closeModal">Decide one by one</button><button class="btn go" data-act="resignStarters" data-then="toFA">Keep ${R.fits.length < R.starters.length ? plu(R.fits.length, 'starter') : 'my starters'} · ${money(R.fitCost)}</button>` : `<button class="btn" data-act="closeModal">Negotiate</button><button class="btn go" data-act="toFA" data-force="1">Let them go</button>`}</div>`, true);
+    <div class="row end">${R.fits.length ? `<button class="btn ghost" data-act="toFA" data-force="1">${R.starters.length === 1 ? 'Let him go' : 'Let them go'}</button>${R.starters.length > 1 ? '<button class="btn" data-act="closeModal">Choose myself</button>' : ''}<button class="btn go" data-act="resignStarters" data-then="toFA">${keepLabel(R)}</button>` : `<button class="btn" data-act="closeModal">Negotiate</button><button class="btn go" data-act="toFA" data-force="1">Let them go</button>`}</div>`, true);
 }
 // The books: what you pay the players you have, the dead money from players who are gone, and what is left
 function capBookSheet() {
@@ -1458,9 +1464,9 @@ function homeResign() {
   const starter = p => d[p.pos].indexOf(p) > -1 && d[p.pos].indexOf(p) < E.STARTERS[p.pos];
   return `${stepper(0)}${overCapBar()}<section class="hero"><div><h2>Expiring contracts${helpBtn('resign')}</h2>
     <p class="lead">${money(E.capSpace(G.user))} cap space. Anyone you do not keep becomes a free agent.</p></div>
-    <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button></div></section>
+    <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button><button class="btn ghost" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run the rest</button><button class="btn ghost" data-act="staffOpen">Hire coaches</button></div></section>
   ${optionCard()}
-  ${(() => { const R = pendingResign(); return R.starters.length ? `<div class="card resignwarn"><div><b>${R.starters.length} unsigned starter${R.starters.length !== 1 ? 's' : ''}</b><span class="small muted">About ${R.wins.toFixed(1)} wins walk out the door if they leave</span></div>${R.fits.length ? `<button class="btn go" data-act="resignStarters">Keep ${R.fits.length < R.starters.length ? plu(R.fits.length, 'starter') : 'my starters'} · ${money(R.fitCost)}</button>` : '<span class="small warn">Over your cap at their asking prices.</span>'}<button class="btn" data-act="capRoom">Make cap room</button></div>` : pending.length ? '' : '<div class="card resignwarn ok"><b>Your starters are signed.</b></div>'; })()}
+  ${(() => { const R = pendingResign(); return R.starters.length ? `<div class="card resignwarn"><div><b>${R.starters.length === 1 ? `${esc(R.starters[0].n)} is unsigned` : `${R.starters.length} unsigned starters`}</b><span class="small muted">About ${R.wins.toFixed(1)} wins walk out the door if they leave</span></div>${R.fits.length ? `<button class="btn go" data-act="resignStarters">${keepLabel(R)}</button>` : '<span class="small warn">Over your cap at their asking prices.</span>'}${R.fits.length < R.starters.length ? '<button class="btn" data-act="capRoom">Make cap room</button>' : ''}</div>` : pending.length ? '' : '<div class="card resignwarn ok"><b>Your starters are signed.</b></div>'; })()}
   ${(() => { UI.rsShown = list.filter(x => UI.rsAll || starter(x.p) || x.p.ovr >= 70 || x.r.done).map(x => x.p.id); return ''; })()}
   <div class="card"><div class="plist">${list.slice().sort((a, b) => (starter(b.p) - starter(a.p)) || b.p.ovr - a.p.ovr).filter(x => UI.rsShown.includes(x.p.id)).map(({p, r}) => `<div class="trow ${r.done === 'signed' ? 'sel' : ''}" ${r.done ? '' : `data-act="negOpen" data-id="${p.id}"`}>${pRow(p, `${starter(p) ? '<b>Starter</b> · ' : ''}${r.done ? money(r.ask) + ' × ' + r.yrs + ' yr' : 'wants ' + E.yearsFor(p) + ' yr'}`)}
     ${r.done ? `<span class="tag ${r.done === 'signed' ? 'good' : 'bad'}">${r.done === 'signed' ? 'Re-signed' : 'Let go'}</span>` : `<div class="row nowrap"><span class="chev deskonly-inline" aria-hidden="true">›</span><button class="btn sm go" data-act="resign" data-id="${p.id}">Pay ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}</button></div>`}</div>`).join('') || '<p class="muted">No expiring contracts.</p>'}</div>${list.length > UI.rsShown.length ? `<button class="btn ghost morebtn" data-act="rsAll">Show ${list.length - UI.rsShown.length} more expiring backups</button>` : ''}</div>`;
@@ -1523,6 +1529,82 @@ function pickSheet() {
   modal(`<div class="sheeth"><div><div class="kicker">${G.season} draft · pick #${slot.no}</div><h3>You are on the clock</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="plist">${pick.map(p => `<div class="trow"><button class="prow linkrow" data-act="prospect" data-rank="${p.rank}">${face({n: p.n, id: 'pros-' + p.rank, tm: G.user}, 'sm')}<div class="pmain"><div class="pn">${esc(p.n)}${needs.has(p.pos) ? ' <span class="tag gold">Need</span>' : ''}</div><div class="psub">${p.pos} · ${esc(p.sch)} · board #${p.rank} · scouts ${p.lo}–${p.hi}</div></div></button><button class="btn sm go" data-act="draftP" data-rank="${p.rank}">Draft</button></div>`).join('')}</div>
     <div class="row end"><button class="btn" data-act="closeModal">See the whole board</button></div>`);
+}
+// ---------- the offseason, in one tap, and its review ----------
+// what the roster looked like when the season ended, so the review can say what changed
+function snapOff() {
+  const R = E.roster(G.user), o = E.teamRating(G.user).ovr;
+  G.offSnap = {season: G.season + 1, ids: R.map(p => p.id), ovr: o, rank: E.teamList().filter(t => E.teamRating(t).ovr > o).length + 1, cap: E.capSpace(G.user)};
+}
+// Your staff runs the offseason: keep the starters you can afford, sign free agents for the real holes, draft, and hand you the review
+function autoOffseason() {
+  if (G.phase === 'seasondone') { snapOff(); E.beginOffseason(); G.phase = 'offseason'; }
+  if (G.phase !== 'offseason') return;
+  if (G.step === 'progress') G.step = 'resign';
+  if (G.step === 'resign') {
+    const d = E.depth(G.user);
+    for (const rid of Object.keys(G.resign || {})) {
+      const p = G.players[rid], r = G.resign[rid];
+      if (!p || r.done) continue;
+      const i = d[p.pos].indexOf(p), starter = i > -1 && i < E.STARTERS[p.pos], young = p.age <= 26 && (p.pot || p.ovr) >= 72;
+      if ((starter || young) && r.ask <= E.capSpace(G.user) - 4) E.resignPlayer(rid, true);
+    }
+    E.finishResign();
+  }
+  if (G.step === 'fa') {
+    for (let guard = 0; guard < 6 && G.fa && G.fa.wave <= 3; guard++) {
+      let signed = 0;
+      for (const n of E.teamNeeds(G.user).filter(x => x.level !== 'Low')) {
+        if (signed >= 3) break;
+        const bar = n.starters.length ? n.starters[n.starters.length - 1].ovr : 0;
+        const c = E.faPool().filter(p => p.pos === n.pos && p.ovr >= bar + 2 && p.age <= 32).sort((a, b) => b.ovr - a.ovr)
+          .find(p => E.faPrice(p, E.yearsFor(p)) <= E.capSpace(G.user) - 8);
+        if (!c) continue;
+        let r = E.faBid(c.id, E.faPrice(c, E.yearsFor(c)), E.yearsFor(c));
+        const k = r && r.result === 'counter' ? (G.fa.counter || {})[c.id] : null;
+        if (k && k.apy <= E.capSpace(G.user) - 8) r = E.faBid(c.id, k.apy, k.yrs);
+        if (r && r.result === 'signed') signed++;
+      }
+      E.faEndWave();
+      for (const dd of (G.fa.decisions || []).slice()) { const q = G.players[dd.id]; E.faDecide(dd.id, !!q && dd.match <= E.capSpace(G.user) - 8 && dd.match <= dd.apy * 1.15); }
+    }
+    E.finishFA();
+  }
+  if (G.step === 'draft') E.finishDraft();
+  // rookie deals can tip the books over: the staff restructures first and only then releases the least useful
+  if (E.capSpace(G.user) < 0) E.applyCuts(E.cutPlan());
+  UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0);
+  offseasonReview(true);
+}
+// Before camp: what the offseason did to the team, in one sheet
+function offseasonReview(auto) {
+  const S = G.offSnap && G.offSnap.season === G.season ? G.offSnap : null;
+  const R = E.roster(G.user), ids = new Set(R.map(p => p.id)), o = E.teamRating(G.user).ovr;
+  const rank = E.teamList().filter(t => E.teamRating(t).ovr > o).length + 1;
+  const draftIds = new Set(myClass().map(x => x.sel.id).filter(Boolean));
+  const was = S ? new Set(S.ids) : new Set();
+  const added = R.filter(p => S && !was.has(p.id));
+  const rookies = myClass().map(x => Object.assign({}, x.sel, {no: x.no, rd: x.rd}));
+  const signed = added.filter(p => !draftIds.has(p.id) && !p.draft && p.how === 'Free agent').sort((a, b) => b.ovr - a.ovr);
+  const traded = added.filter(p => !draftIds.has(p.id) && !p.draft && p.how !== 'Free agent' && !/^U\d/.test(p.id)).sort((a, b) => b.ovr - a.ovr);
+  const gone = S ? S.ids.filter(id => !ids.has(id)).map(id => G.players[id] ? G.players[id] : {id, gone: true}).filter(p => !p.gone && p.ovr >= 65).sort((a, b) => b.ovr - a.ovr) : [];
+  const kept = Object.keys(G.resign || {}).map(id => G.players[id]).filter(p => p && p.tm === G.user).sort((a, b) => b.ovr - a.ovr);
+  const dOvr = S ? o - S.ovr : 0, grade = !S ? '' : dOvr >= 3 ? 'A' : dOvr >= 2 ? 'A-' : dOvr >= 1 ? 'B+' : dOvr >= 0 ? 'B' : dOvr >= -1 ? 'C+' : dOvr >= -2 ? 'C' : 'D';
+  const line = (p, sub) => `<div class="trow">${pRow(p, sub)}</div>`;
+  const sec = (title, list, sub, max) => list.length ? `<h4 class="sub">${title} <span class="small muted">${list.length}</span></h4><div class="plist">${list.slice(0, max || 6).map(p => line(p, sub(p))).join('')}</div>${list.length > (max || 6) ? `<p class="small muted">And ${list.length - (max || 6)} more.</p>` : ''}` : '';
+  modal(`<div class="sheeth"><div><div class="kicker">${auto ? 'Your staff ran the offseason' : 'Before training camp'}</div><h3>${G.season} offseason review</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="kpis card revkpis">
+      <div><b class="num">${S ? S.ovr + ' → ' + o : o}</b><span>Team OVR</span></div>
+      <div><b class="num">#${rank}</b><span>${S && S.rank !== rank ? `Was #${S.rank}` : 'League rank'}</span></div>
+      <div><b class="num">${money(E.capSpace(G.user))}</b><span>Cap space</span></div>
+      ${grade ? `<div><b class="num ${dOvr >= 1 ? 'good' : dOvr < 0 ? 'bad' : ''}">${grade}</b><span>Offseason</span></div>` : ''}
+    </div>
+    ${rookies.length ? `<h4 class="sub">Draft class <span class="small muted">${rookies.length}</span></h4><div class="plist">${rookies.slice(0, 7).map(x => `<div class="trow"><div class="pmain"><div class="pn">${esc(x.n)} <span class="small muted">${x.pos}</span></div><div class="psub">Round ${x.rd}, #${x.no} · ${esc(x.sch || '')}${x.lo != null ? ` · scouts see ${x.lo}–${x.hi}` : ''}</div></div></div>`).join('')}</div>` : ''}
+    ${sec('Signed', signed, () => 'Free agent')}
+    ${sec('Traded for', traded, () => 'Trade')}
+    ${sec('Kept', kept, () => 'Re-signed', 4)}
+    ${sec('Gone', gone, p => p.retired ? 'Retired' : G.teams[p.tm] ? 'Now with the ' + G.teams[p.tm].nick : 'Unsigned', 5)}
+    <div class="row end"><button class="btn" data-act="staffOpen">Coaching staff</button><button class="btn go" data-act="${rookies.length ? 'draftRecap' : 'closeModal'}">On to training camp</button></div>`, true);
 }
 function draftRecap() {
   const mine = myClass(), all = G.draft.order.filter(o => o.sel && o.sel.ovr != null);
@@ -1682,7 +1764,7 @@ function slotChip(d, pos, i, needs) {
   const n = needs.find(x => x.pos === pos);
   const lab = E.STARTERS[pos] > 1 ? pos + (i + 1) : pos;
   if (!p) return `<button class="slot empty" data-act="depthPos" data-pos="${pos}"><span class="slab">${lab}</span><span class="sname">Empty</span></button>`;
-  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span>${E.formLabel(p) ? `<span class="sform ${E.formOf(p) > 0 ? 'up' : 'down'}" title="${E.formLabel(p)}">${E.formOf(p) > 0 ? '▲' : '▼'}</span>` : ''}<span class="sname">${esc(lastName(p.n))}${cPatch(p)}</span><span class="slab">${lab}</span></button>`;
+  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span>${E.formLabel(p) ? `<span class="sform ${E.formOf(p) > 0 ? 'up' : 'down'}" title="${E.formLabel(p)}">${E.formOf(p) > 0 ? '▲' : '▼'}</span>` : ''}<span class="sname">${esc(lastName(p.n))}${cPatch(p)}${trendTag(p)}</span><span class="slab">${lab}</span></button>`;
 }
 function lineupView() {
   const d = E.depth(G.user), needs = E.teamNeeds(), tr = E.teamRating(G.user);
@@ -1691,7 +1773,7 @@ function lineupView() {
   const order = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL', 'EDGE', 'DT', 'LB', 'CB', 'S', 'K', 'P'];
   const bench = pos => d[pos].slice(E.STARTERS[pos]);
   const hurt = pos => E.roster(G.user).filter(p => p.inj && p.pos === pos);
-  const mob = `<div class="mobonly card mdepth">${order.map(pos => { const L = d[pos], n = E.STARTERS[pos], nd = needs.find(x => x.pos === pos), B = bench(pos), H = hurt(pos); return `<button class="mrow" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}${nd ? `<i class="g${RANK_LETTER(nd.rank)}">${RANK_LETTER(nd.rank)}</i>` : ''}</span><span class="mcol"><span class="mfaces">${L.slice(0, n).map(p => `<span class="mp">${face(p, 'sm')}<span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b> ${esc(lastName(p.n))}</span></span>`).join('') || '<span class="bad small">Empty</span>'}</span>${B.length || H.length ? `<span class="mbench">${B.map(p => `${esc(lastName(p.n))} <b>${ovrNum(p)}</b>`).join(' · ')}${H.length ? `${B.length ? ' · ' : ''}<span class="bad">${H.map(p => `${esc(lastName(p.n))} (hurt)`).join(' · ')}</span>` : ''}</span>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>`;
+  const mob = `<div class="mobonly card mdepth">${order.map(pos => { const L = d[pos], n = E.STARTERS[pos], nd = needs.find(x => x.pos === pos), B = bench(pos), H = hurt(pos); return `<button class="mrow" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}${nd ? `<i class="g${RANK_LETTER(nd.rank)}">${RANK_LETTER(nd.rank)}</i>` : ''}</span><span class="mcol"><span class="mfaces">${L.slice(0, n).map(p => `<span class="mp">${face(p, 'sm')}<span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b> ${esc(lastName(p.n))}${trendTag(p)}</span></span>`).join('') || '<span class="bad small">Empty</span>'}</span>${B.length || H.length ? `<span class="mbench">${B.map(p => `${esc(lastName(p.n))} <b>${ovrNum(p)}</b>`).join(' · ')}${H.length ? `${B.length ? ' · ' : ''}<span class="bad">${H.map(p => `${esc(lastName(p.n))} (hurt)`).join(' · ')}</span>` : ''}</span>` : ''}</span><span class="chev" aria-hidden="true">›</span></button>`; }).join('')}</div>`;
   // everyone who is not starting, by position, so nobody disappears off the depth chart
   const benchCard = `<div class="card benchcard"><div class="cardh"><h3>Bench</h3><span class="small muted">${order.reduce((a, pos) => a + bench(pos).length, 0)} backups · tap to change the depth chart</span></div>
     <div class="benchgrid">${order.filter(pos => bench(pos).length || hurt(pos).length).map(pos => `<button class="benchpos" data-act="depthPos" data-pos="${pos}"><span class="dpos">${pos}</span><span class="benchlist">${bench(pos).map(p => `<span class="bp">${face(p, 'xs')}<span class="bpn">${esc(lastName(p.n))}</span><b class="${inCamp(p) ? '' : oc(p.ovr)}">${ovrNum(p)}</b>${p.pos !== pos ? `<span class="small muted">${p.pos}</span>` : ''}</span>`).join('')}${hurt(pos).map(p => `<span class="bp hurt">${face(p, 'xs')}<span class="bpn">${esc(lastName(p.n))}</span><span class="tag bad">Hurt</span></span>`).join('')}</span></button>`).join('')}</div></div>`;
@@ -1754,11 +1836,175 @@ function statsView() {
 }
 function renderRoster() {
   const ros = E.roster(G.user);
-  const views = [['lineup', 'Lineup'], ['needs', 'Needs'], ['stats', 'Stats']];
-  const body = UI.rview === 'needs' ? `<div class="card">${needsList()}</div>` : UI.rview === 'stats' ? statsView() : lineupView();
+  const views = [['lineup', 'Lineup'], ['needs', 'Needs'], ['staff', 'Staff'], ['stats', 'Stats']];
+  const body = UI.rview === 'needs' ? `<div class="card">${needsList()}</div>` : UI.rview === 'stats' ? statsView() : UI.rview === 'staff' ? staffView() : lineupView();
   return `<section class="hero tight"><div><div class="kicker">${esc(G.teams[G.user].name)} · ${ros.length} players</div><h2>Roster</h2></div>${seg('rview', views, UI.rview)}</section>${body}`;
 }
 
+
+// ---------- the GM headshot ----------
+// A selfie becomes a studio headshot, all in the browser: the person is cut out with an on-device model and set on a
+// grey studio backdrop with a little grading. The photo never leaves the device.
+const PHOTO_KEY = '21-0-gmphoto';
+const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const gmPhoto = () => { try { return localStorage.getItem(PHOTO_KEY); } catch (e) { return null; } };
+let SEG = null;
+async function segmenter() {
+  if (SEG) return SEG;
+  const base = new URL('vendor/mediapipe/', location.href).href;
+  const v = await import(base + 'vision_bundle.mjs');
+  const files = await v.FilesetResolver.forVisionTasks(base + 'wasm');
+  SEG = await v.ImageSegmenter.createFromOptions(files, {baseOptions: {modelAssetPath: base + 'selfie_segmenter.tflite'}, runningMode: 'IMAGE', outputConfidenceMasks: true, outputCategoryMask: false});
+  return SEG;
+}
+async function makeHeadshot(file) {
+  const img = await createImageBitmap(file, {imageOrientation: 'from-image'});
+  const sc = Math.min(1, 900 / Math.max(img.width, img.height)), W = Math.round(img.width * sc), H = Math.round(img.height * sc);
+  const src = document.createElement('canvas'); src.width = W; src.height = H; src.getContext('2d').drawImage(img, 0, 0, W, H);
+  // the person: a soft mask from the model, or nothing if it will not load here
+  let mask = null;
+  try {
+    const seg = await Promise.race([segmenter(), new Promise((_, no) => setTimeout(() => no(new Error('slow')), 25000))]);
+    const r = seg.segment(src), m = r.confidenceMasks && r.confidenceMasks[0];
+    if (m) { mask = {a: m.getAsFloat32Array().slice(), w: m.width, h: m.height}; }
+    if (r.close) r.close();
+  } catch (e) { mask = null; }
+  // frame head and shoulders: from the mask's outline when there is one, otherwise the upper middle of the shot
+  let box = {x: W * .15, y: H * .05, w: W * .7, h: H * .8};
+  if (mask) {
+    let x0 = mask.w, x1 = 0, y0 = mask.h, y1 = 0;
+    for (let y = 0; y < mask.h; y++) for (let x = 0; x < mask.w; x++) if (mask.a[y * mask.w + x] > .5) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 > x0 && y1 > y0) { const fx = W / mask.w, fy = H / mask.h; box = {x: x0 * fx, y: y0 * fy, w: (x1 - x0) * fx, h: (y1 - y0) * fy}; } else mask = null;
+  }
+  const OW = 640, OH = 800;
+  let cw = Math.min(W, Math.max(box.w * 1.2, W * .45)), ch = cw * OH / OW;
+  if (ch > H) { ch = H; cw = ch * OW / OH; }
+  let cx = clamp(box.x + box.w / 2 - cw / 2, 0, W - cw), cy = clamp(box.y - ch * .08, 0, H - ch);
+  const out = document.createElement('canvas'); out.width = OW; out.height = OH;
+  const ctx = out.getContext('2d');
+  // the studio backdrop: grey-blue, lighter behind the head, with a painted mottle
+  const g = ctx.createRadialGradient(OW * .5, OH * .38, OW * .08, OW * .5, OH * .45, OW * .85);
+  g.addColorStop(0, '#a3adb9'); g.addColorStop(.55, '#7d8896'); g.addColorStop(1, '#4b5562');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, OW, OH);
+  let rs = 7; const rnd = () => (rs = (rs * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 70; i++) { const x = rnd() * OW, y = rnd() * OH, r = 30 + rnd() * 110; const b = ctx.createRadialGradient(x, y, 0, x, y, r); const l = rnd() < .5; b.addColorStop(0, l ? 'rgba(255,255,255,.07)' : 'rgba(20,30,45,.08)'); b.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = b; ctx.fillRect(x - r, y - r, r * 2, r * 2); }
+  // the person, graded: a touch more contrast and warmth, a little less saturation
+  const person = document.createElement('canvas'); person.width = OW; person.height = OH;
+  const pc = person.getContext('2d');
+  pc.filter = 'contrast(1.08) saturate(.94) brightness(1.04)';
+  pc.drawImage(src, cx, cy, cw, ch, 0, 0, OW, OH); pc.filter = 'none';
+  if (mask) {
+    // the mask, cropped the same way and softened at the edge so hair does not look cut out with scissors
+    const mc = document.createElement('canvas'); mc.width = mask.w; mc.height = mask.h;
+    const id = mc.getContext('2d').createImageData(mask.w, mask.h);
+    for (let i = 0; i < mask.a.length; i++) { const v = clamp((mask.a[i] - .25) / .5, 0, 1); id.data[i * 4 + 3] = Math.round(v * 255); }
+    mc.getContext('2d').putImageData(id, 0, 0);
+    const mo = document.createElement('canvas'); mo.width = OW; mo.height = OH;
+    const mx = mo.getContext('2d'); mx.filter = 'blur(2px)';
+    mx.drawImage(mc, cx * mask.w / W, cy * mask.h / H, cw * mask.w / W, ch * mask.h / H, 0, 0, OW, OH);
+    pc.globalCompositeOperation = 'destination-in'; pc.drawImage(mo, 0, 0); pc.globalCompositeOperation = 'source-over';
+    // a soft shadow behind the shoulders sells the studio
+    ctx.save(); ctx.filter = 'blur(18px)'; ctx.globalAlpha = .35; ctx.drawImage(mo, 10, 14); ctx.restore();
+    ctx.drawImage(person, 0, 0);
+  } else {
+    ctx.drawImage(person, 0, 0);
+  }
+  // studio light falloff
+  const v = ctx.createRadialGradient(OW / 2, OH * .42, OW * .35, OW / 2, OH * .5, OW * .85);
+  v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, `rgba(10,14,22,${mask ? .38 : .55})`);
+  ctx.fillStyle = v; ctx.fillRect(0, 0, OW, OH);
+  return {url: out.toDataURL('image/jpeg', .86), cut: !!mask};
+}
+async function takePhoto(file, then) {
+  if (!file) return;
+  const box = $('#photoStatus'); if (box) box.textContent = 'Setting up the studio…';
+  try {
+    const r = await makeHeadshot(file);
+    try { localStorage.setItem(PHOTO_KEY, r.url); } catch (e) { toast('Your browser would not store the photo. Free some space and try again.'); return; }
+    toast(r.cut ? 'Headshot ready.' : 'Headshot ready. The background stayed: this browser could not run the cut-out.');
+  } catch (e) { console.error(e); toast('That photo did not work. Try a different one.'); return; }
+  render(); if (then) then();
+}
+document.addEventListener('change', e => { const f = e.target.closest && e.target.closest('input[data-photo]'); if (!f || !f.files || !f.files[0]) return; takePhoto(f.files[0], f.dataset.photo === 'hired' ? () => hiredCard() : null); f.value = ''; });
+const photoInput = (where, label) => `<label class="btn photobtn"><input type="file" accept="image/*" data-photo="${where}" hidden>${label}</label>`;
+const gmFace = cls => { const ph = gmPhoto(); return ph ? `<img class="gmphoto ${cls || ''}" src="${ph}" alt="Your GM headshot">` : `<div class="gmphoto ${cls || ''} empty"><svg viewBox="0 0 64 80" aria-hidden="true"><circle cx="32" cy="28" r="13"/><path d="M8 80c0-16 10.7-26 24-26s24 10 24 26z"/></svg></div>`; };
+// The hire: the moment a new team is yours, as a card you can share
+function hiredCard() {
+  if (!G) return;
+  const t = G.teams[G.user], name = C.gmName || '';
+  modal(`<div class="hired" style="--c1:${t.c1};--c2:${t.c2}">
+      <div class="hired-top">HIRED</div><div class="hired-role">General manager</div>
+      <div class="hired-photo">${gmFace('lg')}</div>
+      <div class="hired-foot"><div class="hired-logo">${badge(G.user)}</div><div class="hired-name">${name ? esc(name) : 'Your name here'}</div></div>
+      <div class="hired-team">${esc(t.name)}</div>
+    </div>
+    <p class="small muted" id="photoStatus">${gmPhoto() ? 'Your headshot stays on this device.' : 'Add a selfie and it becomes your headshot. It stays on this device.'}</p>
+    ${name ? '' : `<div class="row hiredname"><label class="namefield"><span class="sr">GM name</span><input id="gmName" maxlength="40" placeholder="Your name"></label><button class="btn sm" data-act="hiredName">Save</button></div>`}
+    <div class="row end">${photoInput('hired', gmPhoto() ? 'New photo' : 'Add your photo')}<button class="btn" data-act="share" data-k="hired">Share</button><button class="btn go" data-act="hiredGo">Let's go</button></div>`);
+}
+// the card as an image, for the share sheet
+async function hiredShareCard(size) {
+  const t = G.teams[G.user], story = size === 'story', W = 1080, H = story ? 1920 : 1350, cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d'), FD = '"Big Shoulders Display", Impact, sans-serif', FB = 'Barlow, system-ui, sans-serif';
+  await document.fonts.ready;
+  // the room: dark, with a glow of the team's color
+  ctx.fillStyle = '#0b1120'; ctx.fillRect(0, 0, W, H);
+  const glow = ctx.createRadialGradient(W / 2, H * .45, 40, W / 2, H * .45, W * .9); glow.addColorStop(0, t.c1 + '88'); glow.addColorStop(1, 'rgba(11,17,32,0)'); ctx.fillStyle = glow; ctx.fillRect(0, 0, W, H);
+  // the card, drawn at the on-screen card's proportions (360 wide) and scaled up
+  const k = story ? 2.4 : 1.76, CW = 360 * k, pad = 10 * k, inner = CW - pad * 2;
+  const hTop = 70 * k, hRole = 36 * k, hPhoto = inner * 5 / 4, hFoot = 92 * k, hTeam = 34 * k, CH = pad * 2 + hTop + hRole + hPhoto + hFoot + hTeam;
+  const x0 = (W - CW) / 2, y0 = Math.max(30, (H - CH) / 2 - (story ? 20 : 14)), ix = x0 + pad;
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.45)'; ctx.shadowBlur = 40 * k / 2; ctx.shadowOffsetY = 10 * k / 2; ctx.fillStyle = '#f4f4f2'; ctx.beginPath(); ctx.roundRect(x0, y0, CW, CH, 14 * k); ctx.fill(); ctx.restore();
+  let y = y0 + pad;
+  ctx.fillStyle = t.c1; ctx.fillRect(ix, y, inner, hTop);
+  ctx.fillStyle = '#fff'; ctx.textAlign = 'center'; ctx.font = `900 ${52 * k}px ${FD}`; ctx.fillText('HIRED', W / 2, y + hTop * .78); y += hTop;
+  ctx.fillStyle = '#111'; ctx.font = `800 ${18 * k}px ${FD}`; ctx.fillText('GENERAL MANAGER', W / 2, y + hRole * .68); y += hRole;
+  const pic = gmPhoto();
+  if (pic) { const im = new Image(); im.src = pic; await im.decode(); ctx.drawImage(im, ix, y, inner, hPhoto); }
+  else { const g = ctx.createRadialGradient(W / 2, y + hPhoto * .4, 20, W / 2, y + hPhoto * .5, inner); g.addColorStop(0, '#a3adb9'); g.addColorStop(1, '#4b5562'); ctx.fillStyle = g; ctx.fillRect(ix, y, inner, hPhoto); ctx.fillStyle = 'rgba(255,255,255,.4)'; ctx.beginPath(); ctx.arc(W / 2, y + hPhoto * .38, inner * .17, 0, 7); ctx.fill(); ctx.beginPath(); ctx.ellipse(W / 2, y + hPhoto, inner * .38, inner * .42, 0, Math.PI, 0); ctx.fill(); }
+  y += hPhoto;
+  const lw = 92 * k; ctx.fillStyle = t.c1; ctx.fillRect(ix, y, lw, hFoot);
+  ctx.fillStyle = '#fff'; ctx.font = `900 ${30 * k}px ${FD}`; ctx.fillText(G.user, ix + lw / 2, y + hFoot * .62);
+  ctx.fillStyle = '#fff'; ctx.fillRect(ix + lw, y, inner - lw, hFoot);
+  const nm = (C.gmName || 'Your name').toUpperCase(), words = nm.split(' '), mid = Math.ceil(words.length / 2);
+  const lines = words.length > 1 ? [words.slice(0, mid).join(' '), words.slice(mid).join(' ')] : [nm], fs = (lines.length > 1 ? 30 : 36) * k, cx = ix + lw + (inner - lw) / 2;
+  ctx.fillStyle = '#111'; ctx.font = `900 ${fs}px ${FD}`;
+  lines.forEach((l, i) => ctx.fillText(l, cx, y + (lines.length > 1 ? hFoot / 2 - fs * .12 + (i - .5) * fs * 1.02 + fs * .35 : hFoot / 2 + fs * .35), inner - lw - 16 * k));
+  y += hFoot;
+  ctx.fillStyle = '#16181d'; ctx.fillRect(ix, y, inner, hTeam);
+  ctx.fillStyle = '#fff'; ctx.font = `600 ${13 * k}px ${FB}`; ctx.letterSpacing = `${4 * k}px`; ctx.fillText(t.name.toUpperCase(), W / 2 + 2 * k, y + hTeam * .66); ctx.letterSpacing = '0px';
+  ctx.fillStyle = '#f3b52f'; ctx.font = `900 ${story ? 64 : 40}px ${FD}`; ctx.fillText('THE GOAL: 21-0', W / 2, Math.min(H - (story ? 110 : 52), y0 + CH + (story ? 120 : 58)));
+  ctx.fillStyle = '#8f9cb4'; ctx.font = `600 ${story ? 34 : 26}px ${FB}`; ctx.fillText(CARD_URL, W / 2, H - (story ? 50 : 18));
+  return {cv, caption: `New job: general manager of the ${t.name}. Goal: 21-0. ${SITE_URL}`, file: `21-0-hired-${G.user}.png`};
+}
+
+// ---------- coaching staff ----------
+const ROLE = {hc: 'Head coach', oc: 'Offensive coordinator', dc: 'Defensive coordinator'};
+const fitTag = (p, t) => { if (!p || !G.teams[t || G.user]) return ''; const f = E.schemeFit(p, t || G.user), l = E.fitLabel(f); return l ? `<span class="tag ${f > 0 ? 'good' : 'bad'}" title="How his strengths match your ${['QB', 'RB', 'WR', 'TE', 'OT', 'IOL'].includes(p.pos) ? 'offense' : 'defense'}">${l}</span>` : ''; };
+// how your starters would fit a scheme, before you hire the coach who runs it
+function fitWith(scheme, off) {
+  const S = (off ? E.OFF_SCHEMES : E.DEF_SCHEMES)[scheme], d = E.depth(G.user); let sum = 0, n = 0;
+  for (const pos in S) for (const p of d[pos].slice(0, E.STARTERS[pos])) { const v = S[pos].map(k => p.at && p.at[k]).filter(x => x != null); if (v.length) { sum += v.reduce((a, b) => a + b, 0) / v.length; n++; } }
+  return n ? sum / n : 0;
+}
+const fitWord = f => f >= 1.5 ? ['good', 'Your starters fit it well'] : f >= .4 ? ['good', 'A decent fit'] : f <= -1.5 ? ['bad', 'Your starters do not fit it'] : f <= -.4 ? ['warn', 'A rough fit'] : ['', 'A neutral fit'];
+function staffView() {
+  const st = E.staffOf(G.user), pts = E.staffPts(G.user), open = E.canHire();
+  const row = role => { const c = st[role], note = c.scheme ? `${c.scheme} · ${E.SCHEME_NOTE[c.scheme]}` : `${c.trait} · ${E.HC_TRAITS[c.trait]}`;
+    return `<div class="trow staffrow"><div class="pmain"><div class="small muted">${ROLE[role]}</div><div class="pn">${esc(c.n)}</div><div class="psub">${esc(note)}</div></div><span class="ovrb ${oc(c.r)}">${c.r}</span>${open ? `<button class="btn sm" data-act="staffHire" data-k="${role}">Replace</button>` : ''}</div>`; };
+  const off = fitWith(st.oc.scheme, true), def = fitWith(st.dc.scheme, false), [oc1, ow] = fitWord(off), [dc1, dw] = fitWord(def);
+  return `<div class="card"><div class="cardh"><h3>Coaching staff</h3><span class="small ${pts >= 0 ? 'good' : 'bad'}">${pts >= 0 ? '+' : '−'}${Math.abs(pts).toFixed(1)} points a game</span></div>
+    <div class="plist">${['hc', 'oc', 'dc'].map(row).join('')}</div>
+    <p class="small"><span class="${oc1}">Offense: ${ow.toLowerCase()}.</span> <span class="${dc1}">Defense: ${dw.toLowerCase()}.</span></p>
+    <p class="small muted">${open ? (G.phase === 'offseason' ? 'The offseason is open: replace anyone you like.' : 'Until Week 1 kicks off, you can still replace anyone.') : 'You can replace coaches in the offseason.'} Coordinators set your schemes, and players who fit them are worth more to you.</p></div>`;
+}
+function staffSheet(role) {
+  const L = E.staffCandidates(role), cur = E.staffOf(G.user)[role];
+  modal(`<div class="sheeth"><div><div class="kicker">Hire a ${ROLE[role].toLowerCase()}</div><h3>Replace ${esc(cur.n)}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="plist">${L.map((c, i) => { const f = c.scheme ? fitWith(c.scheme, role === 'oc') : null, [fc, fw] = f == null ? ['', ''] : fitWord(f);
+      return `<div class="trow staffrow"><div class="pmain"><div class="pn">${esc(c.n)}</div><div class="psub">${c.scheme ? `${c.scheme} · ${E.SCHEME_NOTE[c.scheme]}` : `${c.trait} · ${E.HC_TRAITS[c.trait]}`}</div>${fw ? `<div class="small ${fc}">${fw}</div>` : ''}</div><span class="ovrb ${oc(c.r)}">${c.r}</span><button class="btn sm go" data-act="staffPick" data-k="${role}" data-i="${i}">Hire</button></div>`; }).join('')}</div>
+    <p class="small muted">Now: ${esc(cur.n)}, ${cur.r}${cur.scheme ? `, ${cur.scheme}` : `, ${cur.trait}`}.</p>`);
+}
 // ---------- player card ----------
 const winsTxt = d => `${d >= 0 ? '+' : '−'}${Math.abs(d).toFixed(1)} win${Math.abs(d) >= .95 && Math.abs(d) < 1.05 ? '' : 's'}`;
 function winsBlock(p) {
@@ -1781,7 +2027,7 @@ function playerCard(id) {
   const R = tm ? E.valueRange(p) : null;
   const cf = V.steps.find(x => x.k === 'Status and cost');
   return `<div class="pchead">${face(p, 'xl')}<div class="pcmid"><div class="kicker">${p.pos} · ${tm ? esc(tm.name) : 'Free agent'}</div><h3>${esc(p.n)}</h3>
-      <div class="pchips">${E.hasNTC(p) ? '<span class="tag warn" title="He can refuse a trade to a rebuilding or selling team">No-trade clause</span>' : ''}${p.why ? '' : p.prod >= 0 ? `<span class="tag ${p.prod >= 75 ? 'good' : p.prod <= 30 ? 'bad' : ''}">Production ${ordinalJ(p.prod)} pct</span>` : p.rook ? '<span class="tag">No NFL stats yet</span>' : ''}<span class="tag ${p.hype >= 70 ? 'gold' : ''}">Hype ${p.hype}</span>${E.FLEX[p.pos] ? `<span class="tag">Also plays ${Object.keys(E.FLEX[p.pos]).join(', ')}</span>` : ''}${cf ? `<span class="tag">${esc(cf.note.split('.')[0])}</span>` : ''}</div>
+      <div class="pchips">${fitTag(p)}${E.hasNTC(p) ? '<span class="tag warn" title="He can refuse a trade to a rebuilding or selling team">No-trade clause</span>' : ''}${p.why ? '' : p.prod >= 0 ? `<span class="tag ${p.prod >= 75 ? 'good' : p.prod <= 30 ? 'bad' : ''}">Production ${ordinalJ(p.prod)} pct</span>` : p.rook ? '<span class="tag">No NFL stats yet</span>' : ''}<span class="tag ${p.hype >= 70 ? 'gold' : ''}">Hype ${p.hype}</span>${E.FLEX[p.pos] ? `<span class="tag">Also plays ${Object.keys(E.FLEX[p.pos]).join(', ')}</span>` : ''}${cf ? `<span class="tag">${esc(cf.note.split('.')[0])}</span>` : ''}</div>
       <div class="small muted">Age ${Math.floor(p.age)} · ${p.tm === 'FA' ? `asks ${money(p.ask || E.market(p))}` : `${money(p.cap)} per year through ${p.end} (${yrsLeft} yr left)`}${p.draft ? ` · drafted #${p.draft}` : ''}</div></div>
       ${inCamp(p) ? `<div class="pcovr proj"><b>${p.proj[0]}–${p.proj[1]}</b><span>Scouts</span></div>` : `<div class="pcovr ${oc(p.ovr)}"><b>${p.ovr}</b><span>OVR</span></div>`}<button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="ratingrow">
@@ -2155,7 +2401,7 @@ function renderLeague() {
   else if (UI.league === 'classview') body = classView();
   else if (UI.league === 'moves') body = `<div class="grid g2"><div class="card"><h3>Your trades</h3>${G.trades.length ? G.trades.map(t => `<div class="offer slim"><div class="offerh">${badge(t.partner, 1)}<div><b>${t.season} ${esc(t.when)}</b></div></div><div class="small"><b>Got</b> ${t.got.map(esc).join(', ')}<br><span class="muted"><b>Gave</b> ${t.gave.map(esc).join(', ')}</span></div></div>`).join('') : '<p class="muted">No trades yet.</p>'}</div>
     <div class="card"><h3>League wire</h3><ul class="news">${G.news.map(n => `<li>${esc(n)}</li>`).join('') || '<li class="muted">Quiet so far.</li>'}</ul></div></div>
-    <p style="margin-top:20px"><button class="btn danger" data-act="askReset">Start over with a new team</button></p>`;
+    <p style="margin-top:20px"><button class="btn" data-act="switchTeam">Switch to a new team</button></p>`;
   else body = G.phase === 'offseason' ? `<p class="muted">${G.season} has not started. Final ${G.season - 1} results set the draft order.</p>` : `<div class="grid g2">${divStandings('AFC')}${divStandings('NFC')}</div>`;
   return `<section class="hero tight"><div><div class="kicker">${G.phase === 'offseason' ? G.season - 1 : G.season}</div><h2>League</h2></div>${nav}</section>${body}`;
 }
@@ -2205,8 +2451,8 @@ function renderResume() {
   UI.share = [`21-0 GM résumé · ${C.gmName || 'Anonymous GM'}`, `Titles: ${T.titles.length}${T.titles.length ? ' (' + T.titles.map(s => `${s.yr} ${DATA.teams[s.team].nick}`).join(', ') + ')' : ''}`,
     `Perfect seasons: ${T.perfect.length}`, `Career record: ${T.w}-${T.l} (${winPct}) · ${T.po} playoff trips · ${T.sb} Super Bowl appearances`,
     `Teams run: ${Object.keys(T.teams).length} of 32${T.best ? ` · Best rebuild: ${T.best.grade} with the ${DATA.teams[T.best.team].nick}` : ''}`, 'Can you beat it? ' + SITE_URL].join('\n');
-  return `<section class="hero"><div class="gmhead"><span class="gmav" aria-hidden="true">${esc(ini)}</span><div><div class="kicker">General manager</div>
-      <div class="row"><label class="namefield"><span class="sr">GM name</span><input id="gmName" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}"></label><button class="btn sm" data-act="saveName">Save name</button></div>
+  return `<section class="hero"><div class="gmhead">${gmPhoto() ? `<img class="gmav gmimg" src="${gmPhoto()}" alt="Your headshot">` : `<span class="gmav" aria-hidden="true">${esc(ini)}</span>`}<div><div class="kicker">General manager</div>
+      <div class="row"><label class="namefield"><span class="sr">GM name</span><input id="gmName" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}"></label><button class="btn sm" data-act="saveName">Save name</button>${photoInput('resume', gmPhoto() ? 'New photo' : 'Add photo')}</div>
       <p class="small muted">${T.runs.length ? `GM since ${new Date(Math.min(...T.runs.map(r => r.startedAt || Date.now()))).toLocaleDateString()} · ` : ''}${esc(store)}</p></div></div>
     <div class="row"><button class="btn" data-act="copyResume" ${T.runs.length ? '' : 'disabled'}>Copy as text</button><button class="btn go" data-act="share" data-k="resume" ${T.runs.length ? '' : 'disabled'}>Share card</button>${G ? '' : '<button class="btn go" data-tab="home">Pick a team</button>'}</div></section>
   <div class="kpis big card">
@@ -2224,7 +2470,7 @@ function renderResume() {
   ${leaderboardCard()}
   <div class="card" style="margin-top:14px"><h3>Run history</h3>${T.runs.length ? `<div class="tw"><table class="tbl"><thead><tr><th>Team</th><th>2026</th><th>2027</th><th>Later</th><th>OVR</th><th>Grade</th><th>Style</th></tr></thead><tbody>
     ${T.runs.map(r => { const a = (r.seasons || {})[2026], b = (r.seasons || {})[2027]; const cell = s => s ? `<b class="num">${s.w}-${s.l}</b> <span class="small muted">${esc(s.label)}</span>${s.champ ? ' <span class="tag good">Champs</span>' : ''}` : '<span class="muted">In progress</span>'; return `<tr><td><div class="row nowrap">${badge(r.team, 1)} ${esc(DATA.teams[r.team].nick)} ${modeTag(r.mode)}${r.fired ? ' <span class="tag bad">Fired</span>' : ''}${r.extended ? ' <span class="tag good">Extended</span>' : ''}</div></td><td>${cell(a)}</td><td>${cell(b)}</td><td class="small">${Object.entries(r.seasons || {}).filter(([y]) => +y > 2027).map(([y, x]) => `${y}: <b class="num">${x.w}-${x.l}</b>${x.champ ? ' <span class="tag good">Champs</span>' : ''}`).join('<br>') || '<span class="muted">–</span>'}</td><td class="num">${r.startOvr || ''}${r.endOvr ? ' → ' + r.endOvr : ''}</td><td>${r.grade ? `<span class="tag ${gclass(r.grade)}">${r.grade}</span>` : ''}</td><td class="small">${esc(r.style || '')}</td></tr>`; }).join('')}</tbody></table></div>` : '<p class="muted">Finish a season and it shows up here.</p>'}</div>
-  ${G ? '<p style="margin-top:20px"><button class="btn danger" data-act="askReset">Start over with a new team</button></p>' : ''}
+  ${G ? '<p style="margin-top:20px"><button class="btn" data-act="switchTeam">Switch to a new team</button></p>' : ''}
   <p class="egg" aria-hidden="true">max ehrman is my idol</p>`;
 }
 
@@ -2514,7 +2760,15 @@ function statLine(p) {
   const cols = COLS[SCHEMA[p.pos]];
   return `<b>${row.label}</b> ` + cols.filter(([k]) => row.s[k] != null).map(([k, l]) => `${fmtStat(row.s[k])} ${l}`).join(' · ');
 }
-const pname = p => `<button class="pname" data-act="player" data-id="${esc(p.id)}">${esc(p.n)}</button>`;
+// how far a player has moved: this season's rise or fall, or what camp did to him in the offseason
+function trendOf(p) {
+  if (!p || !G) return 0;
+  if (p.inGain) return p.inGain;
+  if (G.phase === 'offseason' && G.camp && G.camp.season === G.season) { const c = G.camp.changes.find(x => x.id === p.id); if (c && c.ret == null) return c.now - c.old; }
+  return 0;
+}
+const trendTag = p => { const t = trendOf(p); return t >= 1 ? `<span class="trend up" title="Up ${t} this ${G.phase === 'offseason' ? 'camp' : 'season'}">+${t}</span>` : t <= -1 ? `<span class="trend down" title="Down ${-t} this ${G.phase === 'offseason' ? 'camp' : 'season'}">−${-t}</span>` : ''; };
+const pname = p => `<button class="pname" data-act="player" data-id="${esc(p.id)}">${esc(p.n)}</button>${trendTag(p)}`;
 
 
 function defaultStatKey() {
@@ -2812,11 +3066,11 @@ async function openShare(kind, size) {
   UI.shareKind = kind = kind || UI.shareKind || 'final'; UI.shareSize = size = size || UI.shareSize || 'post';
   modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>Making your card</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">Drawing it now.</p>`, true);
   let r;
-  try { r = kind === 'resume' ? await resumeCard(size) : await rebuildCard(size); } catch (e) { console.error(e); modal(`<div class="sheeth"><h3>Could not draw the card</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">Copy the text version instead.</p><div class="row end"><button class="btn" data-act="copy">Copy text</button></div>`); return; }
+  try { r = kind === 'resume' ? await resumeCard(size) : kind === 'hired' ? await hiredShareCard(size) : await rebuildCard(size); } catch (e) { console.error(e); modal(`<div class="sheeth"><h3>Could not draw the card</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">Copy the text version instead.</p><div class="row end"><button class="btn" data-act="copy">Copy text</button></div>`); return; }
   UI.shareCard = r; UI.share = r.caption;
   const url = r.cv.toDataURL('image/png');
   const enc = encodeURIComponent(r.caption);
-  modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>${kind === 'resume' ? 'Your GM résumé' : 'Your rebuild'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+  modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>${kind === 'resume' ? 'Your GM résumé' : kind === 'hired' ? 'You got the job' : 'Your rebuild'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="seg sharesize">${Object.entries(CARD_SIZES).map(([k, v]) => `<button class="${k === size ? 'on' : ''}" data-act="shareSize" data-k="${k}">${v[2]}</button>`).join('')}</div>
     <img class="sharepreview ${size}" src="${url}" alt="${esc(r.caption)}">
     <div class="row end"><button class="btn" data-act="copy">Copy caption</button><a class="btn" href="https://twitter.com/intent/tweet?text=${enc}" target="_blank" rel="noopener">Post on X</a><a class="btn" href="https://www.threads.net/intent/post?text=${enc}" target="_blank" rel="noopener">Threads</a>${canShareFiles() ? '<button class="btn" data-act="saveCard" id="saveCardBtn">Save image</button><button class="btn go" data-act="shareCard">Share</button>' : '<button class="btn go" data-act="saveCard" id="saveCardBtn">Save image</button>'}</div>
@@ -2901,24 +3155,24 @@ function homeFA() {
   const oldOffers = Object.entries(F.offers || {});
   const row = p => {
     const it = E.interest(p, G.user), [ic, il] = interestWord(it.score), up = upOf(p), price = E.faPrice(p), yrs = E.yearsFor(p), c = F.counter[p.id];
-    return `<div class="farow2" data-act="faOpen" data-id="${p.id}">${face(p, 'sm')}<div class="pmain"><div class="pn">${esc(p.n)}${needPos.has(p.pos) && up > 0 ? ' <span class="tag gold">Need</span>' : ''}</div>
+    return `<div class="farow2" data-act="faOpen" data-id="${p.id}">${face(p, 'sm')}<div class="pmain"><div class="pn">${esc(p.n)}${needPos.has(p.pos) && up > 0 ? ' <span class="tag gold">Need</span>' : ''} ${fitTag(p)}</div>
       <div class="psub">${p.pos} · ${Math.floor(p.age)} · <span class="${up > 0 ? 'good' : ''}">${!d[p.pos][E.STARTERS[p.pos] - 1] ? 'Fills an empty spot' : up > 0 ? '+' + up + ' over your starter' : 'Depth'}</span> · <span class="${ic}">${il}</span></div></div>
       ${ovrBadge(p)}
       <div class="faprice"><b class="num">${money(c ? c.apy : price)}</b><span class="small muted">${c ? 'his counter' : `× ${yrs} yr`}</span></div>
-      <button class="btn sm ${price <= space ? 'go' : ''}" data-act="${price <= space ? 'faSign' : 'faOpen'}" data-id="${p.id}">${price <= space ? 'Sign' : 'Offer'}</button></div>`;
+      ${F.offers[p.id] ? `<button class="btn sm" data-act="faOpen" data-id="${p.id}">Offer out</button>` : `<button class="btn sm ${price <= space ? 'go' : ''}" data-act="${price <= space ? 'faSign' : 'faOpen'}" data-id="${p.id}">${price <= space ? 'Sign' : 'Offer'}</button>`}</div>`;
   };
   return `${stepper(1)}${overCapBar()}<section class="hero"><div><div class="kicker">Wave ${Math.min(F.wave, 3)} of 3 · prices drop each wave</div><h2>Free agency${helpBtn('fa')}</h2>
     <p class="lead">Every offer gets an answer right away.</p></div>
     <div class="row">${F.wave <= 3 && !F.decisions.length ? `<button class="btn go lg" data-act="faWave">End wave ${F.wave}</button>` : ''}<button class="btn" data-act="toDraft">${F.wave > 3 ? 'Next: the draft' : 'Skip to the draft'}</button></div></section>
   <div class="kpistrip three"><div class="kpi"><span>Cap space</span><b class="num ${space < 5 ? 'warn' : ''}">${money(space)}</b></div><div class="kpi"><span>Signed</span><b class="num">${mine.length}</b></div><div class="kpi"><span>Biggest need</span><b>${N[0] ? N[0].pos : '–'}</b></div></div>
   ${legacy ? `<div class="card outbidcard"><h3>Outbid</h3>${legacy}</div>` : ''}
+    ${talks.length ? `<div class="card"><h3>Ready to sign <span class="small muted">his number, your call</span></h3>${talks.map(([pid, c]) => `<div class="trow">${pRow(G.players[pid], `will sign for ${money(c.apy)} × ${c.yrs}`)}<button class="btn sm go" data-act="faTake" data-id="${pid}" ${c.apy > space ? 'disabled title="Not enough cap space"' : ''}>Accept</button></div>`).join('')}</div>` : ''}
+    ${oldOffers.length ? `<div class="card"><h3>Your offers <span class="small muted">answered when wave ${Math.min(F.wave, 3)} ends</span></h3>${oldOffers.filter(([pid]) => G.players[pid]).map(([pid, o]) => `<div class="trow">${pRow(G.players[pid], `you offered ${money(o.apy)} × ${o.yrs} yr`)}<button class="btn sm" data-act="faOpen" data-id="${pid}">Change</button><button class="xs" data-act="faCancel" data-id="${pid}" aria-label="Withdraw offer">×</button></div>`).join('')}</div>` : ''}
   <div class="toolbar fatool"><label class="search fasearch"><span class="sr">Search free agents</span><input id="faQ" type="search" placeholder="Search a name or position" value="${esc(UI.faQ || '')}" autocomplete="off"></label>
     <button class="chip ${UI.faAfford ? 'on' : ''}" data-act="faAfford">Upgrades I can afford</button></div>
   ${posChips('faPos', UI.faPos || 'ALL')}
   <div class="grid fa-grid"><div class="card falist">${pool.map(row).join('')}${faMore && pool.length < 40 ? `<button class="btn ghost morebtn" data-act="faMore">Show more free agents</button>` : ''}${'' || (q ? `<p class="muted">Nobody matches "${esc(UI.faQ)}". He may have signed already.</p>` : UI.faAfford ? '<p class="muted">No upgrade fits your cap space. Turn off the filter to see everyone, or make cap room.</p>' : '<p class="muted">Nobody left at that position.</p>')}</div>
   <div class="grid">
-    ${talks.length ? `<div class="card"><h3>Waiting on you</h3>${talks.map(([pid, c]) => `<div class="trow">${pRow(G.players[pid], `will sign for ${money(c.apy)} × ${c.yrs}`)}<button class="btn sm go" data-act="faTake" data-id="${pid}" ${c.apy > space ? 'disabled title="Not enough cap space"' : ''}>Accept</button></div>`).join('')}</div>` : ''}
-    ${oldOffers.length ? `<div class="card"><h3>Your offers</h3>${oldOffers.map(([pid, o]) => `<div class="trow">${pRow(G.players[pid], `${money(o.apy)} × ${o.yrs} yr`)}<button class="xs" data-act="faCancel" data-id="${pid}" aria-label="Withdraw offer">×</button></div>`).join('')}</div>` : ''}
     <div class="card"><h3>Signed this offseason</h3>${mine.length ? mine.map(x => `<div class="trow">${pRow(G.players[x.id], `${money(x.apy)}`)}</div>`).join('') : '<p class="small muted">Nobody yet.</p>'}</div>
     <details class="fold card" data-fold="wire" ${foldOpen('wire')}><summary>Around the league <span class="small muted">${F.log.length}</span></summary><ul class="news">${F.log.slice(0, 40).map(n => `<li>${esc(n)}</li>`).join('') || '<li class="muted">Nobody has signed yet.</li>'}</ul></details>
   </div></div>`;
@@ -2950,7 +3204,7 @@ function faModal(id, msg, kind) {
   const val = UI.faApy[id] != null ? UI.faApy[id] : c && !walked ? (mid && mid < c.apy ? mid : c.apy) : price;
   const odds = E.faOdds(p, val, yrs);
   modal(`<div class="pchead">${face(p, 'xl')}<div class="pcmid"><div class="kicker">${p.pos} · ${Math.floor(p.age)} · ${p.fromTeam ? 'last ' + esc(tname(p.fromTeam)) : 'free agent'}</div><h3>${esc(p.n)}</h3>
-      <div class="pchips"><span class="tag ${ic}">${il}</span><span class="tag ${up > 0 ? 'gold' : ''}">${!st ? 'Fills an empty spot' : up > 0 ? '+' + up + ' over your starter' : 'Depth'}</span></div></div>
+      <div class="pchips"><span class="tag ${ic}">${il}</span><span class="tag ${up > 0 ? 'gold' : ''}">${!st ? 'Fills an empty spot' : up > 0 ? '+' + up + ' over your starter' : 'Depth'}</span>${(() => { const n = E.teamList().filter(t => t !== G.user && E.needBoost(t, p) > 1 && E.capSpace(t) >= price + 3).length; return `<span class="tag ${n >= 4 ? 'bad' : ''}">${n ? `${n} other team${n !== 1 ? 's' : ''} in the market` : 'No other team in the market'}</span>`; })()}</div></div>
       ${inCamp(p) ? `<div class="pcovr proj"><b>${p.proj[0]}–${p.proj[1]}</b><span>Scouts</span></div>` : `<div class="pcovr ${oc(p.ovr)}"><b>${p.ovr}</b><span>OVR</span></div>`}<button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="fachat">${chat.slice(-6).map(x => `<div class="fbub ${x.agent ? 'them' : 'me'}"><span class="kicker">${x.agent ? 'His agent' : 'You'}</span>${esc(x.t)}</div>`).join('')}</div>
     ${walked ? vban('no', 'He walked away', 'He stopped taking your calls. Try again next wave.')
@@ -3026,6 +3280,8 @@ function render() {
     return;
   }
   renderCached();
+  // the screen's own copy of the Next action hides where the bottom bar or the sidebar already shows it
+  { const nx = nextAction(); if (nx) document.querySelectorAll(`#app .hero [data-act="${nx.act}"]`).forEach(b => b.classList.add('dupnext')); }
   const key = [UI.tab, G.phase, G.step, G.season, UI.league, UI.tview || '', UI.rview].join('|');
   if (key !== UI.lastKey) {
     const stage = [G.phase, G.step, G.season].join('|');
@@ -3075,6 +3331,20 @@ function endSeasonIfDone() {
     if (!G.awards[G.season]) G.awards[G.season] = E.awards(G.season);
     recordRun(false);
   }
+}
+// Switch team: every team on one sheet, one tap to choose, one to confirm
+function switchSheet(pick) {
+  const order = ['AFC East', 'AFC North', 'AFC South', 'AFC West', 'NFC East', 'NFC North', 'NFC South', 'NFC West'];
+  if (pick) {
+    const t = DATA.teams[pick], same = G && pick === G.user;
+    modal(`<div class="sheeth"><div><div class="kicker">New team</div><h3>${same ? `Start the ${esc(t.nick)} over?` : `Take over the ${esc(t.name)}?`}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+      <div class="swconfirm">${badge(pick)}<div><b>${esc(t.name)}</b><span class="small muted">${E.teamRating(pick).ovr} OVR · Week 1, 2026</span></div></div>
+      <p class="muted">${G ? 'Your current run ends here. Finished seasons stay on your résumé.' : ''}</p>
+      <div class="row end"><button class="btn" data-act="switchTeam">Pick another</button><button class="btn go" data-act="switchGo" data-t="${pick}">${same ? 'Start over' : `Start with the ${esc(t.nick)}`}</button></div>`);
+    return;
+  }
+  modal(`<div class="sheeth"><div><div class="kicker">New team</div><h3>Pick a team</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="swgrid">${order.map(dv => `<div><div class="small muted">${dv}</div><div class="swrow">${Object.keys(DATA.teams).filter(t => DATA.teams[t].div === dv).sort().map(t => `<button class="swteam ${G && t === G.user ? 'cur' : ''}" data-act="switchPick" data-t="${t}" aria-label="${esc(DATA.teams[t].name)}">${badge(t)}<span>${esc(DATA.teams[t].nick)}</span></button>`).join('')}</div></div>`).join('')}</div>`, true);
 }
 function startGame(t) {
   G = E.newGame(DATA, t);
@@ -3154,7 +3424,7 @@ document.addEventListener('click', e => {
       modal(`<div class="sheeth"><div><div class="kicker">Take the job</div><h3>Run the ${esc(DATA.teams[t].name)}?</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${(() => { E.newGame(DATA, t, 1); const r = E.teamRating(t), qb = r.d.QB[0], rank = E.teamList().filter(x => E.teamRating(x).ovr > r.ovr).length + 1, cap = E.G.cap[2026] - E.payroll(t); const goal = [[4, 'Win it all'], [10, 'Deep run'], [18, 'Playoffs'], [25, 'Winning record'], [32, 'Show progress']].find(g => rank <= g[0])[1]; return `<div class="kpis pickkpis"><div><b class="num ${oc(r.ovr)}">${r.ovr}</b><span>OVR · #${rank}</span></div><div><b class="num">${money(cap)}</b><span>Cap space</span></div><div><b>${esc(goal)}</b><span>Owner expects</span></div></div>${qb ? `<p class="small muted">QB ${esc(qb.n)} (${qb.ovr})</p>` : ''}`; })()}<div class="row end"><button class="btn" data-act="closeModal">Back</button><button class="btn go" data-act="confirmPick" data-t="${t}">Take the job</button></div>`);
       return;
     }
-    case 'confirmPick': { startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } persist(); render(); if (!seen) setTimeout(() => showGuide(0), 300); return; }
+    case 'confirmPick': { startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } persist(); render(); UI.guideNext = !seen; setTimeout(hiredCard, 250); return; }
     case 'runback': { const t = G.user; startGame(t); toast(`Back to Week 1 with the ${DATA.teams[t].nick}.`); window.scrollTo(0, 0); break; }
     case 'resume': readSave().then(str => {
         if (!str) { toast('Could not load the save.'); return; }
@@ -3284,7 +3554,7 @@ document.addEventListener('click', e => {
     case 'poRun': simWithReel(`${G.season} playoffs`, () => { const P = G.playoffs[G.season]; while (!P.champ && P.round < 3 && !Object.prototype.hasOwnProperty.call(P.elim, G.user)) E.simPlayoffRound(); endSeasonIfDone(); }); return;
     case 'poSkip': simWithReel(`${G.season} playoffs`, () => { while (E.simPlayoffRound()); endSeasonIfDone(); }); return;
     case 'keepGoing': G.reported = true; G.phase = 'seasondone'; UI.tview = null; E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); toast(`On to ${G.season}. Your report card is saved; you get a new one when this season ends.`); break;
-    case 'offseason': UI.tview = null; E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); break;
+    case 'offseason': UI.tview = null; snapOff(); E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); break;
     case 'final': G.reported = true; (G.reportedSeasons = G.reportedSeasons || {})[G.season] = 1; G.phase = 'final'; recordRun(true); if ([2026, 2027].some(y => G.history[y] && G.history[y].finish && G.history[y].finish.perfect)) UI.celebrate = true; break;
     case 'toResign': G.step = 'resign'; E.refreshOffers(); break;
     case 'rookieReport': draftRecap(); return;
@@ -3385,7 +3655,9 @@ document.addEventListener('click', e => {
       const slot = G.draft.order[G.draft.at];
       E.makePick(p); const at = G.draft.at; E.simDraftToUser(); persist(); render(); revealPopup(slot.sel, slot.no); UI.reelAfter = at; return;
     }
-    case 'finishDraft': { const live = G.draft.at < G.draft.order.length; E.finishDraft(); UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0); if (live || myClass().length) setTimeout(() => { if (G.step === 'camp' && !$('#layer .modal:not(.closing)')) draftRecap(); }, 1100); return; }
+    case 'finishDraft': { E.finishDraft(); UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0); setTimeout(() => { if (G.step === 'camp' && !$('#layer .modal:not(.closing)')) offseasonReview(); }, 600); return; }
+    case 'autoOff': autoOffseason(); return;
+    case 'draftRecap': draftRecap(); return;
     case 'prospect': prospectModal(+el.dataset.rank); return;
     case 'tradeUp': {
       const pk = G.picks.find(x => x.id === id); if (!pk) return;
@@ -3513,6 +3785,14 @@ document.addEventListener('click', e => {
     case 'onbBack': UI.onbStep = Math.max(0, (UI.onbStep || 0) - 1); render(); return;
     case 'onbDone': ONB_SEEN = true; try { localStorage.setItem('21-0-onboard', '1'); } catch (err) { /* storage unavailable */ } UI.onbStep = null; render(); window.scrollTo(0, 0); return;
     case 'onbAgain': ONB_SEEN = false; UI.onbStep = 0; render(); window.scrollTo(0, 0); return;
+    case 'switchTeam': switchSheet(); return;
+    case 'switchPick': switchSheet(el.dataset.t); return;
+    case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(hiredCard, 200); return; }
+    case 'staffOpen': closeModal(); UI.tab = 'roster'; UI.rview = 'staff'; render(); window.scrollTo(0, 0); return;
+    case 'staffHire': staffSheet(el.dataset.k); return;
+    case 'staffPick': { const r = E.hireCoach(el.dataset.k, +el.dataset.i); closeModal(); if (r.ok) { persist(); toast(`${r.c.n} is your new ${ROLE[el.dataset.k].toLowerCase()}.`); } else toast(r.msg); render(); return; }
+    case 'hiredGo': closeModal(); return;
+    case 'hiredName': { const v = ($('#gmName') || {}).value; C.gmName = (v || '').trim().slice(0, 40); saveLocalCareer(); if (C.db && C.gmName) cloudWrite(`data/users/${C.uid}/profile`, {gmName: C.gmName, updatedAt: Date.now()}); hiredCard(); return; }
     case 'askReset': modal(`<div class="sheeth"><h3>Start over?</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">This erases your current game. Your résumé keeps every finished season.</p><div class="row end"><button class="btn" data-act="closeModal">Cancel</button><button class="btn danger" data-act="newgame">Start over</button></div>`); return;
     case 'newgame': forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); G = null; closeModal(); UI.tab = 'home'; render(); window.scrollTo(0, 0); return;
   }
