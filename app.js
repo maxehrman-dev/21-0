@@ -966,7 +966,7 @@ function faSheet(pos) {
   const d = E.depth(G.user), space = E.capSpace(G.user);
   const L = E.faPool().filter(p => inGroup(p.pos, UI.faSheetPos) || p.pos === UI.faSheetPos).slice(0, 30);
   modal(`<div class="sheeth"><div><div class="kicker">Free agents · ${money(space)} cap space</div><h3>Sign a free agent</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <p class="small muted">Signed for the rest of the season at about half his offseason price.</p>
+    <p class="small muted">${G.phase === 'offseason' ? 'A one-year deal for the coming season. This late in the summer, prices are about 30% off.' : 'Signed for the rest of the season at about half his offseason price.'}</p>
     ${posChips('faSheetPos', UI.faSheetPos)}
     <div class="plist">${L.map(p => { const st = d[p.pos][E.STARTERS[p.pos] - 1], up = st ? p.ovr - st.ovr : p.ovr, price = E.midseasonPrice(p); return `<div class="trow">${pRow(p, !st ? '<span class="good">Fills an empty spot</span>' : depthShort(p))}<button class="btn sm go" data-act="midSign" data-id="${p.id}" ${price > space ? 'disabled title="Not enough cap space"' : ''}>Sign ${money(price)}</button></div>`; }).join('') || '<p class="muted">Nobody available at that position.</p>'}</div>`, true);
 }
@@ -1780,6 +1780,15 @@ function draftDownSheet(pickId) {
     ${L.map((x, i) => `<div class="dkrow tradepick">${badge(x.from, 1)}<div class="pmain"><div class="pn">${esc(G.teams[x.from].name)}</div><div class="psub"><span class="small muted">You get</span> ${pickChips(x.get)}</div></div><button class="btn sm go" data-act="draftTake" data-i="${i}">Take it</button></div>`).join('') || '<p class="muted">Nobody behind you wants to move up right now.</p>'}
     <div class="row end"><button class="btn" data-act="closeModal">Keep the pick</button></div>`, true);
 }
+// Veterans cut in camp land here: the ones who would start for you, one tap to sign
+function lateFA() {
+  const d = E.depth(G.user), space = E.capSpace(G.user);
+  const L = E.faPool().map(p => { const st = d[p.pos][E.STARTERS[p.pos] - 1]; return {p, up: st ? p.ovr - st.ovr : 99}; }).filter(x => x.up > 0 && x.p.pos !== 'K' && x.p.pos !== 'P').sort((a, b) => b.up - a.up || b.p.ovr - a.p.ovr).slice(0, 4);
+  if (!L.length) return '';
+  return `<div class="card" style="margin-top:14px"><div class="row" style="justify-content:space-between"><h3>Late free agents</h3><button class="btn sm" data-act="faSheet">See all</button></div>
+    <p class="small muted" style="margin-top:0">Cut in camp or still unsigned. Each would start for you. One-year deals, ${money(space)} cap space.</p>
+    <div class="plist">${L.map(({p}) => { const price = E.midseasonPrice(p); return `<div class="trow">${pRow(p, d[p.pos][E.STARTERS[p.pos] - 1] ? depthShort(p) : '<span class="good">Fills an empty spot</span>')}<button class="btn sm go" data-act="midSign" data-id="${p.id}" ${price > space ? 'disabled title="Not enough cap space"' : ''}>Sign ${money(price)}</button></div>`; }).join('')}</div></div>`;
+}
 function homeCutdown() {
   const issues = E.userReady();
   if (!UI.cutSel) UI.cutSel = E.cutPlan();
@@ -1802,6 +1811,7 @@ function homeCutdown() {
     ${dead ? `<div><b class="num">${money(dead)}</b><span>New dead money</span></div>` : ''}</div>
     <div class="row end">${ros.length < 53 ? `<button class="btn" data-act="fillRoster">Fill ${53 - ros.length} open spot${53 - ros.length !== 1 ? 's' : ''} at the minimum</button>` : ''}${sel.length || ros.length > 53 ? `<button class="btn ghost" data-act="cutAuto">Suggest again</button><button class="btn go" data-act="cutApply" ${sel.length ? '' : 'disabled'}>Release ${sel.length} player${sel.length === 1 ? '' : 's'}</button>` : ''}</div>
     ${issues.length ? `<div class="small bad">${issues.map(esc).join(' ')}</div>` : (E.roster(G.user).length < E.ROSTER_MAX ? `<div class="small muted">Open spots fill with minimum-salary players when the season starts.</div>` : '<div class="small good">Roster is set at 53. You can start the season.</div>')}</div>
+  ${lateFA()}
   ${ros.length > 53 || sel.length || UI.cutOpen ? `<div class="grid g2"><div class="card"><h3>Release list</h3>${restr.length ? `<p class="small muted" style="margin-top:0">First, restructure ${restr.map(r => `${esc(G.players[r.id].n)} (+${money(r.save)})`).join(', ')}: nobody has to leave for that money.</p>` : ''}<div class="plist">${sel.map(p => row(p, true)).join('') || '<p class="muted">Nobody selected.</p>'}</div></div>
   <div class="card"><h3>Everyone else</h3><div class="plist scroll">${others.map(p => row(p, false)).join('')}</div></div></div>` : `<button class="btn ghost sm" data-act="cutOpen">Release someone anyway</button>`}`;
 }
@@ -2084,7 +2094,7 @@ function gmAbout(P) {
   const sit = E.situations()[P], tmp = E.temperament(P), gm = E.gmOf(P);
   const prefer = sit.status === 'Contender' ? 'proven players who help now' : sit.status === 'Bubble' ? 'starters at their needs' : 'picks and young players';
   const needs = E.teamNeeds(P).filter(n => n.level !== 'Low').slice(0, 3).map(n => n.pos);
-  return `<details class="callabout"><summary>About the ${esc(tname(P))} GM</summary><div class="treadtags"><span class="tag">${esc(sit.status)} · ${rec(P)}</span><span class="tag">Want ${prefer}</span>${needs.length ? `<span class="tag">Needs ${needs.join(', ')}</span>` : ''}<span class="tag" title="${esc(tmp.note)}">${esc(tmp.name)}: ${esc(tmp.note)}</span><span class="tag">${esc(gm.style)}</span></div></details>`;
+  return `<details class="callabout"><summary>About the ${esc(tname(P))} GM</summary><div class="treadtags"><span class="tag">${esc(sit.status)} · ${rec(P)}</span><span class="tag">Want ${prefer}</span>${needs.length ? `<span class="tag">Needs ${needs.join(', ')}</span>` : ''}<span class="tag" title="${esc(tmp.note)}">${esc(tmp.name)}: ${esc(tmp.note)}</span><span class="tag">${esc(gm.style)}</span>${(() => { const S = E.staffOf(P); if (!S || !S.HC) return ''; return `<span class="tag">Head coach ${esc(S.HC.n)} · ${esc(S.HC.tr || '')}</span>${S.OC ? `<span class="tag">${esc(S.OC.sch)} offense</span>` : ''}${S.DC ? `<span class="tag">${esc(S.DC.sch)} defense</span>` : ''}`; })()}</div></details>`;
 }
 function talkSheet(P, typing) {
   const T = E.talkWith(P), log = T.log.slice(-12), last = T.log[T.log.length - 1];

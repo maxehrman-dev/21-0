@@ -1234,14 +1234,15 @@ function whyNoMarket(pid, kind, pos) {
   return 'Nobody will pay what he is worth to you right now.';
 }
 // During the season, unsigned players take short, cheap deals: the rest of this season at about half their offseason ask
-function midseasonPrice(p) { return Math.max(1.1, Math.round(askOf(p) * .5 * 10) / 10); }
+// late in the summer (camp, cutdown) the leftovers still cost more than in October
+function midseasonPrice(p) { return Math.max(1.1, Math.round(askOf(p) * (G.phase === 'offseason' ? .7 : .5) * 10) / 10); }
 function signMidseason(id) {
   const p = G.players[id];
   if (!p || p.tm !== 'FA') return {ok: false, msg: 'He already signed somewhere.'};
   const price = midseasonPrice(p);
   if (price > capSpace(G.user) + .001) return {ok: false, msg: `Not enough cap space: he wants ${price.toFixed(1)}M and you have ${capSpace(G.user).toFixed(1)}M.`};
   p.tm = G.user; p.cap = price; p.end = G.season; p.how = 'Free agent'; p.inj = false;
-  G.news.unshift(`Signed ${p.n} (${p.pos} ${p.ovr}) for the rest of the season.`);
+  G.news.unshift(`Signed ${p.n} (${p.pos} ${p.ovr}) ${G.phase === 'offseason' ? 'to a one-year deal' : 'for the rest of the season'}.`);
   return {ok: true, price};
 }
 function toggleBlock(id) { const B = blockOf(), i = B.ids.indexOf(id); if (i >= 0) B.ids.splice(i, 1); else if (G.players[id] && G.players[id].tm === G.user) B.ids.push(id); return B.ids.includes(id); }
@@ -4036,12 +4037,16 @@ function coachCarousel(season) {
       if (offRank.indexOf(t) >= 26 && rand() < .5) { G.news.unshift(`The ${G.teams[t].nick} fired offensive coordinator ${S.OC.n}.`); S.OC = null; }
       if (defRank.indexOf(t) >= 26 && rand() < .5) { G.news.unshift(`The ${G.teams[t].nick} fired defensive coordinator ${S.DC.n}.`); S.DC = null; }
     }
+    // the league's story lines: who turned it around, who fell apart
+    const pv = (G.results[season - 1] || []).length ? record(t, season - 1) : null;
+    if (pv && rc.w - pv.w >= 5) G.news.unshift(`Turnaround: the ${G.teams[t].nick} went from ${pv.w}-${pv.l} to ${rc.w}-${rc.l}.`);
+    else if (pv && pv.w - rc.w >= 5) G.news.unshift(`Collapse: the ${G.teams[t].nick} fell from ${pv.w}-${pv.l} to ${rc.w}-${rc.l}.`);
     if (rc.w >= 11) for (const role of ['OC', 'DC']) if (S[role] && S[role].rat >= 78) hot.push({t, role, c: S[role]});
   }
   hot.sort((a, b) => b.c.rat - a.c.rat);
   for (const t of fired) {
     const S = G.staff[t], rc = record(t, season);
-    G.news.unshift(`Black Monday: the ${G.teams[t].nick} fired head coach ${S.HC.n} after a ${rc.w}-${rc.l} season.`);
+    G.news.unshift(S.HC.interim ? `Black Monday: the ${G.teams[t].nick} will not keep interim coach ${S.HC.n} after a ${rc.w}-${rc.l} season.` : `Black Monday: the ${G.teams[t].nick} fired head coach ${S.HC.n} after a ${rc.w}-${rc.l} season.`);
     // a hot coordinator gets the job about half the time; otherwise the best head coach on the market
     let c, from = null;
     const h = hot.find(x => x.t !== t && G.staff[x.t][x.role] === x.c && rand() < .55);
