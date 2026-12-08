@@ -455,6 +455,17 @@ table.lineup tr.chg td:first-child { box-shadow: inset 3px 0 0 var(--gold); }
 /* ---------- résumé ---------- */
 .gmhead { display: flex; align-items: center; gap: 16px; }
 .gmav { width: 76px; height: 76px; border-radius: 18px; display: grid; place-items: center; font-family: var(--display); font-weight: 900; font-size: 34px; color: #1b1203; background: linear-gradient(160deg, var(--gold2), var(--gold)); box-shadow: 0 10px 30px -12px rgba(243,181,47,.7); flex: none; }
+.gmav { position: relative; overflow: hidden; border: 0; cursor: pointer; width: 84px; height: 105px; background-size: cover; background-position: center; }
+.gmhead > div { min-width: 0; }
+.gmhead .row { flex-wrap: wrap; }
+.gmav.photo { background-color: #5a6068; }
+.gmavcam { position: absolute; left: 0; right: 0; bottom: 0; padding: 3px 0; font: 700 11px/1.2 var(--body, sans-serif); color: #fff; background: rgba(5,8,14,.62); letter-spacing: .02em; }
+.hired { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; margin: 6px 0 12px; }
+.hired img { width: 100%; border-radius: 14px; background: #10151f; aspect-ratio: 4 / 5; }
+.hiredside { display: flex; flex-direction: column; gap: 10px; align-items: flex-start; }
+.hiredside .namefield { display: flex; flex-direction: column; gap: 4px; width: 100%; }
+.hiredside input { width: 100%; }
+@media (max-width: 560px) { .hired { grid-template-columns: 1fr; } .hired img { max-width: 320px; margin: 0 auto; } }
 .rings { display: grid; gap: 8px; }
 .ring { display: flex; align-items: center; gap: 12px; padding: 10px; border-radius: 10px; background: rgba(243,181,47,.07); border: 1px solid rgba(243,181,47,.25); }
 .ach { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }

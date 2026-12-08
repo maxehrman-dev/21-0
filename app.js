@@ -2384,8 +2384,8 @@ function renderResume() {
   UI.share = [`21-0 GM résumé · ${C.gmName || 'Anonymous GM'}`, `Titles: ${T.titles.length}${T.titles.length ? ' (' + T.titles.map(s => `${s.yr} ${DATA.teams[s.team].nick}`).join(', ') + ')' : ''}`,
     `Perfect seasons: ${T.perfect.length}`, `Career record: ${T.w}-${T.l} (${winPct}) · ${T.po} playoff trips · ${T.sb} Super Bowl appearances`,
     `Teams run: ${Object.keys(T.teams).length} of 32${T.best ? ` · Best rebuild: ${T.best.grade} with the ${DATA.teams[T.best.team].nick}` : ''}`, 'Can you beat it? ' + SITE_URL].join('\n');
-  return `<section class="hero"><div class="gmhead"><span class="gmav" aria-hidden="true">${esc(ini)}</span><div><div class="kicker">General manager</div>
-      <div class="row"><label class="namefield"><span class="sr">GM name</span><input id="gmName" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}"></label><button class="btn sm" data-act="saveName">Save name</button></div>
+  return `<section class="hero"><div class="gmhead"><button class="gmav${GM_PHOTO ? ' photo' : ''}" data-act="gmPhoto" aria-label="${GM_PHOTO ? 'Change your photo' : 'Add your photo'}"${gmPhotoCss()}>${GM_PHOTO ? '' : esc(ini)}<span class="gmavcam">${GM_PHOTO ? 'Change' : '+ Photo'}</span></button><div><div class="kicker">General manager</div>
+      <div class="row"><label class="namefield"><span class="sr">GM name</span><input id="gmName" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}"></label><button class="btn sm" data-act="saveName">Save name</button>${G ? '<button class="btn sm" data-act="hiredCard">Hiring card</button>' : ''}</div>
       <p class="small muted">${T.runs.length ? `GM since ${new Date(Math.min(...T.runs.map(r => r.startedAt || Date.now()))).toLocaleDateString()} · ` : ''}${esc(store)}</p></div></div>
     <div class="row"><button class="btn" data-act="copyResume" ${T.runs.length ? '' : 'disabled'}>Copy as text</button><button class="btn go" data-act="share" data-k="resume" ${T.runs.length ? '' : 'disabled'}>Share card</button>${G ? '' : '<button class="btn go" data-tab="home">Pick a team</button>'}</div></section>
   <div class="kpis big card">
@@ -2743,6 +2743,131 @@ async function drawFace(ctx, p, x, y, r, ring) {
   ctx.restore();
   ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.lineWidth = 4; ctx.strokeStyle = ring || 'rgba(255,255,255,.25)'; ctx.stroke();
 }
+// ---------- your GM photo: any selfie becomes a grey-backdrop studio headshot ----------
+const PHOTO_KEY = '21-0-gmphoto', PH_W = 480, PH_H = 600;
+let GM_PHOTO = null; try { GM_PHOTO = localStorage.getItem(PHOTO_KEY) || null; } catch (e) { /* storage unavailable */ }
+const PHOTO_IMG = {src: null, im: null};
+function loadImg(src) { return new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = src; }); }
+async function gmPhotoImg() { if (!GM_PHOTO) return null; if (PHOTO_IMG.src !== GM_PHOTO) { PHOTO_IMG.src = GM_PHOTO; PHOTO_IMG.im = await loadImg(GM_PHOTO).catch(() => null); } return PHOTO_IMG.im; }
+function studioBack(ctx, w, h) {
+  const g = ctx.createRadialGradient(w * .5, h * .36, h * .04, w * .5, h * .46, h * .9);
+  g.addColorStop(0, '#a3a9b1'); g.addColorStop(.5, '#737a83'); g.addColorStop(1, '#30343a');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+}
+// Crop to a 4:5 portrait (faces sit high), soften the colour, lift the contrast, cool the shadows,
+// then let the edges fall off into studio grey like a team headshot.
+async function studioize(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const im = await loadImg(url);
+    const cv = document.createElement('canvas'); cv.width = PH_W; cv.height = PH_H;
+    const ctx = cv.getContext('2d');
+    studioBack(ctx, PH_W, PH_H);
+    const iw = im.naturalWidth, ih = im.naturalHeight, ar = PH_W / PH_H;
+    let sw = iw, sh = iw / ar; if (sh > ih) { sh = ih; sw = ih * ar; }
+    ctx.drawImage(im, (iw - sw) / 2, (ih - sh) * .22, sw, sh, 0, 0, PH_W, PH_H);
+    const d = ctx.getImageData(0, 0, PH_W, PH_H), px = d.data;
+    for (let i = 0; i < px.length; i += 4) {
+      const r = px[i], g = px[i + 1], b = px[i + 2], l = .299 * r + .587 * g + .114 * b;
+      const cool = l < 100 ? (100 - l) * .06 : 0, warm = l > 150 ? (l - 150) * .03 : 0;
+      px[i] = (l + (r - l) * .84 - 128) * 1.1 + 131 + warm;
+      px[i + 1] = (l + (g - l) * .84 - 128) * 1.1 + 129;
+      px[i + 2] = (l + (b - l) * .84 - 128) * 1.1 + 127 + cool - warm;
+    }
+    ctx.putImageData(d, 0, 0);
+    const v = ctx.createRadialGradient(PH_W * .5, PH_H * .4, PH_H * .3, PH_W * .5, PH_H * .46, PH_H * .8);
+    v.addColorStop(0, 'rgba(48,52,58,0)'); v.addColorStop(.6, 'rgba(46,50,56,.35)'); v.addColorStop(1, 'rgba(40,44,50,.82)');
+    ctx.fillStyle = v; ctx.fillRect(0, 0, PH_W, PH_H);
+    const k = ctx.createLinearGradient(0, 0, PH_W, PH_H); k.addColorStop(0, 'rgba(255,255,255,.07)'); k.addColorStop(.5, 'rgba(255,255,255,0)'); k.addColorStop(1, 'rgba(0,0,0,.12)');
+    ctx.fillStyle = k; ctx.fillRect(0, 0, PH_W, PH_H);
+    return cv.toDataURL('image/jpeg', .86);
+  } finally { URL.revokeObjectURL(url); }
+}
+// No photo yet: a suited silhouette on the same backdrop, tie in the team colour
+function drawGmFigure(ctx, x, y, w, h, tie) {
+  ctx.save(); ctx.translate(x, y); ctx.beginPath(); ctx.rect(0, 0, w, h); ctx.clip();
+  studioBack(ctx, w, h);
+  const cx = w / 2;
+  ctx.fillStyle = '#4b5059'; ctx.fillRect(cx - w * .075, h * .5, w * .15, h * .2);
+  ctx.beginPath(); ctx.ellipse(cx, h * .39, w * .165, h * .165, 0, 0, Math.PI * 2); ctx.fill();
+  ctx.fillStyle = '#1c2129'; ctx.beginPath(); ctx.moveTo(cx - w * .5, h); ctx.bezierCurveTo(cx - w * .48, h * .78, cx - w * .32, h * .7, cx - w * .13, h * .66); ctx.lineTo(cx + w * .13, h * .66); ctx.bezierCurveTo(cx + w * .32, h * .7, cx + w * .48, h * .78, cx + w * .5, h); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#e8ecf1'; ctx.beginPath(); ctx.moveTo(cx - w * .1, h * .66); ctx.lineTo(cx + w * .1, h * .66); ctx.lineTo(cx, h * .93); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = tie; ctx.beginPath(); ctx.moveTo(cx - w * .028, h * .675); ctx.lineTo(cx + w * .028, h * .675); ctx.lineTo(cx + w * .045, h * .86); ctx.lineTo(cx, h * .925); ctx.lineTo(cx - w * .045, h * .86); ctx.closePath(); ctx.fill();
+  ctx.fillStyle = '#12161c';
+  ctx.beginPath(); ctx.moveTo(cx - w * .1, h * .66); ctx.lineTo(cx - .005 * w, h * .95); ctx.lineTo(cx - w * .19, h * .8); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx + w * .1, h * .66); ctx.lineTo(cx + .005 * w, h * .95); ctx.lineTo(cx + w * .19, h * .8); ctx.closePath(); ctx.fill();
+  const v = ctx.createRadialGradient(cx, h * .42, h * .3, cx, h * .46, h * .8); v.addColorStop(0, 'rgba(40,44,50,0)'); v.addColorStop(1, 'rgba(40,44,50,.55)');
+  ctx.fillStyle = v; ctx.fillRect(0, 0, w, h);
+  ctx.restore();
+}
+async function drawGmPortrait(ctx, x, y, w, h, team, rad) {
+  ctx.save(); rrect(ctx, x, y, w, h, rad || 0); ctx.clip();
+  const im = await gmPhotoImg();
+  if (im) ctx.drawImage(im, x, y, w, h); else drawGmFigure(ctx, x, y, w, h, accentOf(team));
+  ctx.restore();
+}
+function gmPhotoCss() { return GM_PHOTO ? ` style="background-image:url('${GM_PHOTO}')"` : ''; }
+// The press release: HIRED, your headshot, your name, the team you now run
+async function hiredCard(size) {
+  const [W, H] = CARD_SIZES[size] || CARD_SIZES.post, story = H > 1500, t = G.user, team = DATA.teams[t];
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const ctx = cv.getContext('2d');
+  try { await document.fonts.load(`900 100px ${FD}`); await document.fonts.load(`600 30px ${FB}`); await document.fonts.load(`700 30px ${FB}`); } catch (e) { /* fonts optional */ }
+  cardBase(ctx, W, H, team, '');
+  const acc = accentOf(team), top = story ? 150 : 40, yr = G.season;
+  header(ctx, W, top, `${yr} SEASON`);
+  txt(ctx, 'HIRED', 58, top + (story ? 310 : 260), `900 ${story ? 260 : 220}px ${FD}`, '#ffffff');
+  ctx.fillStyle = acc; ctx.fillRect(64, top + (story ? 336 : 282), story ? 330 : 280, 12);
+  txt(ctx, 'GENERAL MANAGER', 64, top + (story ? 410 : 346), `800 ${story ? 58 : 48}px ${FD}`, acc);
+  const py = top + (story ? 450 : 376), pw = story ? 600 : 500, ph = Math.round(pw * 1.25);
+  ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; rrect(ctx, 64, py, pw, ph, 26); ctx.fillStyle = '#30343a'; ctx.fill(); ctx.restore();
+  await drawGmPortrait(ctx, 64, py, pw, ph, team, 26);
+  rrect(ctx, 64, py, pw, ph, 26); ctx.lineWidth = 6; ctx.strokeStyle = hexA(acc, .95); ctx.stroke();
+  const rx = 64 + pw + 44, rw = W - 64 - rx, b = Math.min(rw, story ? 230 : 200);
+  rrect(ctx, rx, py + 10, b, b, 34); ctx.fillStyle = team.c1; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = lum(team.c2) > .02 ? team.c2 : acc; ctx.stroke();
+  txt(ctx, t, rx + b / 2, py + 10 + b / 2 + b * .17, fitFont(ctx, t, 900, Math.round(b * .48), b - 30), '#ffffff', 'center');
+  const city = team.name.replace(new RegExp('\\s*' + team.nick + '$'), '').toUpperCase(), nick = team.nick.toUpperCase();
+  let y = py + b + (story ? 90 : 76);
+  txt(ctx, city, rx, y, fitFont(ctx, city, 700, story ? 44 : 38, rw, FB), '#c9d2e2'); y += story ? 92 : 78;
+  txt(ctx, nick, rx, y, fitFont(ctx, nick, 900, story ? 104 : 88, rw), '#ffffff'); y += story ? 80 : 66;
+  const ovr = E.teamRating(t).ovr, rank = G.startRank || (E.teamList().filter(x => E.teamRating(x).ovr > ovr).length + 1);
+  const goal = [[4, 'WIN IT ALL'], [10, 'DEEP RUN'], [18, 'PLAYOFFS'], [25, 'WINNING RECORD'], [32, 'SHOW PROGRESS']].find(g => rank <= g[0])[1];
+  [[`#${rank}`, 'ROSTER RANK'], [goal, 'OWNER EXPECTS']].forEach(([v, l]) => {
+    const h = story ? 128 : 108; tile(ctx, rx, y, rw, h);
+    txt(ctx, l, rx + 22, y + 36, `700 ${story ? 22 : 19}px ${FB}`, '#8f9cb4');
+    txt(ctx, v, rx + 20, y + h - 22, fitFont(ctx, v, 900, story ? 58 : 48, rw - 40), '#ffffff'); y += h + 16;
+  });
+  const nm = (C.gmName || 'New GM').toUpperCase();
+  txt(ctx, nm, 64, py + ph + (story ? 140 : 108), fitFont(ctx, nm, 900, story ? 132 : 104, W - 128), '#ffffff');
+  footer(ctx, W, H, 'CAN I GO 21-0?', story);
+  const caption = `${C.gmName ? C.gmName + ' is' : 'I am'} the new GM of the ${team.name}. Can I go 21-0? ${SITE_URL}`;
+  return {cv, caption, file: `21-0-hired-${t}-${size || 'post'}.png`};
+}
+function hiredSheet(guide) {
+  UI.hiredGuide = guide;
+  const team = DATA.teams[G.user];
+  modal(`<div class="sheeth"><div><div class="kicker">Official</div><h3>You're the ${esc(team.nick)} GM</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="hired"><img id="hiredImg" class="sharepreview post" alt="Your hiring card"><div class="hiredside">
+      <label class="namefield"><span class="small muted">Your name</span><input id="gmNameH" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}" autocomplete="name"></label>
+      <button class="btn" data-act="gmPhoto">${GM_PHOTO ? 'Change photo' : 'Add your photo'}</button>${GM_PHOTO ? ' <button class="btn sm" data-act="gmPhotoClear">Remove photo</button>' : ''}
+      <p class="small muted">Any selfie works. It becomes a studio headshot and stays on this device.</p>
+    </div></div>
+    <div class="row end"><button class="btn" data-act="share" data-k="hired">Share card</button><button class="btn go" data-act="hiredGo">Start the job</button></div>`, true);
+  drawHiredPreview();
+}
+async function drawHiredPreview() {
+  const img = $('#hiredImg'); if (!img || !G) return;
+  try { const r = await hiredCard('post'); const i2 = $('#hiredImg'); if (i2) i2.src = r.cv.toDataURL('image/jpeg', .9); } catch (e) { console.error(e); }
+}
+async function pickGmPhoto(file) {
+  if (!file || !/^image\//.test(file.type || 'image/')) { toast('That is not a photo.'); return; }
+  try {
+    const url = await studioize(file);
+    GM_PHOTO = url; try { localStorage.setItem(PHOTO_KEY, url); } catch (e) { toast('Photo is set for now, but this browser would not save it.'); }
+    toast('Headshot ready.');
+  } catch (e) { toast('Could not read that photo. Try another one.'); return; }
+  if ($('#hiredImg')) hiredSheet(UI.hiredGuide); else render();
+}
 // ---------- card toolkit: two social sizes, team colors, one flowing layout ----------
 const CARD_SIZES = {post: [1080, 1350, 'Post · 4:5'], story: [1080, 1920, 'Story · 9:16']};
 const FD = '"Big Shoulders Display", Impact, sans-serif', FB = '"Barlow", sans-serif';
@@ -2941,7 +3066,13 @@ async function resumeCard(size) {
   const runs = T.runs.filter(r => r.seasons && Object.keys(r.seasons).length).slice(0, story ? 5 : 3);
   const blocks = [
     {h: 80, draw: y => header(ctx, W, y, 'GM RÉSUMÉ')},
-    {h: story ? 170 : 140, draw: y => { txt(ctx, nm, 60, y + (story ? 140 : 118), fitFont(ctx, nm, 900, story ? 160 : 130, W - 124), '#ffffff'); ctx.fillStyle = '#f3b52f'; ctx.fillRect(64, y + (story ? 160 : 132), 240, 10); }},
+    {h: story ? 220 : 180, draw: async y => {
+      const ph = story ? 220 : 180, pw = Math.round(ph * .8), px = W - 64 - pw;
+      await drawGmPortrait(ctx, px, y, pw, ph, team, 18); rrect(ctx, px, y, pw, ph, 18); ctx.lineWidth = 4; ctx.strokeStyle = hexA(accentOf(team), .9); ctx.stroke();
+      const by = y + ph - (story ? 50 : 40);
+      txt(ctx, 'GENERAL MANAGER', 64, by - (story ? 130 : 108), `800 ${story ? 34 : 30}px ${FD}`, '#f3b52f');
+      txt(ctx, nm, 60, by, fitFont(ctx, nm, 900, story ? 150 : 120, px - 100), '#ffffff'); ctx.fillStyle = '#f3b52f'; ctx.fillRect(64, by + 20, 240, 10);
+    }},
     {h: story ? 280 : 220, draw: y => {
       const n = String(T.titles.length);
       txt(ctx, n, 56, y + (story ? 250 : 200), `900 ${story ? 300 : 240}px ${FD}`, '#f3b52f');
@@ -2991,11 +3122,11 @@ async function openShare(kind, size) {
   UI.shareKind = kind = kind || UI.shareKind || 'final'; UI.shareSize = size = size || UI.shareSize || 'post';
   modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>Making your card</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">Drawing it now.</p>`, true);
   let r;
-  try { r = kind === 'resume' ? await resumeCard(size) : await rebuildCard(size); } catch (e) { console.error(e); modal(`<div class="sheeth"><h3>Could not draw the card</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">Copy the text version instead.</p><div class="row end"><button class="btn" data-act="copy">Copy text</button></div>`); return; }
+  try { r = kind === 'resume' ? await resumeCard(size) : kind === 'hired' ? await hiredCard(size) : await rebuildCard(size); } catch (e) { console.error(e); modal(`<div class="sheeth"><h3>Could not draw the card</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">Copy the text version instead.</p><div class="row end"><button class="btn" data-act="copy">Copy text</button></div>`); return; }
   UI.shareCard = r; UI.share = r.caption;
   const url = r.cv.toDataURL('image/png');
   const enc = encodeURIComponent(r.caption);
-  modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>${kind === 'resume' ? 'Your GM résumé' : 'Your rebuild'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+  modal(`<div class="sheeth"><div><div class="kicker">Share</div><h3>${kind === 'resume' ? 'Your GM résumé' : kind === 'hired' ? 'Your hiring card' : 'Your rebuild'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="seg sharesize">${Object.entries(CARD_SIZES).map(([k, v]) => `<button class="${k === size ? 'on' : ''}" data-act="shareSize" data-k="${k}">${v[2]}</button>`).join('')}</div>
     <img class="sharepreview ${size}" src="${url}" alt="${esc(r.caption)}">
     <div class="row end"><button class="btn" data-act="copy">Copy caption</button><a class="btn" href="https://twitter.com/intent/tweet?text=${enc}" target="_blank" rel="noopener">Post on X</a><a class="btn" href="https://www.threads.net/intent/post?text=${enc}" target="_blank" rel="noopener">Threads</a>${canShareFiles() ? '<button class="btn" data-act="saveCard" id="saveCardBtn">Save image</button><button class="btn go" data-act="shareCard">Share</button>' : '<button class="btn go" data-act="saveCard" id="saveCardBtn">Save image</button>'}</div>
@@ -3336,14 +3467,14 @@ document.addEventListener('click', e => {
       modal(`<div class="sheeth"><div><div class="kicker">Take the job</div><h3>Run the ${esc(DATA.teams[t].name)}?</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${(() => { E.newGame(DATA, t, 1); const r = E.teamRating(t), qb = r.d.QB[0], rank = E.teamList().filter(x => E.teamRating(x).ovr > r.ovr).length + 1, cap = E.G.cap[2026] - E.payroll(t); const goal = [[4, 'Win it all'], [10, 'Deep run'], [18, 'Playoffs'], [25, 'Winning record'], [32, 'Show progress']].find(g => rank <= g[0])[1]; return `<div class="kpis pickkpis"><div><b class="num ${oc(r.ovr)}">${r.ovr}</b><span>OVR · #${rank}</span></div><div><b class="num">${money(cap)}</b><span>Cap space</span></div><div><b>${esc(goal)}</b><span>Owner expects</span></div></div>${qb ? `<p class="small muted">QB ${esc(qb.n)} (${qb.ovr})</p>` : ''}`; })()}<div class="row end"><button class="btn" data-act="closeModal">Back</button><button class="btn go" data-act="confirmPick" data-t="${t}">Take the job</button></div>`);
       return;
     }
-    case 'confirmPick': { startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } persist(); render(); if (!seen) setTimeout(() => showGuide(0), 300); return; }
+    case 'confirmPick': { startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } persist(); render(); hiredSheet(!seen); return; }
     case 'runback': { const t = G.user; startGame(t); toast(`Back to Week 1 with the ${DATA.teams[t].nick}.`); window.scrollTo(0, 0); break; }
     case 'resume': readSave().then(str => {
         if (!str) { toast('Could not load the save.'); return; }
         try { G = E.load(str); E.attachData(DATA); if (!G.start) G.start = E.snapshotFromData(DATA, G.user); G.offers = G.offers || []; if (!G.startedAt) G.startedAt = Date.now(); if (G.playoffs[2026] && G.playoffs[2026].champ) recordRun(G.phase === 'final'); } catch (err) { toast('Could not load the save.'); return; }
         UI.tab = 'home'; render(); window.scrollTo(0, 0);
       }).catch(() => toast('Could not load the save.')); return;
-    case 'closeModal': closeModal(); UI.found = null; return;
+    case 'closeModal': closeModal(); UI.found = null; if (UI.hiredGuide) { UI.hiredGuide = false; setTimeout(() => showGuide(0), 300); } return;
     case 'faSheet': faSheet(el.dataset.k); return;
     case 'flexMove': { const p = G.players[id], back = !el.dataset.k, from = back ? (G.flex || {})[id] : p.pos; E.setFlex(id, el.dataset.k || null); persist(); render(); depthModal(back ? from : el.dataset.k); toast(back ? `${p.n} is back at ${p.pos}.` : `${p.n} now plays ${el.dataset.k}.`); return; }
     case 'ownerSheet': ownerSheet(); return;
@@ -3695,6 +3826,10 @@ document.addEventListener('click', e => {
       return;
     }
     case 'share': openShare(el.dataset.k); return;
+    case 'gmPhoto': { const i = $('#gmPhotoIn'); if (i) i.click(); return; }
+    case 'gmPhotoClear': GM_PHOTO = null; try { localStorage.removeItem(PHOTO_KEY); } catch (err) { /* storage unavailable */ } toast('Photo removed.'); if ($('#hiredImg')) { hiredSheet(UI.hiredGuide); return; } break;
+    case 'hiredGo': { const g = UI.hiredGuide; UI.hiredGuide = false; closeModal(); if (g) setTimeout(() => showGuide(0), 300); return; }
+    case 'hiredCard': hiredSheet(false); return;
     case 'shareSize': openShare(UI.shareKind, el.dataset.k); return;
     case 'saveCard': saveCard(); return;
     case 'shareCard': shareCard(); return;
@@ -3710,6 +3845,8 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target;
+  if (t.id === 'gmPhotoIn') { const f = t.files && t.files[0]; t.value = ''; pickGmPhoto(f); return; }
+  if (t.id === 'gmNameH') { C.gmName = (t.value || '').trim().slice(0, 40); saveLocalCareer(); if (C.db) cloudWrite(`data/users/${C.uid}/profile`, {gmName: C.gmName, updatedAt: Date.now()}); drawHiredPreview(); return; }
   if (t.id === 'partner') { UI.partner = t.value; UI.get = []; UI.tq = ''; render(); }
   else if (t.id === 'faPos') { UI.faPos = t.value; render(); }
   else if (t.id === 'statKey') { UI.statKey = t.value; render(); }
@@ -3736,6 +3873,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'faQ') { UI.faQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#faQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (err) { /* search inputs may not support it */ } } return; } if (e.target.id && e.target.id.startsWith('apy-')) { const pid = e.target.id.slice(4); UI.faApy[pid] = +e.target.value; const p = G && G.players[pid], b = document.querySelector(`[data-act=faSubmit][data-id="${pid}"]`); if (p && b && G.fa) { const yrs = UI.faYrs[pid] || E.yearsFor(p); b.textContent = +e.target.value + .001 >= E.faPrice(p, yrs) ? 'Sign him now' : 'Make offer'; b.disabled = +e.target.value > E.capSpace(G.user) + .001; const o = document.getElementById('faodds-' + pid); if (o) { const od = +e.target.value > E.capSpace(G.user) ? 'Over your cap' : E.faOdds(p, +e.target.value, yrs); o.textContent = od; o.className = 'small ' + (od === 'Long shot' || od === 'Over your cap' ? 'bad' : od === 'He may counter' ? 'warn' : 'good'); } const m = document.getElementById('negm-' + pid); if (m) { const lo = +m.dataset.lo, hi = +m.dataset.hi, mk = m.querySelector('i'); if (mk) mk.style.left = Math.max(0, Math.min(100, (+e.target.value - lo) / (hi - lo) * 100)) + '%'; } } } if (e.target.id === 'tq' && !e.target.value && UI.tq) { UI.tq = ''; render(); } });
 
 loadLocalCareer();
+{ const pi = document.createElement('input'); pi.type = 'file'; pi.accept = 'image/*'; pi.id = 'gmPhotoIn'; pi.hidden = true; document.body.appendChild(pi); }
 Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
   .then(([d, h]) => {
     DATA = d; HEADS = h;
