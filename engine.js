@@ -253,6 +253,33 @@ function depthOf(list) {
   for (const pos of POS_ORDER) d[pos].sort((a, b) => b.ovr - a.ovr);
   return d;
 }
+// What a player is on his team, in a word or two: the label a fan would use, not just starter or backup
+const ROTATE = new Set(['RB', 'WR', 'TE', 'DT', 'EDGE', 'LB', 'CB', 'S']);
+function roleOf(p) {
+  if (!p || !p.pos) return null;
+  const ovr = p.ovr, age = p.age;
+  if (p.tm === 'FA' || !G.teams[p.tm]) return ovr >= 88 ? {k: 'Star', t: 'gold'} : ovr >= 76 ? {k: 'Starter-caliber', t: 'good'} : ovr >= 66 ? {k: 'Depth piece', t: ''} : {k: 'Camp body', t: 'muted'};
+  const L = depth(p.tm)[p.pos] || [], i = L.indexOf(p), n = STARTERS[p.pos] || 1, starter = i > -1 && i < n;
+  if (ovr >= 93) return {k: 'Superstar', t: 'gold'};
+  if (p.pos === 'QB' && starter && ovr >= 82) return {k: 'Franchise QB', t: 'gold'};
+  if (ovr >= 88) return {k: 'Star', t: 'gold'};
+  if (age <= 24 && ovr >= 79) return {k: 'Rising star', t: 'good'};
+  if (starter) {
+    if (p.draftYr === G.season) return {k: 'Rookie starter', t: 'good'};
+    if (p.rook && age <= 25.5 && ovr >= 74) return {k: 'Young starter', t: 'good'};
+    if (age >= 33) return {k: 'Aging starter', t: 'warn'};
+    if (age >= 29 && ovr >= 77) return {k: 'Established vet', t: 'good'};
+    if (ovr < 68) return {k: 'Stopgap starter', t: 'warn'};
+    return {k: 'Starter', t: 'good'};
+  }
+  const first = L[n - 1], gap = first ? first.ovr - ovr : 99;
+  if (i === n && ROTATE.has(p.pos) && gap <= 3) return {k: 'Platoon role', t: ''};
+  if (age <= 25 && ((p.pot || 0) >= ovr + 4 || p.draftYr >= G.season - 1)) return {k: p.draftYr === G.season ? 'Rookie, developing' : 'Developmental', t: ''};
+  if (i === n) return {k: ROTATE.has(p.pos) ? 'Rotation player' : p.pos === 'QB' ? 'Backup QB' : 'Top backup', t: ''};
+  if (i === n + 1 && ROTATE.has(p.pos)) return {k: 'Situational', t: 'muted'};
+  if (age >= 31) return {k: 'Veteran depth', t: 'muted'};
+  return {k: 'Emergency depth', t: 'muted'};
+}
 function depth(t) {
   if (CACHE && CACHE.d[t]) return CACHE.d[t];
   const d = depthOf(activeRoster(t));
@@ -4547,7 +4574,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, faFloor, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen,
+  newGame, simGame, faFloor, roleOf, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,
