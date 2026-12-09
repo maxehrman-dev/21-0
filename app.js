@@ -295,7 +295,7 @@ function wavePopup(r, wave) {
      ${!r.you.length && !r.lost.length && !r.notable.length && !dec ? '<p class="muted">No big names moved.</p>' : ''}${G.fa.wave <= 3 ? `<p class="small muted">Asking prices just dropped about 12% for wave ${G.fa.wave}.</p>` : ''}`);
 }
 function fairTag(f) {
-  const [c, l] = f >= 1.12 ? ['good', 'Great for you'] : f >= .96 ? ['good', 'Fair'] : f >= .85 ? ['warn', 'You pay a bit more'] : ['bad', 'You overpay'];
+  const [c, l] = f >= 1.12 ? ['good', 'Great for you'] : f >= .96 ? ['', 'Fair'] : f >= .85 ? ['warn', 'You pay a bit more'] : ['bad', 'You overpay'];
   return `<span class="tag ${c}">${l}</span>`;
 }
 function seg(id, opts, cur) {
@@ -1089,7 +1089,7 @@ function offerCard(o, draft) {
     <div class="offerb"><div><div class="lbl">Get</div>${assetGroupX(o.get, id => o.get.length > 1 ? `data-act="offerDrop" data-id="${o.id}" data-a="${id}" data-draft="${draft ? 1 : ''}"` : '')}</div><div><div class="lbl">Send</div>${assetGroupX(o.give, id => o.give.length > 1 ? `data-act="offerDrop" data-id="${o.id}" data-a="${id}" data-draft="${draft ? 1 : ''}"` : '')}</div></div>
     ${(() => { const pl = E.acceptPlan(o.give, o.get); UI.plans = UI.plans || {}; UI.plans[o.id] = pl;
       return pl.cuts.length || pl.fill || (pl.restr || []).length ? `<div class="small planline">${(pl.restr || []).length ? `To fit it, Accept restructures ${pl.restr.map(r => esc(lastName(G.players[r.id].n))).join(', ')}${pl.cuts.length ? ' and' : ''}` : ''}${pl.cuts.length ? `${(pl.restr || []).length ? ' releases' : 'To fit it, Accept also releases'} ${pl.cuts.map(id => esc(lastName(G.players[id].n))).join(', ')} (saves ${money(pl.save)}${pl.dead ? `, ${money(pl.dead)} dead money` : ''})` : ''}${pl.fill ? `${pl.cuts.length ? '. ' : ''}Signs ${pl.fill} minimum-salary player${pl.fill !== 1 ? 's' : ''} to stay at 40` : ''}.</div>` : ''; })()}
-    <div class="row end"><button class="btn ghost sm" data-act="${draft ? 'declineDraft' : 'decline'}" data-id="${o.id}">Decline</button><button class="btn sm" data-act="counter" data-id="${o.id}" data-draft="${draft ? 1 : ''}">Counter</button><button class="btn sm go" data-act="${draft ? 'acceptDraft' : 'accept'}" data-id="${o.id}">Accept${UI.plans[o.id].cuts.length ? ` · releases ${UI.plans[o.id].cuts.length}` : (UI.plans[o.id].restr || []).length ? ' · restructures' : ''}</button></div></div>`;
+    <div class="row end"><button class="btn ghost sm" data-act="${draft ? 'declineDraft' : 'decline'}" data-id="${o.id}">Decline</button><button class="btn sm" data-act="counter" data-id="${o.id}" data-draft="${draft ? 1 : ''}">Counter</button><button class="btn sm ${(ev.fair >= 1.12 || (ev.fair >= .96 && (dw >= .1 || fills))) && ch > -3 ? 'go' : ''}" data-act="${draft ? 'acceptDraft' : 'accept'}" data-id="${o.id}">Accept${UI.plans[o.id].cuts.length ? ` · releases ${UI.plans[o.id].cuts.length}` : (UI.plans[o.id].restr || []).length ? ' · restructures' : ''}</button></div></div>`;
 }
 // ---------- home building blocks ----------
 // Four numbers at a glance, then one row per thing that might need you. Every row opens the full detail.
@@ -3906,13 +3906,11 @@ function dealsSheet(id) {
 // and says exactly what it will skip.
 const TIME_ACTS = new Set(['playWeek', 'toDeadline', 'simRest', 'poNext', 'poSkip', 'poRun', 'offseason', 'toResign', 'toFA', 'faWave', 'toDraft', 'toMyPick', 'draftNext', 'draftP', 'finishDraft', 'toCamp', 'toCutdown', 'startS2']);
 const BIG = {
-  toDeadline: () => { const n = E.DEADLINE_WEEK - G.week; return n >= 2 ? {title: `Sim ${n} weeks?`, body: `Plays Weeks ${G.week + 1} to ${E.DEADLINE_WEEK} without stopping, then stops at the trade deadline.`, go: `Sim to Week ${E.DEADLINE_WEEK}`} : null; },
   simRest: () => { const n = 18 - G.week, open = G.phase === 'deadline' || G.week < E.DEADLINE_WEEK, offers = offerCount();
     return {title: open ? 'Skip the trade deadline?' : `Sim the last ${n} weeks?`, warn: open,
       body: `Plays Weeks ${G.week + 1} to 18 without stopping.${open ? ` Trades close after Week ${E.DEADLINE_WEEK} and do not reopen until the offseason.` : ''}${offers ? ` Your ${offers} offer${offers !== 1 ? 's' : ''} will expire.` : ''}`, go: 'Sim to Week 18'}; },
   playWeek: () => G.phase === 'deadline' ? {title: `Play Week ${G.week + 1} and close trades?`, warn: true, body: `This is the trade deadline. Once you play, trades close until the offseason.${offerCount() ? ` Your ${offerCount()} offer${offerCount() !== 1 ? 's' : ''} will expire.` : ''}`, go: `Play Week ${G.week + 1}`} : null,
   poSkip: () => { const P = G.playoffs[G.season], alive = P && !Object.prototype.hasOwnProperty.call(P.elim, G.user); return alive ? {title: 'Sim the rest of the playoffs?', body: 'Your games are simmed too, all the way to the Super Bowl or until you are knocked out.', go: 'Sim to the end'} : null; },
-  poRun: () => ({title: 'Sim to the Super Bowl?', body: 'Plays your playoff games without stopping until the Super Bowl or until you are knocked out.', go: 'Sim ahead'}),
   toDraft: () => { if (!G.fa || G.fa.wave > 3) return null; const d = E.depth(G.user), empty = E.POS_ORDER.filter(pos => d[pos].length < E.STARTERS[pos]);
     return {title: 'Leave free agency early?', warn: empty.length > 0, body: `Wave ${G.fa.wave} of 3 is still open. The players left sign elsewhere.${empty.length ? ` You still have no starter at ${empty.join(', ')}.` : ''}`, go: 'Go to the draft'}; },
   runback: () => ({title: 'Start over?', warn: true, body: `This run ends here and you go back to Week 1 of 2026 with the ${G.teams[G.user].nick}. Your report card stays in your résumé.`, go: 'Start over'}),
@@ -3924,7 +3922,7 @@ function askFirst(c, el) {
     <div class="row end"><button class="btn ghost" data-act="closeModal">Not yet</button><button class="btn go" ${keep} data-force="1">${esc(c.go)}</button></div>`);
 }
 const ADVANCE = new Set(['playWeek', 'simRest', 'toDeadline', 'poRun', 'poNext', 'poSkip', 'startS2', 'toCutdown', 'toDraft', 'toFA', 'toMyPick', 'toResign', 'finishDraft', 'toCamp', 'simWeeks', 'simTo']);
-let lastAdvance = 0;
+let lastAdvance = 0, lastAdvA = '';
 document.addEventListener('click', e => {
   if (UI.guide != null && !e.target.closest('#guide')) showGuide(null);
   if (UI.ddOpen && !e.target.closest('.dd')) { UI.ddOpen = null; if (!e.target.closest('[data-act],[data-tab]')) { render(); return; } }
@@ -3935,13 +3933,13 @@ document.addEventListener('click', e => {
   if (el.dataset.act === 'closeModal' && e.target.closest('[data-stop]') && !e.target.closest('button')) return;
   if (el.disabled) return;
   const a = el.dataset.act, id = el.dataset.id;
-  // one tap moves the season once: a second tap while the first is still landing is ignored
-  if (ADVANCE.has(a)) { const now = Date.now(); if (now - lastAdvance < 800) return; lastAdvance = now; }
   if (el.classList.contains('go')) sfx('tap');
   const fromSheet = el.closest('#layer .sheet');
   if (fromSheet && SHEET_NAV.has(a)) UI.pushSheet = {html: fromSheet.innerHTML, wide: fromSheet.classList.contains('wide')};
   else if (a !== 'sheetBack') UI.pushSheet = null;
   if (BIG[a] && !el.dataset.force) { const c = BIG[a](el); if (c) { askFirst(c, el); return; } }
+  // one tap moves the season once: the same button tapped again while the first tap is still landing is ignored
+  if (ADVANCE.has(a)) { const now = Date.now(); if (a === lastAdvA && now - lastAdvance < 600) return; lastAdvance = now; lastAdvA = a; }
   if (BIG[a] && el.dataset.force && el.closest('#layer')) closeModal();     // you said yes: the question goes away before it runs
   if (TIME_ACTS.has(a) && G) G.newsMark = (G.news || []).length;
   if (a === 'seg' && el.dataset.go && el.closest('#layer')) closeModal();
