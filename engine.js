@@ -4495,11 +4495,19 @@ function rebuildReport() {
   // what kind of GM you were
   const changed = ros.filter(p => !S.ids.includes(p.id) && !String(p.id).startsWith('G-')).length;
   let style;
-  if (grades.length === 0 && (G.signings || []).length <= 1) style = {name: 'Stood pat', line: 'You trusted the roster you were handed.'};
-  else if (pw <= 4 && age >= S.age) style = {name: 'All in', line: 'You traded the future to win now.'};
-  else if (pw >= 8 && age < S.age) style = {name: 'Teardown', line: 'You sold veterans for picks and youth.'};
-  else if (changed >= 10) style = {name: 'Overhaul', line: `${changed} new faces on the 53.`};
-  else style = {name: 'Retool', line: 'You kept the core and patched the holes.'};
+  // the GM you were, from what you actually did: the loudest habit wins
+  const nTr = grades.length, sg = (G.signings || []).filter(x => x.apy >= 3), bigMoney = sg.reduce((t, x) => t + x.apy, 0);
+  const drafted = ros.filter(p => p.how === 'Draft'), draftHits = drafted.filter(p => p.ovr >= 74).length;
+  const ageD = age - S.age, scores = [
+    ['The Gunslinger', pw <= 4 && ageD >= -.2 ? 6 + (6.5 - pw) : 0, 'Traded the future for a shot right now.'],
+    ['The Architect', pw >= 8 && ageD < 0 ? 6 + (pw - 6.5) : 0, 'Sold veterans for picks and youth, and built it to last.'],
+    ['The Wheeler-Dealer', nTr >= 4 ? 4 + nTr : 0, `${nTr} trades. Nobody in the league answered the phone more.`],
+    ['The Big Spender', bigMoney >= 45 ? 4 + bigMoney / 12 : 0, `Handed out ${Math.round(bigMoney)} million a year in free agency.`],
+    ['The Draft Whisperer', draftHits >= 2 ? 5 + draftHits * 1.5 : 0, `${draftHits} draft picks already playing like starters.`],
+    ['The Loyalist', nTr === 0 && sg.length <= 1 ? 9 : 0, 'Trusted the roster you were handed, and rode it out.'],
+  ].sort((x, y) => y[1] - x[1]);
+  style = scores[0][1] > 0 ? {name: scores[0][0], line: scores[0][2]} : {name: 'The Fixer', line: 'Kept the core and went after the holes one at a time.'};
+  style.changed = changed;
 
   // lineup before and after
   const kept = new Set(S.ids);

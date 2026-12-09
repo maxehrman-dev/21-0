@@ -432,6 +432,15 @@ ul.news { list-style: none; padding: 0; margin: 0; max-height: 300px; overflow-y
 
 /* ---------- final report ---------- */
 .final { text-align: center; padding: 28px 18px; border-radius: 18px; border: 1px solid rgba(243,181,47,.5); background: radial-gradient(120% 90% at 50% 0%, rgba(243,181,47,.14), var(--panel) 60%); box-shadow: var(--shadow); }
+.fgm { display: inline-flex; align-items: center; gap: 14px; text-align: left; margin: 0 auto 14px; padding: 10px 16px 10px 10px; border-radius: 18px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.fgm .gmav { width: 76px; height: 76px; flex: none; }
+.fgm > div { display: grid; gap: 2px; }
+.fgmname { font-family: var(--display); font-weight: 900; text-transform: uppercase; font-size: 24px; line-height: 1.05; }
+.fhl { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 16px auto 0; max-width: 640px; }
+.fhl > div { display: grid; gap: 2px; padding: 10px 8px; border-radius: 12px; background: rgba(255,255,255,.04); border: 1px solid var(--line); }
+.fhl b { font-family: var(--display); font-size: 26px; color: var(--gold); line-height: 1; }
+.fhl span { font-size: 11.5px; color: var(--muted); line-height: 1.25; }
+@media (max-width: 560px) { .fhl { grid-template-columns: repeat(2, 1fr); } }
 .fhead { display: flex; align-items: center; justify-content: center; gap: 18px 28px; flex-wrap: wrap; margin-top: 14px; }
 .fside { display: flex; flex-direction: column; align-items: center; min-width: 96px; }
 .fovr { font-family: var(--display); font-weight: 900; font-size: clamp(56px, 11vw, 96px); line-height: .95; }

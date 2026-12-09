@@ -2639,6 +2639,35 @@ function deltaPill(a, b, lowerIsBetter, fmt) {
 
 // the report card comes at the end of 2027 and of every season after it
 const needsReport = () => G.season >= 2027 && !(G.season === 2027 ? G.reported : (G.reportedSeasons || {})[G.season]);
+// One line that sums up the run, from what happened on the field first and the roster second
+function finalHeadline(R, team) {
+  const F = Object.keys(G.history).map(Number).filter(y => G.history[y] && G.history[y].finish).sort((a, b) => a - b).slice(-2).map(y => G.history[y].finish);
+  const city = team.name.replace(' ' + team.nick, ''), rings = F.filter(f => f.label === 'Won the Super Bowl').length;
+  const po = F.filter(f => f.label !== 'Missed playoffs').length, wins = F.reduce((t, f) => t + f.w, 0), games = F.reduce((t, f) => t + f.w + f.l, 0);
+  if (F.some(f => f.perfect)) return 'Perfect. You did what nobody has ever done.';
+  if (rings >= 2) return `Back-to-back. ${city} has a dynasty.`;
+  if (rings) return `You brought a title to ${city}.`;
+  if (F.some(f => f.label === 'Lost in the Super Bowl')) return 'One game short of everything.';
+  if (F.some(f => f.label === 'Lost in the Conference Championship')) return 'Sixty minutes from the Super Bowl.';
+  if (po === 2) return `Two years, two playoff trips for the ${team.nick}.`;
+  if (po === 1 && R.delta >= 3) return `The ${team.nick} are on the rise.`;
+  if (po === 1) return `You got the ${team.nick} to January.`;
+  if (R.then.ovr <= 74 && R.delta >= 5) return `The build is on. The ${team.nick} are ${R.delta} points better.`;
+  if (games && wins / games >= .5) return `Winning football, but no playoffs in ${city}.`;
+  return R.delta >= 3 ? `Lean years, but the ${team.nick} are better than you found them.` : `A rough ride in ${city}.`;
+}
+// The run in five numbers worth bragging about
+function finalHighlights() {
+  const u = G.user, gs = [2026, 2027].flatMap(y => (G.results[y] || []).filter(g => g.a === u || g.h === u).map(g => ({...g, yr: y})));
+  if (!gs.length) return '';
+  const mine = g => g.h === u ? [g.hs, g.as] : [g.as, g.hs];
+  let run = 0, best = 0; for (const g of gs) { const [a, b] = mine(g); run = a > b ? run + 1 : 0; best = Math.max(best, run); }
+  const big = gs.slice().sort((x, y) => (mine(y)[0] - mine(y)[1]) - (mine(x)[0] - mine(x)[1]))[0], bm = mine(big);
+  const po = gs.filter(g => g.po && mine(g)[0] > mine(g)[1]).length, pf = gs.reduce((t, g) => t + mine(g)[0], 0);
+  const opp = g => G.teams[g.h === u ? g.a : g.h].nick;
+  const H = [[`${best}`, 'Longest win streak'], [`${bm[0]}-${bm[1]}`, `Biggest win · ${esc(opp(big))}${big.po ? ', ' + esc(big.po) : ''}`], [`${po}`, `Playoff win${po === 1 ? '' : 's'}`], [`${(pf / gs.length).toFixed(1)}`, 'Points a game']];
+  return `<div class="fhl">${H.map(([v, l]) => `<div><b class="num">${v}</b><span>${l}</span></div>`).join('')}</div>`;
+}
 function homeFinal() {
   const h = G.history, team = G.teams[G.user];
   const f26 = h[2026].finish, f27 = h[2027].finish;
@@ -2648,15 +2677,15 @@ function homeFinal() {
   const key = `${G.startedAt || ''}|${R.score}|${f26.w}-${f26.l}|${f27.w}-${f27.l}`;
   const prev = recordBest(G.user, {score: R.score, grade: R.grade, rec: `${f27.w}-${f27.l}`, key});
   const beat = prev && R.score > prev.score;
-  const headline = perfect ? 'Perfect. You did what nobody has done.' : R.delta >= 5 ? `You rebuilt the ${team.nick}.` : R.delta >= 0 ? `You retooled the ${team.nick}.` : `You reshaped the ${team.nick}.`;
+  const headline = finalHeadline(R, team);
 
   UI.share = [
-    `21-0 · I rebuilt the ${team.name}`,
+    `21-0 · ${headline}`,
     `Week 1 2026: ${R.then.ovr} OVR → end of 2027: ${R.now.ovr} OVR (#${R.rank} in the NFL)`,
     `2026: ${f26.w}-${f26.l}, ${f26.label}`,
     `2027: ${f27.w}-${f27.l}, ${f27.label}`,
     perfect ? 'PERFECT SEASON. 21-0.' : '',
-    `Rebuild grade: ${R.grade} (${R.score}/100) · ${R.style.name}`,
+    `GM grade: ${R.grade} (${R.score}/100) · ${R.style.name}`,
     `Report card: ${R.cats.map(c => `${c.label} ${c.g}`).join(' · ')}`,
     'Can you do better?',
   ].filter(Boolean).join('\n');
@@ -2687,6 +2716,8 @@ function homeFinal() {
   ].join('');
 
   return `<section style="padding:24px 0 14px"><div class="final">
+    <div class="fgm"><button class="gmav${GM_PHOTO ? ' photo' : ''}" data-act="gmPhoto" aria-label="${GM_PHOTO ? 'Change your photo' : 'Add your photo'}"${gmPhotoCss()}>${GM_PHOTO ? '' : esc((C.gmName || 'GM').split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase())}<span class="gmavcam">${GM_PHOTO ? 'Change' : '+ Photo'}</span></button>
+      <div><div class="kicker">General manager</div><b class="fgmname">${esc(C.gmName || 'Your name here')}</b><span class="small muted">${esc(team.name)} · ${esc(R.style.name)}</span>${C.gmName ? '' : '<button class="linkbtn small" data-act="hiredCard">Add your name and photo</button>'}</div></div>
     <div class="kicker">${esc(team.name)} · Week 1 2026 to the end of 2027</div>
     <div class="fhead">
       <div class="fside"><div class="small muted">You inherited</div><div class="fovr num ${oc(R.then.ovr)}">${R.then.ovr}</div><div class="small muted">Team OVR</div></div>
@@ -2695,14 +2726,15 @@ function homeFinal() {
       ${ring}
     </div>
     <h2 style="margin-top:12px">${esc(headline)}</h2>
-    <p class="lead" style="margin:6px auto 0">${perfect ? 'Twenty-one games, zero losses.' : `Best record: ${[f26, f27].sort((a, b) => (b.w - b.l) - (a.w - a.l))[0].w}-${[f26, f27].sort((a, b) => (b.w - b.l) - (a.w - a.l))[0].l}.`} GM style: <b style="color:var(--chalk)">${esc(R.style.name)}</b>. ${esc(R.style.line)}</p>
+    <p class="lead" style="margin:6px auto 0">${perfect ? 'Twenty-one games, zero losses. ' : ''}<b style="color:var(--chalk)">${esc(R.style.name)}.</b> ${esc(R.style.line)}</p>
     <div class="row" style="justify-content:center;gap:34px;margin-top:16px">
       ${Object.keys(h).map(Number).filter(y => h[y] && h[y].finish).sort((a, b) => a - b).map(y => `<div class="stat"><b class="num">${h[y].finish.w}-${h[y].finish.l}</b><span>${y} · ${esc(h[y].finish.label)}</span></div>`).join('')}
-      <div class="stat"><b class="num">${Object.values(G.goalsHit || {}).reduce((a, b) => a + b, 0)}/6</b><span>Season goals hit</span></div>
+      <div class="stat"><b class="num">${Object.values(G.goalsHit || {}).reduce((a, b) => a + b, 0)}/6</b><span>Season targets hit</span></div>
     </div>
+    ${finalHighlights()}
     ${prev ? `<p class="small" style="margin:14px 0 0;color:${beat ? 'var(--good)' : 'var(--muted)'}">${beat ? `New personal best with the ${esc(team.nick)}. Your old best was ${prev.grade} (${prev.score}).` : `Your best with the ${esc(team.nick)} is still ${prev.grade} (${prev.score}), ${esc(prev.rec)} in 2027.`}</p>` : ''}
     <div class="dare">Can you do better? Run it back with the same Week 1 roster, or take over a worse team.</div>
-    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn" data-act="share" data-k="final">Share my rebuild</button>${G.fired ? '<span class="tag bad">Fired</span>' : `<button class="btn go" data-act="keepGoing">Keep going: ${G.season + 1}</button>`}<button class="btn" data-act="runback">Run it back</button><button class="btn ghost" data-act="newgame">New team</button></div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn go" data-act="share" data-k="final">Share my card</button>${G.fired ? '<span class="tag bad">Fired</span>' : `<button class="btn" data-act="keepGoing">Keep going: ${G.season + 1}</button>`}<button class="btn" data-act="runback">Run it back</button><button class="btn ghost" data-act="newgame">New team</button></div>
   </div></section>
 
   ${[2026, 2027].map(s => E.goalMet(s)).some(Boolean) ? `<div class="grid g2" style="margin-bottom:14px">${[2026, 2027].map(s => { const g = E.goalMet(s); return g ? `<div class="card goalcard"><div class="kicker">${s} front office goal</div><b>${esc(g.goal)}</b><div class="row"><span class="tag ${g.met ? 'good' : 'bad'}">${g.met ? 'Met' : 'Missed'}</span><span class="small muted">${plu(g.wins, 'win')} vs ${g.proj} projected</span></div></div>` : ''; }).join('')}</div>` : ''}
@@ -3244,12 +3276,18 @@ async function rebuildCard(size) {
   const starters = E.POS_ORDER.filter(p => p !== 'K' && p !== 'P').flatMap(pos => d[pos].slice(0, E.STARTERS[pos]));
   const core = starters.sort((a, b) => (b.how ? 3 : 0) + b.ovr - ((a.how ? 3 : 0) + a.ovr)).slice(0, 4);
   const moves = keyMoves(R).slice(0, story ? 3 : 1);
+  const PW = story ? 230 : 184;   // your headshot, top right of the title
   const blocks = [
     {h: 70, draw: y => header(ctx, W, y, [C.gmName ? 'GM ' + C.gmName.toUpperCase() : '', yrs].filter(Boolean).join(' · '))},
-    {h: story ? 210 : 186, draw: y => {
-      txt(ctx, 'I REBUILT THE', 64, y + 40, `800 ${story ? 44 : 38}px ${FD}`, acc);
-      txt(ctx, name, 60, y + (story ? 166 : 144), fitFont(ctx, name, 900, story ? 150 : 128, W - 124), '#ffffff');
+    {h: story ? 230 : 200, draw: async y => {
+      const verb = perfect ? 'I WENT 21-0 WITH THE' : rings ? 'I WON IT ALL WITH THE' : R.delta >= 4 ? 'I REBUILT THE' : 'I RAN THE';
+      txt(ctx, verb, 64, y + 40, `800 ${story ? 44 : 38}px ${FD}`, acc);
+      txt(ctx, name, 60, y + (story ? 166 : 144), fitFont(ctx, name, 900, story ? 150 : 128, W - 124 - PW - 24), '#ffffff');
       ctx.fillStyle = acc; ctx.fillRect(64, y + (story ? 192 : 168), 200, 12); ctx.fillStyle = lum(team.c2) > .02 ? team.c2 : '#f3b52f'; ctx.fillRect(264, y + (story ? 192 : 168), 100, 12);
+      const px = W - 64 - PW, py = y - 6;
+      await drawGmPortrait(ctx, px, py, PW, PW, team, 26);
+      ctx.lineWidth = 4; rrect(ctx, px, py, PW, PW, 26); ctx.strokeStyle = acc; ctx.stroke();
+      if (C.gmName) { const gn = 'GM ' + C.gmName.toUpperCase(); rrect(ctx, px + 12, py + PW - 44, PW - 24, 34, 17); ctx.fillStyle = 'rgba(7,12,22,.85)'; ctx.fill(); txt(ctx, gn, px + PW / 2, py + PW - 20, fitFont(ctx, gn, 800, 22, PW - 44), '#ffffff', 'center'); }
     }},
     best && {h: story ? 260 : 214, draw: y => {
       const big = `${best.f.w}-${best.f.l}`, [lab, col] = shortFinish(best.f);
