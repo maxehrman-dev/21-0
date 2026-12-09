@@ -1735,6 +1735,8 @@ function simGame(a, h, opts = {}) {
   const S = {[a]: sideOf(a), [h]: sideOf(h)};
   // each side's game plan for this one: yours if you set it, otherwise the coach's read of the matchup
   const GP = {[a]: planFor(a, S[a], S[h]), [h]: planFor(h, S[h], S[a])}, GP0 = {[a]: GP[a], [h]: GP[h]}, adj = [];
+  // your fourth-down call: by the book, the coach's nerve, or let it ride
+  for (const t of [a, h]) if (GP[t].agg) S[t].coach = {...S[t].coach, aggr: GP[t].agg === 'safe' ? S[t].coach.aggr * .35 : Math.min(1.1, S[t].coach.aggr + .45)};
   const PO = t => GAME_PLANS.off[GP[t].off] || {}, PD = t => GAME_PLANS.def[GP[t].def] || {};
   // a coach plan that splits drives: the young player is in for his share of each team's possessions
   const split = {};
@@ -1781,6 +1783,8 @@ function simGame(a, h, opts = {}) {
     else if (down === 1 && togo <= 10) pp -= .03;
     if (q >= 3 && diff <= -9) pp += .18; if (q === 4 && diff >= 9) pp -= .28;
     if (left < 130 && diff <= 0) pp = .92;
+    else if ((q >= 4 || q === 5) && diff < 0 && left < 300) pp = Math.max(pp, .78);
+    else if (q >= 4 && diff > 0 && left < 360) pp = Math.min(pp, down === 3 && togo >= 6 ? .55 : .22);
     if (wx.k === 'snow') pp -= .08;
     return rand() < clamp(pp, .2, .95);
   };
@@ -1804,23 +1808,53 @@ function simGame(a, h, opts = {}) {
   while (plays++ < 400) {
     if (q > 4 && !ot) break;
     const off = S[poss], def = S[opp(poss)], t = poss, e = edge(t) - edge(opp(t)) * .5;
-    pre = keepLog ? {q: Math.min(q, 5), c: fmt().replace(/^Q\S+ /, ''), t, dn: down, tg: Math.round(Math.min(togo, 100 - yl)), sp: spot(t, yl)} : null;
-    // fourth down: kick, punt or go
+    pre = keepLog ? {q: Math.min(q, 5), c: fmt().replace(/^Q\S+ /, ''), t, dn: down, tg: togo >= 100 - yl ? 0 : Math.round(togo), sp: spot(t, yl)} : null;
+    const lead = score[t] - score[opp(t)], leftR = (4 - Math.min(4, q)) * 900 + clock;
+    // victory formation: leading late with the clock in hand, take a knee
+    if (!ot && q === 4 && lead > 0 && down < 4 && clock <= (4 - down) * 40 + 2) { pl(`${lastNameE(off.qb)} takes a knee to run out the clock`, 'run'); dres = 'End of the game'; clock = 0; break; }
+    if (q === 2 && down === 1 && clock <= 35 && yl < 45) { pl(`${lastNameE(off.qb)} takes a knee to end the half`, 'run'); tick(clock); continue; }
+    // last snap before the half or the game: kick it if it is makeable
+    { const dist = 100 - yl + 17, range = 55 + (A(off.k, 'Power') - 75) * .3 + wx.kick * 25;
+      if (down < 4 && clock <= 8 && dist <= range && ((q === 2) || (q === 4 && lead >= -3 && lead <= 0) || (ot && lead === 0))) { kickFG(t, dist); if (tick(5) === 'end') break; continue; } }
+    // fourth down: the coach weighs the score, the clock, the spot and the distance
     if (down === 4) {
-      const dist = 100 - yl + 17, diff = score[t] - score[opp(t)], left = (4 - Math.min(4, q)) * 900 + clock, desperate = q >= 4 && diff < 0 && left < 300;
-      const range = 55 + (A(off.k, 'Power') - 75) * .3 + wx.kick * 25;
-      const goFor = desperate || (togo <= 2 && yl >= 40 && rand() < .25 + off.coach.aggr * .8) || (togo <= 4 && yl >= 60 && dist > range - 8 && rand() < off.coach.aggr * .6) || (togo === 1 && yl >= 30 && rand() < off.coach.aggr * .5);
-      if (!goFor) {
-        if (dist <= range && !(desperate && diff < -3)) { kickFG(t, dist); if (tick(5) === 'end') break; continue; }
-        // punt
-        const net = clamp(41 + (A(off.pn, 'Distance') - 75) * .25 + randn() * 6 + wx.kick * 20, 25, 60);
+      const dist = 100 - yl + 17, diff = lead, left = leftR;
+      const range = 55 + (A(off.k, 'Power') - 75) * .3 + wx.kick * 25, inRange = dist <= range;
+      const late = q >= 4 || ot, scores = Math.ceil(-diff / 8);
+      let go = false;
+      if (late && diff < 0) {
+        // trailing late: a field goal only helps if it ties or wins, or if there is time for another possession
+        const fgHelps = -diff <= 3 || (-diff <= 8 && left > 240) || (-diff <= 11 && left > 420);
+        if (left < 120 + scores * 60) go = !(inRange && -diff <= 3);
+        else if (!fgHelps || !inRange) go = left < 420 + scores * 120 ? (yl >= 25 || togo <= 4) : (togo <= 2 && yl >= 45) || (togo <= 5 && yl >= 60 && !inRange);
+      } else if (late && diff >= 0 && diff <= 8) {
+        // leading or tied late: take the points, pin them deep, unless it is short and a first down ends it
+        go = togo <= 1 && yl >= 45 && left < 180 && rand() < .5 + off.coach.aggr * .5;
+      } else {
+        // the rest of the game: modern fourth-down math, leaned by the coach's nerve
+        const ag = off.coach.aggr, trail = diff < 0 && q >= 3 ? Math.min(.25, -diff * .015) : 0;
+        let p = 0;
+        if (togo <= 1) p = yl >= 70 ? .55 : yl >= 40 ? .5 : yl >= 30 ? .25 : .05;
+        else if (togo <= 3) p = yl >= 60 ? (inRange ? .22 : .55) : yl >= 45 ? .3 : .06;
+        else if (togo <= 6) p = yl >= 60 && !inRange ? .4 : yl >= 55 && !inRange ? .2 : 0;
+        else if (togo <= 10) p = yl >= 62 && !inRange ? .18 : 0;
+        if (yl >= 97 && togo <= 3 && diff <= 0) p += .2;            // fourth and goal from the doorstep
+        if (q === 2 && clock < 30 && inRange) p = 0;                  // take the points before the half
+        if (diff >= 17 && q >= 3) p *= .4;                             // no need to gamble with a big lead
+        go = rand() < clamp(p * (.55 + ag * 1.4) + trail, 0, .95);
+      }
+      if (!go) {
+        if (inRange && !(late && diff < -8 && left < 300)) { kickFG(t, dist); if (tick(5) === 'end') break; continue; }
+        // punt: a pooch when the field is short
+        const room = 100 - yl, net = clamp(Math.min(41 + (A(off.pn, 'Distance') - 75) * .25 + randn() * 6 + wx.kick * 20, room <= 45 ? room - 8 + randn() * 4 : 99), 20, 60);
         put(t, off.pn, 'punts', 1);
-        pl(`${lastNameE(off.pn)} punts ${Math.round(net)} yards${yl + net >= 100 ? ', touchback' : ''}`, 'punt');
-        const land = yl + net; dres = 'Punt'; newDrive(opp(t), land >= 100 ? 20 : Math.max(1, Math.round(100 - land))); if (tick(8) === 'end') break; continue;
+        const tb = yl + net >= 100;
+        pl(`${lastNameE(off.pn)} punts ${Math.round(net)} yards${tb ? ', touchback' : room <= 45 && yl + net >= 88 ? ', downed inside the 12' : ''}`, 'punt');
+        const land = yl + net; dres = 'Punt'; newDrive(opp(t), tb ? 20 : Math.max(1, Math.round(100 - land))); if (tick(8) === 'end') break; continue;
       }
     }
     let gain = 0, clockUse = 36, turnover = false, td = false, tdTxt = '', pend = null;
-    const hurry = (q === 2 || q >= 4) && clock < 120;
+    const hurry = (q === 2 && clock < 120) || ((q >= 4 || ot) && lead < 0 && leftR < 300) || (q >= 4 && lead <= 0 && clock < 120), milk = q >= 4 && !ot && lead > 0 && clock < 300;
     if (callPass(t)) {
       // the quarterback drops back
       const po = PO(t), pd = PD(opp(t)), so = off.coach.O, sd = def.coach.D;
@@ -1882,6 +1916,7 @@ function simGame(a, h, opts = {}) {
       pend = [`${lastNameE(rb)} runs ${['up the middle', 'left end', 'right end', 'off left tackle', 'off right tackle'][Math.floor(rand() * 5)]} for ${gn(gain)}${td ? ', TOUCHDOWN' : ''}${turnover ? '. Fumble, recovered by ' + opp(t) : ''}`, td ? 'td' : turnover ? 'to' : gain >= 15 ? 'big' : 'run'];
     }
     if (hurry) clockUse = Math.min(clockUse, 18);
+    else if (milk && clockUse > 9) clockUse = Math.max(clockUse, 42);   // bleed it: snap late, stay in bounds
     if (dcur) { dcur.n++; dcur.y += gain; }
     if (pend && td) pl(pend[0], pend[1]);
     else if (pend) { const fd = !turnover && yl + gain > 0 && gain >= togo && down <= 4; pl(pend[0] + (fd ? ', first down' : ''), pend[1]); }
@@ -3251,19 +3286,21 @@ function winProbR(ta, th, neutral) {
   return Phi(m / Math.sqrt(2 * SIM.teamNoise ** 2 + 4 * SIM.sharedNoise ** 2));
 }
 // Monte Carlo the rest of a season. Uses its own random stream so it never changes your sim.
-function project(season, sims) {
+function project(season, sims, track) {
   sims = sims || 400;
+  const TR = track ? {w: [0, 0], l: [0, 0], dw: [0, 0], dl: [0, 0]} : null;
   const rng = makeRng(7919 + season * 31 + G.week * 7);
   const ts = teamList(), R = {};
   for (const t of ts) R[t] = teamRating(t);
   const live = season === G.season && G.phase !== 'offseason' && G.phase !== 'preseason';
   const base = {}; for (const t of ts) base[t] = live ? record(t, season).w : 0;
-  const games = seasonGames(season).filter(([w]) => !live || w > G.week).map(([w, a, h]) => [a, h, winProbR(R[a], R[h])]);
+  const games = seasonGames(season).filter(([w]) => !live || w > G.week).map(([w, a, h]) => [a, h, winProbR(R[a], R[h]), w]);
   const out = {}; for (const t of ts) out[t] = {w: 0, po: 0, div: 0, sb: 0};
   const divs = {}; for (const t of ts) (divs[G.teams[t].div] = divs[G.teams[t].div] || []).push(t);
   for (let i = 0; i < sims; i++) {
     const W = {...base};
-    for (const [a, h, p] of games) rng() < p ? W[a]++ : W[h]++;
+    let won = null;
+    for (const [a, h, p, w] of games) { const aw = rng() < p; aw ? W[a]++ : W[h]++; if (TR && won === null && w === track.w && (a === track.t || h === track.t)) won = (a === track.t) === aw; }
     const key = t => W[t] + rng() * .5;
     const field = {};
     for (const conf of ['AFC', 'NFC']) {
@@ -3282,9 +3319,44 @@ function project(season, sims) {
     }
     out[rng() < winProbR(R[champ.AFC], R[champ.NFC], true) ? champ.AFC : champ.NFC].sb++;
     for (const t of ts) out[t].w += W[t];
+    if (TR && won !== null) { const k = won ? 'w' : 'l'; TR[k][1]++; if (field[G.teams[track.t].conf].includes(track.t)) TR[k][0]++; const dk = won ? 'dw' : 'dl'; TR[dk][1]++; if (field[G.teams[track.t].conf].indexOf(track.t) < 4 && field[G.teams[track.t].conf].indexOf(track.t) >= 0) TR[dk][0]++; }
   }
+  if (TR) return {win: TR.w[1] ? TR.w[0] / TR.w[1] : null, loss: TR.l[1] ? TR.l[0] / TR.l[1] : null, divWin: TR.dw[1] ? TR.dw[0] / TR.dw[1] : null, divLoss: TR.dl[1] ? TR.dl[0] / TR.dl[1] : null};
   for (const t of ts) { const o = out[t]; o.w = Math.round(o.w / sims * 10) / 10; o.po = o.po / sims; o.div = o.div / sims; o.sb = o.sb / sims; }
   return out;
+}
+// What your next game means: how a win or a loss moves your playoff and division odds, plus the storylines
+function gameStakes(w, opp) {
+  const t = G.user, s = G.season, out = {tags: [], swing: 0};
+  if (G.phase !== 'season' && G.phase !== 'deadline' && G.phase !== 'preseason') return out;
+  const same = G.teams[opp].div === G.teams[t].div, r = record(t, s), ro = record(opp, s);
+  const played = r.w + r.l;
+  if (same) out.tags.push(played >= 8 && Math.abs((r.w - r.l) - (ro.w - ro.l)) <= 2 ? 'Division lead on the line' : 'Division game');
+  const last = (G.results[s] || []).filter(g => (g.a === t && g.h === opp) || (g.h === t && g.a === opp)).pop();
+  if (last && ((last.h === t) ? last.hs < last.as : last.as < last.hs)) out.tags.push(`Revenge: they beat you ${Math.max(last.hs, last.as)}-${Math.min(last.hs, last.as)} in Week ${last.wk}`);
+  if (played < 6) return out;
+  const P = project(s, 500, {t, w}), cur = project(s, 500)[t];
+  if (P.win == null || P.loss == null) return out;
+  out.win = P.win; out.loss = P.loss; out.now = cur.po; out.swing = P.win - P.loss;
+  if (cur.po >= .985) out.tags.push(P.divWin != null && P.divWin - P.divLoss > .15 ? 'Playoff spot locked: the division is the prize' : 'Playoff spot all but locked');
+  else if (cur.po <= .015) out.tags.push('Playing for pride and the draft order');
+  else if (P.loss <= .03) out.tags.push('Must win: a loss all but ends the season');
+  else if (P.win >= .97 && cur.po < .93) out.tags.push('A win all but clinches a playoff spot');
+  else if (out.swing >= .25) out.tags.push('Huge playoff stakes');
+  else if (out.swing >= .12) out.tags.push('Big playoff stakes');
+  const oo = project(s, 500)[opp];
+  if (oo && oo.po > .1 && oo.po < .9 && played >= 10) out.tags.push(`They need it too: ${Math.round(oo.po * 100)}% playoff odds`);
+  return out;
+}
+// The number and the host city for each season's Super Bowl (the 2026 season ends with Super Bowl LXI)
+const SB_HOSTS = [['Inglewood, California', 'SoFi Stadium'], ['Atlanta, Georgia', 'Mercedes-Benz Stadium'], ['New Orleans, Louisiana', 'Caesars Superdome'], ['Miami Gardens, Florida', 'Hard Rock Stadium'],
+  ['Las Vegas, Nevada', 'Allegiant Stadium'], ['Houston, Texas', 'NRG Stadium'], ['Glendale, Arizona', 'State Farm Stadium'], ['Arlington, Texas', 'AT&T Stadium'], ['Tampa, Florida', 'Raymond James Stadium'],
+  ['Minneapolis, Minnesota', 'U.S. Bank Stadium'], ['Santa Clara, California', 'Levi’s Stadium'], ['Indianapolis, Indiana', 'Lucas Oil Stadium'], ['Detroit, Michigan', 'Ford Field'], ['Nashville, Tennessee', 'Nissan Stadium']];
+const roman = n => { let r = ''; for (const [v, k] of [[1000, 'M'], [900, 'CM'], [500, 'D'], [400, 'CD'], [100, 'C'], [90, 'XC'], [50, 'L'], [40, 'XL'], [10, 'X'], [9, 'IX'], [5, 'V'], [4, 'IV'], [1, 'I']]) while (n >= v) { r += k; n -= v; } return r; };
+function superBowlInfo(season) {
+  const n = season - 1965, i = season - 2026, H = i >= 0 && i < 2 ? SB_HOSTS[i] : SB_HOSTS[2 + (hashStr('sb' + season) % (SB_HOSTS.length - 2))];
+  const d = new Date(Date.UTC(season + 1, 1, 1)); while (d.getUTCDay() !== 0) d.setUTCDate(d.getUTCDate() + 1); d.setUTCDate(d.getUTCDate() + 7);
+  return {n, name: `Super Bowl ${roman(n)}`, num: roman(n), city: H[0], venue: H[1], date: d.toLocaleDateString('en-US', {month: 'long', day: 'numeric', year: 'numeric', timeZone: 'UTC'})};
 }
 // What the front office expects from this roster, set once per season
 const GOALS = [
@@ -4108,7 +4180,7 @@ function planRead(Sx, So) {
 }
 // the plan a team takes into a game: yours if you set one, otherwise the coach's read (other coaches do the same)
 function planFor(t, Sx, So) {
-  if (t === G.user && G.gp && G.gp.off) return {off: G.gp.off, def: G.gp.def, mine: true};
+  if (t === G.user && G.gp && G.gp.off) return {off: G.gp.off, def: G.gp.def, mine: true, agg: G.gp.agg};
   const r = planRead(Sx, So); return {off: r.off, def: r.def};
 }
 function planAdvice(opp) {
@@ -4126,9 +4198,9 @@ function planAdvice(opp) {
   const th = planRead(So, Sx), theirs = clamp(th.offV[th.off] * k, 0, .05) + clamp(th.defV[th.def] * k, 0, .05);
   return {off: r.off, def: r.def, offWhy: offWhy[r.off], defWhy: defWhy[r.def], odds, theirs, their: {off: th.off, def: th.def}, why: {off: offWhy, def: defWhy}};
 }
-function setGamePlan(off, def, lock) {
+function setGamePlan(off, def, lock, agg) {
   if (!off && !def) { G.gp = null; return; }
-  G.gp = {off: off || 'balanced', def: def || 'balanced', lock: !!lock};
+  G.gp = {off: off || 'balanced', def: def || 'balanced', lock: !!lock, agg: agg && agg !== 'coach' ? agg : undefined};
 }
 // how much your plan moves the win odds this week (0 when you go with the coach)
 function planOddsShift(opp) {
@@ -4467,7 +4539,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, faFloor, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen,
+  newGame, simGame, faFloor, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,

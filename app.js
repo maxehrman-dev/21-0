@@ -434,7 +434,8 @@ function watchGame(g, title, done) {
   el.className = 'cast'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Play by play');
   const tn = t => esc(G.teams[t].nick), QN = q => q > 4 ? 'OT' : `Q${q}`, DN = ['', '1st', '2nd', '3rd', '4th'];
   const SPEEDS = [['1x', 1700], ['2x', 800], ['4x', 300]];
-  el.innerHTML = `<div class="cast-in"><div class="kicker">${G.season} ${esc(title || 'playoffs')}</div>
+  const sbn = g.po === 'Super Bowl' ? E.superBowlInfo(G.season) : null;
+  el.innerHTML = `<div class="cast-in ${sbn ? 'sbcast' : ''}"><div class="kicker">${sbn ? `${esc(sbn.name)} · ${esc(sbn.venue)}, ${esc(sbn.city.split(',')[0])}` : `${G.season} ${esc(title || 'playoffs')}`}</div>
     <div class="cast-board"><div class="cteam">${badge(g.a)}<b>${tn(g.a)}</b><span class="cs num" id="cs-a">0</span></div><div class="cclock" id="cs-q">Kickoff</div><div class="cteam r"><span class="cs num" id="cs-h">0</span><b>${tn(g.h)}</b>${badge(g.h)}</div></div>
     <div class="cast-sit"><span id="cs-sit">Kickoff</span><div class="cfield" aria-hidden="true"><i id="cs-ball"></i></div></div>
     <div class="cast-feed" id="cs-feed" aria-live="polite"></div>
@@ -1229,8 +1230,19 @@ function previewCard(opp, home, title, sub, neutral) {
     <div class="pvhead">${side(G.user, M.me, myStar)}<div class="pvmid"><b class="num ${pc >= 55 ? 'good' : pc <= 45 ? 'bad' : ''}">${pc}%</b><span class="small muted">${neutral ? 'neutral field' : home ? 'at home' : 'on the road'}</span></div>${side(opp, M.them, M.star, true)}</div>
     <div class="pvbar" aria-hidden="true"><i style="width:${pc}%"></i></div>
     <div class="ngkeys">${M.best.edge > 0 ? key(M.best, 'good', 'Your edge') : ''}${M.worst.edge < 0 ? key(M.worst, 'bad', 'Their edge') : ''}</div>
-    ${facts.length ? `<p class="small muted pvfacts">${facts.map(esc).join(' · ')}</p>` : ''}
+    ${stakesLine(opp)}${facts.length ? `<p class="small muted pvfacts">${facts.map(esc).join(' · ')}</p>` : ''}
     ${planLineFor(opp)}</div>`;
+}
+// What is riding on the next game, in one line: the storyline and how a win or a loss moves your playoff odds
+function stakesLine(opp) {
+  if (G.phase === 'playoffs' || !UI.nextOpp) return '';
+  const key = `${G.season}-${G.week}-${opp}`;
+  if (!UI.stakes || UI.stakes.key !== key) UI.stakes = {key, v: E.gameStakes(UI.nextOpp.w, opp)};
+  const S = UI.stakes.v; if (!S.tags.length && S.win == null) return '';
+  if (S.win != null) S.now = Math.min(Math.max(liveProj(G.season).po, S.loss), S.win);
+  const big = S.swing >= .12 || S.tags.some(t => /Must win|clinch|Division lead/.test(t));
+  const P = v => `${Math.round(v * 100)}%`;
+  return `<div class="stakes ${big ? 'big' : ''}">${S.tags.length ? `<b>${esc(S.tags[0])}</b>${S.tags.slice(1).map(t => `<span class="small muted">${esc(t)}</span>`).join('')}` : ''}${S.win != null && S.now > .015 && S.now < .985 ? `<span class="stodds"><span>Playoff odds now <b class="num">${P(S.now)}</b></span><span>With a win <b class="num good">${P(S.win)}</b></span><span>With a loss <b class="num bad">${P(S.loss)}</b></span></span>` : ''}</div>`;
 }
 function nextGameCard() {
   const s = G.season, games = E.seasonGames(s).filter(([w, a, h]) => w > G.week && (a === G.user || h === G.user));
@@ -1269,20 +1281,20 @@ function matchSheet() {
 }
 // Pick how you attack and how you defend. The coach's read is marked; every choice shows what it does to your odds.
 // The plan is for this game only: next week the coach makes a new read, unless you tell him to keep yours.
-const GP_ICON = {balanced: '⚖', air: '↗', quick: '⚡', ground: '▮', blitz: '⚑', cover: '◫', stack: '▦'};
-function planNow(opp) { const A = E.planAdvice(opp), g = G.gp && G.gp.off ? G.gp : null; return {A, off: g ? g.off : A.off, def: g ? g.def : A.def, mine: !!g, lock: !!(g && g.lock)}; }
+function planNow(opp) { const A = E.planAdvice(opp), g = G.gp && G.gp.off ? G.gp : null; return {A, off: g ? g.off : A.off, def: g ? g.def : A.def, agg: (g && g.agg) || 'coach', mine: !!g, lock: !!(g && g.lock)}; }
 function planPicker(opp) {
   const P = planNow(opp), A = P.A, pctS = v => { const n = Math.round(v * 100); return n > 0 ? `+${n}%` : n < 0 ? `−${-n}%` : '±0'; };
-  const side = (k, title) => `<div class="gpside"><div class="gphead"><b>${title}</b><span class="small muted">${esc(E.GAME_PLANS[k][P[k]].d)}</span></div><div class="gpopts">${Object.keys(E.GAME_PLANS[k]).map(c => `<button class="gpopt ${P[k] === c ? 'on' : ''}" data-act="gpSet" data-k="${k}" data-v="${c}" aria-pressed="${P[k] === c}"><span class="gpi" aria-hidden="true">${GP_ICON[c]}</span><b>${esc(E.GAME_PLANS[k][c].n)}</b><span class="gpodds ${A.odds[k][c] > .004 ? 'good' : A.odds[k][c] < -.004 ? 'bad' : 'muted'}">${pctS(A.odds[k][c])}</span>${A[k] === c ? '<span class="gpcoach">Coach</span>' : ''}</button>`).join('')}</div>
+  const side = (k, title) => `<div class="gpside"><div class="gphead"><b>${title}</b><span class="small muted">${esc(E.GAME_PLANS[k][P[k]].d)}</span></div><div class="gpopts">${Object.keys(E.GAME_PLANS[k]).map(c => `<button class="gpopt ${P[k] === c ? 'on' : ''}" data-act="gpSet" data-k="${k}" data-v="${c}" aria-pressed="${P[k] === c}"><b>${esc(E.GAME_PLANS[k][c].n)}</b><span class="gpodds ${A.odds[k][c] > .004 ? 'good' : A.odds[k][c] < -.004 ? 'bad' : 'muted'}">${pctS(A.odds[k][c])}</span>${A[k] === c ? '<span class="gpcoach">Coach</span>' : ''}</button>`).join('')}</div>
     <p class="small gpwhy"><b>Coach:</b> ${esc(A.why[k][A[k]])}</p></div>`;
   return `<div class="card gpcard"><div class="cardh"><h3>Your game plan</h3>${P.mine ? '<button class="linkbtn" data-act="gpCoach">Go with the coach</button>' : '<span class="tag good">Coach’s call</span>'}</div>
     ${side('off', 'On offense')}${side('def', 'On defense')}
+    <div class="gpside"><div class="gphead"><b>Fourth downs</b><span class="small muted">${{safe: 'Punt and kick unless the game is on the line', coach: 'Your coach decides from the score, clock and spot', bold: 'Go for it on short yardage and in no-man’s land'}[P.agg]}</span></div><div class="gpopts">${[['safe', 'By the book'], ['coach', 'Coach’s feel'], ['bold', 'Aggressive']].map(([c, n]) => `<button class="gpopt ${P.agg === c ? 'on' : ''}" data-act="gpSet" data-k="agg" data-v="${c}" aria-pressed="${P.agg === c}"><b>${n}</b></button>`).join('')}</div></div>
     <p class="small muted">Their coach is likely to ${esc(E.GAME_PLANS.off[A.their.off].n.toLowerCase())} and ${esc(E.GAME_PLANS.def[A.their.def].n.toLowerCase())}. Coaches adjust at halftime when the score calls for it.</p>
     <label class="gplock"><input type="checkbox" data-act="gpLock" ${P.lock ? 'checked' : ''}> Keep my plan every week</label></div>`;
 }
 function planLineFor(opp) {
   const P = planNow(opp);
-  return `<button class="gpline" data-act="matchSheet"><span class="kicker">Game plan${P.mine ? '' : ' · coach’s call'}</span><b>${GP_ICON[P.off]} ${esc(E.GAME_PLANS.off[P.off].n)} · ${GP_ICON[P.def]} ${esc(E.GAME_PLANS.def[P.def].n)}</b><span class="gpchange">Change ›</span></button>`;
+  return `<button class="gpline" data-act="matchSheet"><span class="kicker">Game plan${P.mine ? '' : ' · coach’s call'}</span><b>${esc(E.GAME_PLANS.off[P.off].n)} <span class="muted">on offense</span> · ${esc(E.GAME_PLANS.def[P.def].n)} <span class="muted">on defense</span></b><span class="gpchange">Change ›</span></button>`;
 }
 function divisionCard() {
   const dv = E.divisions(), k = Object.keys(dv).find(x => dv[x].includes(G.user));
@@ -1361,7 +1373,7 @@ function planRecap(g) {
   const P = g.gp && g.gp[G.user]; if (!P) return '';
   const T = g.gp.tot && g.gp.tot[G.user], adj = (g.gp.adj || []).filter(x => x.t === G.user), them = g.gp[g.h === G.user ? g.a : g.h];
   const line = T ? `${T.py} passing yards, ${T.ry} rushing${T.sk ? `, sacked ${T.sk} time${T.sk !== 1 ? 's' : ''}` : ''}` : '';
-  return `<div class="gprecap"><span class="kicker">Your game plan${P.mine ? '' : ' (coach’s call)'}</span><b>${GP_ICON[P.off]} ${esc(E.GAME_PLANS.off[P.off].n)} · ${GP_ICON[P.def]} ${esc(E.GAME_PLANS.def[P.def].n)}</b>
+  return `<div class="gprecap"><span class="kicker">Your game plan${P.mine ? '' : ' (coach’s call)'}</span><b>${esc(E.GAME_PLANS.off[P.off].n)} <span class="muted">on offense</span> · ${esc(E.GAME_PLANS.def[P.def].n)} <span class="muted">on defense</span></b>
     <span class="small muted">${esc(line)}${them ? ` · they called ${esc(E.GAME_PLANS.off[them.off].n.toLowerCase())}, ${esc(E.GAME_PLANS.def[them.def].n.toLowerCase())}` : ''}</span>
     ${adj.map(x => `<span class="small gold">${x.q === 3 ? 'At halftime' : 'In the fourth quarter'} the coach switched to ${esc(E.GAME_PLANS.off[x.to].n.toLowerCase())}.</span>`).join('')}</div>`;
 }
@@ -1419,10 +1431,20 @@ function homePlayoffs() {
     <p class="lead">${alive ? `${4 - P.round} win${4 - P.round !== 1 ? 's' : ''} from a title. Play one round at a time, or sim ahead.` : 'Your season is over. Finish the bracket to see who wins it.'}</p></div>
     <div class="row">${alive && P.round < 3 ? '<button class="btn" data-act="poRun">Sim to the Super Bowl</button>' : ''}<button class="btn ${alive ? 'ghost' : ''}" data-act="poSkip">${alive ? 'Sim to the end' : 'Finish the playoffs'}</button>${alive ? `<button class="btn go lg" data-act="poNext">Play the ${esc(rn)}</button>` : ''}</div></section>
   ${alive && f.l === 0 && !P.champ ? `<div class="chasebar"><b>${f.w}-0</b><span>${21 - f.w} win${21 - f.w !== 1 ? 's' : ''} from the first perfect season ever</span></div>` : ''}
+  ${P.round === 3 && games[0] ? sbHero(games[0]) : ''}
   ${alive && opp ? previewCard(opp, mine.h === G.user, `Your ${rn} game`, `#${seed} vs #${mine.h === G.user ? mine.aSeed : mine.hSeed}`, mine.neutral) : ''}
-  ${games.length ? `<div class="card"><div class="cardh"><h3>${esc(rn)}</h3><span class="small muted">${games.length} game${games.length !== 1 ? 's' : ''}</span></div><div class="pomatch">${games.map(m => { const p = Math.round(E.homeWinP(m.a, m.h, m.neutral) * 100), me = m.a === G.user || m.h === G.user;
+  ${games.length && P.round !== 3 ? `<div class="card"><div class="cardh"><h3>${esc(rn)}</h3><span class="small muted">${games.length} game${games.length !== 1 ? 's' : ''}</span></div><div class="pomatch">${games.map(m => { const p = Math.round(E.homeWinP(m.a, m.h, m.neutral) * 100), me = m.a === G.user || m.h === G.user;
     return `<div class="porow ${me ? 'me' : ''}"><span class="small muted">${m.conf}</span><span class="poteam">${badge(m.a, 1)}<b>#${m.aSeed} ${esc(G.teams[m.a].nick)}</b></span><span class="small muted">${m.neutral ? 'vs' : 'at'}</span><span class="poteam">${badge(m.h, 1)}<b>#${m.hSeed} ${esc(G.teams[m.h].nick)}</b></span><span class="num small ${p >= 50 ? '' : 'muted'}">${p >= 50 ? esc(G.teams[m.h].abbr || m.h) : esc(G.teams[m.a].abbr || m.a)} ${Math.max(p, 100 - p)}%</span></div>`; }).join('')}</div></div>` : ''}
   ${P.rounds.length ? `<details class="fold card" data-fold="porounds" ${foldOpen('porounds')}><summary>Results so far</summary>${bracket()}</details>` : ''}`;
+}
+// The big game gets a billboard: the number, the city, the date and the story of each side
+function sbHero(m) {
+  const sb = E.superBowlInfo(G.season), P = G.playoffs[G.season];
+  const story = t => { const f = E.record(t, G.season), path = (G.results[G.season] || []).filter(g => g.po && (g.a === t || g.h === t)).map(g => { const o = g.a === t ? g.h : g.a; return `${G.teams[o].nick} ${g.a === t ? g.as : g.hs}-${g.a === t ? g.hs : g.as}`; });
+    return `<div class="sbteam ${t === G.user ? 'me' : ''}">${badge(t)}<b>${esc(G.teams[t].name)}</b><span class="small">${G.teams[t].conf} champions · ${f.w}-${f.l}</span>${path.length ? `<span class="small muted">Beat ${path.map(esc).join(', ')}</span>` : ''}</div>`; };
+  const p = Math.round(E.homeWinP(m.a, m.h, true) * 100);
+  return `<section class="sbhero"><div class="sbtop"><span class="kicker">${G.season} season championship</span><h2>Super Bowl <em>${sb.num}</em></h2><span class="sbwhere">${esc(sb.venue)} · ${esc(sb.city)} · ${esc(sb.date)}</span></div>
+    <div class="sbmatch">${story(m.a)}<div class="sbvs"><b>vs</b><span class="small muted">${p >= 50 ? esc(G.teams[m.h].nick) : esc(G.teams[m.a].nick)} ${Math.max(p, 100 - p)}%</span></div>${story(m.h)}</div></section>`;
 }
 function homeSeasonDone() {
   const f = E.userFinish(G.season), P = G.playoffs[G.season], gm = E.goalMet(G.season);
@@ -1432,7 +1454,7 @@ function homeSeasonDone() {
     <p class="lead">${f.perfect ? 'You did it. 21-0.' : `${esc(G.teams[P.champ].nick)} won it all.`}${gm ? ` Goal <b class="${gm.met ? 'gold' : 'bad'}">${gm.met ? 'met' : 'missed'}</b>.` : ''}</p>${verdictLine(G.season)}</div>
     <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button>${!needsReport() && !G.fired ? '<button class="btn" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run it</button>' : ''}</section>
   ${f.perfect ? `<div class="perfbanner"><b>21-0</b><span>The perfect season. Nobody has ever done it.</span><button class="btn go" data-act="relivePerfect">Relive it</button></div>` : ''}
-  ${P.champ === G.user ? `<div class="champbanner"><span class="kicker">Super Bowl champions</span><b>${esc(G.teams[G.user].name)}</b><span class="small muted">${f.perfect ? 'And nobody beat them. 21-0.' : `${f.w}-${f.l}, ${G.season}`}</span></div>` : ''}
+  ${P.champ === G.user ? `<div class="champbanner"><span class="kicker">${esc(E.superBowlInfo(G.season).name)} champions · ${esc(E.superBowlInfo(G.season).city)}</span><b>${esc(G.teams[G.user].name)}</b><span class="small muted">${f.perfect ? 'And nobody beat them. 21-0.' : `${f.w}-${f.l}, ${G.season}`}</span></div>` : ''}
   ${resultsStrip(G.season)}${E.goalStatus(G.season).length ? `<div class="card"><div class="cardh"><h3>Season goals</h3><span class="small muted">${E.goalStatus(G.season).filter(x => x.done).length} of 3</span></div>${goalsList(G.season)}</div>` : ''}${awardsCard(G.season)}
   <details class="fold card" style="margin-top:14px" data-fold="bracket" ${foldOpen('bracket')}><summary>Playoff bracket</summary>${bracket()}</details>`;
 }
@@ -2450,7 +2472,7 @@ function boxSheet(s, k, side) {
   side = side || (UI.boxSide && UI.boxSide.k === k ? UI.boxSide.v : (g.a === G.user || g.h === G.user ? me : (g.as > g.hs ? 'a' : 'h')));
   UI.boxSide = {k, v: side};
   const A = g.ba || {}, H = g.bh || {}, la = boxLines(g.ba), lh = boxLines(g.bh);
-  const when = g.po ? esc(g.po) : `Week ${g.wk}`;
+  const when = g.po === 'Super Bowl' ? esc(E.superBowlInfo(+s).name) : g.po ? esc(g.po) : `Week ${g.wk}`;
   const n = v => v == null ? '–' : Math.round(v).toLocaleString();
   const ry = (B, L) => B.ry != null ? B.ry : L ? L.reduce((a, r) => a + (r.st.ry || 0), 0) : null;
   const tot = (B, L) => B.py != null && ry(B, L) != null ? B.py + ry(B, L) : null;
@@ -3726,9 +3748,9 @@ document.addEventListener('click', e => {
     case 'hireSheet': hireSheet(el.dataset.k); return;
     case 'staffSheet': modal(`<div class="sheeth"><div><div class="kicker">${esc(G.teams[G.user].name)}</div><h3>Coaching staff</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${staffView()}`, true); return;
     case 'hire': { const r = E.hireCoach(el.dataset.k, id); if (!r.ok) { toast(r.msg); return; } persist(); closeModal(); render(); toast(r.msg); return; }
-    case 'gpSet': { const N = UI.nextOpp; if (!N) return; const P = planNow(N.opp); const nx = {off: P.off, def: P.def}; nx[el.dataset.k] = el.dataset.v; E.setGamePlan(nx.off, nx.def, P.lock); persist(); matchSheet(); render(); return; }
+    case 'gpSet': { const N = UI.nextOpp; if (!N) return; const P = planNow(N.opp); const nx = {off: P.off, def: P.def, agg: P.agg}; nx[el.dataset.k] = el.dataset.v; E.setGamePlan(nx.off, nx.def, P.lock, nx.agg); persist(); matchSheet(); render(); return; }
     case 'gpCoach': { E.setGamePlan(null); persist(); matchSheet(); render(); toast('Your coach calls the plan.'); return; }
-    case 'gpLock': { const N = UI.nextOpp; if (!N) return; const P = planNow(N.opp); E.setGamePlan(P.off, P.def, el.checked); persist(); toast(el.checked ? 'Your plan stays until you change it.' : 'Your coach makes a new plan each week.'); return; }
+    case 'gpLock': { const N = UI.nextOpp; if (!N) return; const P = planNow(N.opp); E.setGamePlan(P.off, P.def, el.checked, P.agg); persist(); toast(el.checked ? 'Your plan stays until you change it.' : 'Your coach makes a new plan each week.'); return; }
     case 'chemSheet': chemSheet(); return;
     case 'requestSheet': requestSheet(id); return;
     case 'inboxSheet': inboxSheet(); return;
