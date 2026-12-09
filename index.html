@@ -1914,6 +1914,20 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .coachrow2 .cimp li.good { color: var(--good); }
 .coachrow2 .cimp li.bad { color: var(--bad); }
 .coachrow2 .crfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.mydir { display: flex; flex-direction: column; gap: 4px; margin: 0 0 12px; }
+.mydir .tag { align-self: flex-start; }
+/* projected finish */
+.projhead { font-weight: 700; font-size: 16px; margin: 0 0 10px; }
+.projodds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.projodds > div { background: var(--panel2, rgba(255,255,255,.04)); border-radius: 10px; padding: 8px 10px; display: flex; flex-direction: column; }
+.projodds b { font-size: 20px; }
+.projodds span { font-size: 12px; color: var(--muted); }
+.projtbl { display: grid; gap: 2px; margin-bottom: 10px; }
+.projrow { display: grid; grid-template-columns: 28px 1fr 56px 64px; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; }
+.projrow.hd { font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding-top: 0; padding-bottom: 2px; }
+.projrow.me { background: rgba(245, 197, 66, .1); box-shadow: inset 3px 0 0 var(--gold, #f5c542); }
+.projrow .num:last-child, .projrow.hd span:last-child { text-align: right; }
+.projall { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; }
 </style>
 </head>
 <body>

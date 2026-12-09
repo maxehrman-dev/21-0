@@ -1474,6 +1474,34 @@ function homeSeason() {
     <div class="row">${playBtn()}<button class="btn go lg" data-act="${pre ? 'toDeadline' : 'simRest'}">${pre ? 'Sim to the trade deadline' : 'Sim rest of season'}</button></div></section>
   ${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
 }
+// Where the whole league is projected to finish, from 600 simulated seasons with today's rosters
+function projAll(s) {
+  const key = s + '-' + G.week + '-' + G.phase + '-' + (G.trades || []).length + '-' + E.teamRating(G.user).ovr.toFixed(1);
+  if (!UI.projAll || UI.projAll.key !== key) UI.projAll = {key, v: E.project(s, 600)};
+  return UI.projAll.v;
+}
+const projRec = w => { const x = Math.round(w); return `${x}-${17 - x}`; };
+const pctS = p => p >= .995 ? '>99%' : p < .005 ? '<1%' : Math.round(p * 100) + '%';
+function projCard(s) {
+  const P = projAll(s), me = G.teams[G.user], ts = E.teamList();
+  const div = ts.filter(t => G.teams[t].div === me.div).sort((a, b) => P[b].w - P[a].w || P[b].po - P[a].po);
+  const conf = ts.filter(t => G.teams[t].conf === me.conf).sort((a, b) => P[b].po - P[a].po || P[b].w - P[a].w), seed = conf.indexOf(G.user) + 1;
+  const fav = ts.slice().sort((a, b) => P[b].sb - P[a].sb).slice(0, 3), my = P[G.user], place = div.indexOf(G.user) + 1;
+  const head = my.po >= .5 ? `Projected ${projRec(my.w)}: ${place === 1 ? `wins the ${esc(me.div)}` : `${ordinalJ(place)} in the ${esc(me.div)}`}, the ${ordinalJ(seed)} seed` : `Projected ${projRec(my.w)}: ${ordinalJ(place)} in the ${esc(me.div)}, outside the playoffs`;
+  const row = t => `<div class="projrow${t === G.user ? ' me' : ''}">${badge(t, true)}<b>${esc(G.teams[t].nick)}</b><span class="num">${projRec(P[t].w)}</span><span class="small muted num">${pctS(P[t].po)}</span></div>`;
+  return `<div class="card o3 projcard"><div class="cardh"><h3>Projected finish</h3><button class="btn sm ghost" data-act="projSheet">All 32 teams</button></div>
+    <p class="projhead">${head}</p>
+    <div class="projodds"><div><b class="num">${pctS(my.po)}</b><span>Playoffs</span></div><div><b class="num">${pctS(my.div)}</b><span>Division</span></div><div><b class="num">${pctS(my.sb)}</b><span>Super Bowl</span></div></div>
+    <div class="projtbl"><div class="projrow hd"><span></span><span>${esc(me.div)}</span><span>Proj.</span><span>Playoffs</span></div>${div.map(row).join('')}</div>
+    <p class="small muted">Title favorites: ${fav.map(t => `${esc(G.teams[t].nick)} ${pctS(P[t].sb)}`).join(' · ')}. From 600 simulated seasons with today's rosters.</p></div>`;
+}
+function projSheet() {
+  const P = projAll(G.season), ts = E.teamList(), divs = [...new Set(ts.map(t => G.teams[t].div))].sort();
+  const row = t => `<div class="projrow${t === G.user ? ' me' : ''}">${badge(t, true)}<b>${esc(G.teams[t].nick)}</b><span class="num">${projRec(P[t].w)}</span><span class="small muted num">${pctS(P[t].po)}</span></div>`;
+  modal(`<div class="sheeth"><div><div class="kicker">${G.season} projection</div><h3>Projected standings</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <p class="small muted">Average record over 600 simulated seasons, with playoff odds. It moves as rosters change.</p>
+    <div class="projall">${divs.map(d => `<div class="projtbl"><div class="projrow hd"><span></span><span>${esc(d)}</span><span>Proj.</span><span>Playoffs</span></div>${ts.filter(t => G.teams[t].div === d).sort((a, b) => P[b].w - P[a].w).map(row).join('')}</div>`).join('')}</div>`, true);
+}
 function homePre() {
   const first = G.season === 2026;
   const s = G.season, fresh = first ? [] : newFaces(s);
@@ -1481,7 +1509,7 @@ function homePre() {
     <h2>${first ? `Week 1 with the ${esc(G.teams[G.user].nick)}` : `Your ${s} team`}${helpBtn('pre')}</h2>
     <p class="lead">Trades are open every week until the deadline after Week ${E.DEADLINE_WEEK}. Take it one game at a time, or sim ahead.</p></div>
     <div class="row"><button class="btn keep" data-act="toDeadline">Sim to the trade deadline</button><button class="btn go lg playbtn" data-act="playWeek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play Week 1</button></div></section>
-  ${kpiStrip(s)}<div class="homegrid">${homeMain(s, fresh.length ? `<div class="card o4"><div class="cardh"><h3>New this year</h3><span class="small muted">${fresh.length} new starter${fresh.length !== 1 ? 's' : ''}</span></div><div class="plist">${fresh.slice(0, 6).map(p => `<div class="trow">${pRow(p, `<span class="gold">${esc(p.how)}</span>`)}</div>`).join('')}</div></div>` : '')}${sideCards()}</div>`;
+  ${kpiStrip(s)}<div class="homegrid">${homeMain(s, projCard(s) + (fresh.length ? `<div class="card o4"><div class="cardh"><h3>New this year</h3><span class="small muted">${fresh.length} new starter${fresh.length !== 1 ? 's' : ''}</span></div><div class="plist">${fresh.slice(0, 6).map(p => `<div class="trow">${pRow(p, `<span class="gold">${esc(p.how)}</span>`)}</div>`).join('')}</div></div>` : ''))}${sideCards()}</div>`;
 }
 function homeDeadline() {
   const r = E.record(G.user, G.season);
@@ -2439,7 +2467,9 @@ function tradeBuilder(others, S, draftOffers) {
 function teamGrid(others, S) {
   const rows = others.map(t => ({t, wants: E.interestIn(t, 8).length, s: S[t]})).filter(x => !UI.tgFilter || UI.tgFilter === 'all' || (UI.tgFilter === 'sell' ? /Seller|Rebuilding/.test(x.s.status) : /Contender|Bubble/.test(x.s.status)))
     .sort((a, b) => b.wants - a.wants || a.t.localeCompare(b.t));
-  return `<div class="card"><div class="cardh"><h3>Call a team</h3>${seg('tgFilter', [['all', 'All'], ['buy', 'Buying'], ['sell', 'Selling']], UI.tgFilter || 'all')}</div>
+  const me = (E.situations() || {})[G.user], meant = {Contender: 'Teams expect you to buy: they ask more for veterans and value your picks less.', Bubble: 'You could go either way. Teams will deal on both sides.', Seller: 'Teams expect you to sell: contenders will call about your veterans.', Rebuilding: 'Teams expect you to sell: they offer picks and young players, and veteran free agents are harder to sell on winning.'};
+  const dirLine = me ? `<div class="mydir"><span class="tag ${/Seller|Rebuilding/.test(me.status) ? 'warn' : me.status === 'Contender' ? 'good' : ''}">League sees you as: ${esc(me.status)}</span><span class="small muted">${me.why ? esc(me.why) + ' ' : ''}${esc(meant[me.status] || '')}</span></div>` : '';
+  return `<div class="card"><div class="cardh"><h3>Call a team</h3>${seg('tgFilter', [['all', 'All'], ['buy', 'Buying'], ['sell', 'Selling']], UI.tgFilter || 'all')}</div>${dirLine}
     <div class="teamgrid">${rows.map(({t, wants, s}) => `<button class="tgtile" data-act="tPartner" data-t="${t}">${badge(t)}<span class="tgmain"><b>${esc(G.teams[t].nick)}</b><span class="small muted">${rec(t)} · ${s.status}</span></span><span class="tgright">${wants ? `<span class="tag gold">Wants ${wants}</span>` : ''}<span class="small muted">${money(E.capSpace(t))} room</span></span></button>`).join('')}</div></div>`;
 }
 // The contract side of a deal, in plain lines
@@ -3915,6 +3945,7 @@ document.addEventListener('click', e => {
     case 'optYes': case 'optNo': { const p = G.players[id]; if (E.decideOption(id, a === 'optYes')) toast(a === 'optYes' ? `${p.n} is signed through ${p.end}.` : `Declined. ${p.n} plays out ${G.season}.`); break; }
     case 'matchSheet': matchSheet(); return;
     case 'hireSheet': hireSheet(el.dataset.k); return;
+    case 'projSheet': projSheet(); return;
     case 'staffSheet': modal(`<div class="sheeth"><div><div class="kicker">${esc(G.teams[G.user].name)}</div><h3>Coaching staff</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${staffView()}`, true); return;
     case 'hire': { const r = E.hireCoach(el.dataset.k, id); if (!r.ok) { toast(r.msg); return; } persist(); closeModal(); render(); toast(r.msg); return; }
     case 'gpSet': { const N = UI.nextOpp; if (!N) return; const P = planNow(N.opp); const nx = {off: P.off, def: P.def, agg: P.agg}; nx[el.dataset.k] = el.dataset.v; E.setGamePlan(nx.off, nx.def, P.lock, nx.agg); persist(); matchSheet(); render(); return; }

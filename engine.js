@@ -429,7 +429,7 @@ function gmOf(t) {
 // ---------- team situation ----------
 // Every team is a Contender, Bubble team, Seller or Rebuilding, from playoff odds in season and roster rank otherwise.
 function situations() {
-  const key = `${G.season}-${G.phase}-${G.week}-${G.step || ''}`;
+  const key = `${G.season}-${G.phase}-${G.week}-${G.step || ''}-${(G.trades || []).length}`;
   if (G._sit && G._sit.key === key) return G._sit.map;
   const map = {};
   const ts = teamList();
@@ -444,6 +444,12 @@ function situations() {
     const committed = rosterRaw(t).filter(p => p.end > G.season).reduce((s, p) => s + p.cap, 0);
     map[t] = {status, po, rank, tightNext: committed / nextCap > .88};
   }
+  // your own label follows what you do, not just your roster: sell veterans for picks and the league treats you as rebuilding
+  { const d = userDirection(), m = map[G.user];
+    if (m && d.dir === 'sell' && (m.status === 'Contender' || m.status === 'Bubble')) { m.status = inSeason ? 'Seller' : 'Rebuilding'; m.why = d.line; }
+    else if (m && d.dir === 'buy' && (m.status === 'Rebuilding' || m.status === 'Seller') && m.po >= .1) { m.status = 'Bubble'; m.why = d.line; }
+    else if (m) m.why = d.line;
+    if (m) m.dir = d; }
   // league-wide supply of good starters at each position
   const good = {};
   for (const p of Object.values(G.players)) if (G.teams[p.tm] && p.ovr >= 85) good[p.pos] = (good[p.pos] || 0) + 1;
@@ -648,6 +654,19 @@ function pickValue(pk, forTeam) {
 }
 // The draft that comes next: in the offseason it is this one until it is done, otherwise next spring's
 function nextDraftYear() { return G.phase === 'offseason' && !G.draftDone ? G.season : G.season + 1; }
+// what your trades over the last year say about you
+function userDirection() {
+  const recent = (G.trades || []).filter(r => r.season === G.season || (r.season === G.season - 1 && /Offseason|Draft/.test(r.when) && G.phase !== 'offseason'));
+  let sold = 0, bought = 0, picksIn = 0, picksOut = 0, youngIn = 0;
+  for (const r of recent) {
+    for (const id of r.giveIds || []) { const p = G.players[id]; if (!p) { picksOut++; continue; } if (ageAdj(p) >= 27 && p.ovr >= 76) sold += p.ovr >= 84 ? 2 : 1; }
+    for (const id of r.getIds || []) { const p = G.players[id]; if (!p) { picksIn++; continue; } if (ageAdj(p) >= 28 && p.ovr >= 76) bought += p.ovr >= 84 ? 2 : 1; else if (ageAdj(p) <= 25) youngIn++; }
+  }
+  const sell = sold * 1.2 + (picksIn - picksOut) * .6 + youngIn * .4 - bought * 1.2, n = k => k === 1 ? '' : 's';
+  if (sell >= 3) return {dir: 'sell', score: sell, line: `You have traded away ${sold} veteran starter${n(sold)}${picksIn - picksOut > 0 ? ` and added ${picksIn - picksOut} pick${n(picksIn - picksOut)}` : ''}${youngIn ? ` and ${youngIn} young player${n(youngIn)}` : ''}.`};
+  if (sell <= -3) return {dir: 'buy', score: sell, line: `You have added ${bought} veteran${n(bought)}${picksOut - picksIn > 0 ? ` and spent ${picksOut - picksIn} pick${n(picksOut - picksIn)}` : ''}.`};
+  return {dir: null, score: sell, line: ''};
+}
 function rebuilding(t) {
   if (CACHE && t in CACHE.rb) return CACHE.rb[t];
   const v = rebuildingRaw(t);
