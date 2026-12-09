@@ -332,6 +332,7 @@ function sheetReady() {
 }
 new MutationObserver(() => { document.documentElement.classList.toggle('modal-open', !!$('#layer .modal:not(.closing)')); sheetReady(); }).observe(document.getElementById('layer') || document.body, {childList: true, subtree: true});
 const closeModal = () => {
+  camStop();
   UI.sheetStack = []; UI.pushSheet = null;
   if (UI.reelAfter != null) { const at = UI.reelAfter; UI.reelAfter = null; setTimeout(() => pickReel(at), 260); }   // the picks made after yours
   const m = $('#layer .modal');
@@ -3207,7 +3208,8 @@ function hiredSheet(guide) {
   modal(`<div class="sheeth"><div><div class="kicker">Official</div><h3>You're the ${esc(team.nick)} GM</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="hired"><img id="hiredImg" class="sharepreview post" alt="Your hiring card"><div class="hiredside">
       <label class="namefield"><span class="small muted">Your name</span><input id="gmNameH" maxlength="40" placeholder="Your name" value="${esc(C.gmName)}" autocomplete="name"></label>
-      <button class="btn" data-act="gmPhoto">${GM_PHOTO ? 'Change photo' : 'Add your photo'}</button>${PH.get('base') ? `<label class="suitsw"><input type="checkbox" data-act="gmSuit" ${suitOn() ? 'checked' : ''}> Suit and tie</label>` : ''}${GM_PHOTO ? ' <button class="btn sm" data-act="gmPhotoClear">Remove photo</button>' : ''}
+      ${deskPhoto() ? `<div class="photodrop" data-act="gmPhoto" role="button" tabindex="0"><b>${GM_PHOTO ? 'Change your photo' : 'Add your photo'}</b><span class="small muted">Drop a selfie here, paste one (Ctrl/⌘ V) or click to choose a file</span></div>
+      <div class="row">${camOk() ? '<button class="btn go" data-act="gmCam">Use webcam</button>' : ''}<button class="btn" data-act="gmPhoto">Choose a file</button></div>` : `<button class="btn" data-act="gmPhoto">${GM_PHOTO ? 'Change photo' : 'Add your photo'}</button>`}${PH.get('base') ? `<label class="suitsw"><input type="checkbox" data-act="gmSuit" ${suitOn() ? 'checked' : ''}> Suit and tie</label>` : ''}${GM_PHOTO ? ' <button class="btn sm" data-act="gmPhotoClear">Remove photo</button>' : ''}
       <p class="small muted" id="photoStatus">Any selfie works: face the camera, head and shoulders. It becomes a suit-and-tie studio headshot and stays on this device.</p>
     </div></div>
     <div class="row end"><button class="btn" data-act="share" data-k="hired">Share card</button><button class="btn go" data-act="hiredGo">Start the job</button></div>`, true);
@@ -3217,6 +3219,36 @@ async function drawHiredPreview() {
   const img = $('#hiredImg'); if (!img || !G) return;
   try { await recomposePhoto(); } catch (e) { console.error(e); }
   try { const r = await hiredCard('post'); const i2 = $('#hiredImg'); if (i2) i2.src = r.cv.toDataURL('image/jpeg', .9); } catch (e) { console.error(e); }
+}
+// on a computer: drop, paste or the webcam; on a phone the file picker already offers the camera
+const deskPhoto = () => matchMedia('(hover: hover) and (pointer: fine)').matches;
+const camOk = () => !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia) && deskPhoto();
+let CAM = null;
+function camStop() { if (CAM) { CAM.getTracks().forEach(t => t.stop()); CAM = null; } }
+async function camSheet() {
+  UI.camBack = !!$('#hiredImg');
+  modal(`<div class="sheeth"><div><div class="kicker">Webcam</div><h3>Take your headshot</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="camwrap"><video id="camV" autoplay playsinline muted></video><div class="camguide" aria-hidden="true"></div><div id="camCount" class="camcount"></div><p id="camMsg" class="cammsg">Starting the camera…</p></div>
+    <p class="small muted">Head and shoulders inside the oval, light in front of you. It turns into a studio headshot.</p>
+    <div class="row end"><button class="btn" data-act="camClose">Cancel</button><button class="btn go" data-act="camSnap" id="camBtn" disabled>Take photo</button></div>`, true);
+  try {
+    CAM = await navigator.mediaDevices.getUserMedia({video: {facingMode: 'user', width: {ideal: 1280}, height: {ideal: 960}}, audio: false});
+    const v = $('#camV'); if (!v) { camStop(); return; }
+    v.srcObject = CAM; await v.play().catch(() => {});
+    const m = $('#camMsg'); if (m) m.remove(); const b = $('#camBtn'); if (b) b.disabled = false;
+  } catch (e) { camStop(); const m = $('#camMsg'); if (m) m.textContent = 'The browser did not allow the camera. Choose a file instead.'; }
+}
+async function camSnap() {
+  const v = $('#camV'), b = $('#camBtn'); if (!v || !v.videoWidth || UI.camBusy) return;
+  UI.camBusy = true; if (b) b.disabled = true;
+  const c = $('#camCount');
+  for (const n of [3, 2, 1]) { if (c) { c.textContent = n; c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop'); } await new Promise(r => setTimeout(r, 750)); if (!$('#camV')) { UI.camBusy = false; return; } }
+  const cv = document.createElement('canvas'); cv.width = v.videoWidth; cv.height = v.videoHeight; cv.getContext('2d').drawImage(v, 0, 0);
+  if (c) c.textContent = ''; const fl = document.createElement('div'); fl.className = 'camflash'; v.parentNode.appendChild(fl);
+  camStop(); UI.camBusy = false;
+  const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', .92));
+  if (UI.camBack) hiredSheet(UI.hiredGuide); else closeModal();
+  pickGmPhoto(new File([blob], 'webcam.jpg', {type: 'image/jpeg'}));
 }
 async function pickGmPhoto(file) {
   if (!file || !/^image\//.test(file.type || 'image/')) { toast('That is not a photo.'); return; }
@@ -4289,6 +4321,9 @@ document.addEventListener('click', e => {
     case 'switchPick': switchSheet(el.dataset.t); return;
     case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(() => hiredSheet(false), 200); return; }
     case 'gmPhoto': { const i = $('#gmPhotoIn'); if (i) i.click(); return; }
+    case 'gmCam': camSheet(); return;
+    case 'camSnap': camSnap(); return;
+    case 'camClose': camStop(); if (UI.camBack) hiredSheet(UI.hiredGuide); else closeModal(); return;
     case 'gmSuit': PH.set('suit', suitOn() ? '0' : '1'); recomposePhoto(true).then(() => { if ($('#hiredImg')) hiredSheet(UI.hiredGuide); else render(); }); return;
     case 'gmPhotoClear': GM_PHOTO = null; try { localStorage.removeItem(PHOTO_KEY); } catch (err) { /* storage unavailable */ } ['base', 'geo', 'cut', 'look'].forEach(k => PH.set(k, null)); toast('Photo removed.'); if ($('#hiredImg')) { hiredSheet(UI.hiredGuide); return; } break;
     case 'hiredGo': { const g = UI.hiredGuide; UI.hiredGuide = false; closeModal(); if (g) setTimeout(() => showGuide(0), 300); return; }
@@ -4337,6 +4372,12 @@ document.addEventListener('input', e => {
 
 loadLocalCareer();
 { const pi = document.createElement('input'); pi.type = 'file'; pi.accept = 'image/*'; pi.id = 'gmPhotoIn'; pi.hidden = true; document.body.appendChild(pi); }
+// a photo dropped or pasted while the photo spot is on screen
+{ const zone = () => $('.photodrop'), img = L => [...(L || [])].find(f => /^image\//.test(f.type));
+  document.addEventListener('dragover', e => { const z = zone(); if (!z) return; e.preventDefault(); z.classList.add('over'); });
+  document.addEventListener('dragleave', e => { const z = zone(); if (z && !e.relatedTarget) z.classList.remove('over'); });
+  document.addEventListener('drop', e => { const z = zone(); if (!z) return; e.preventDefault(); z.classList.remove('over'); const f = img(e.dataTransfer && e.dataTransfer.files); if (f) pickGmPhoto(f); else toast('Drop a photo file.'); });
+  document.addEventListener('paste', e => { if (!zone()) return; const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => /^image\//.test(i.type)); if (it) { e.preventDefault(); pickGmPhoto(it.getAsFile()); } }); }
 Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
   .then(([d, h]) => {
     DATA = d; HEADS = h;

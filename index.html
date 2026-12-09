@@ -1928,6 +1928,18 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .projrow.me { background: rgba(245, 197, 66, .1); box-shadow: inset 3px 0 0 var(--gold, #f5c542); }
 .projrow .num:last-child, .projrow.hd span:last-child { text-align: right; }
 .projall { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 6px 18px; }
+/* desktop photo: drop zone and webcam */
+.photodrop { border: 2px dashed var(--line); border-radius: 14px; padding: 18px 16px; display: flex; flex-direction: column; gap: 4px; cursor: pointer; transition: border-color .15s, background .15s; }
+.photodrop:hover, .photodrop.over { border-color: var(--gold); background: rgba(243, 181, 47, .06); }
+.camwrap { position: relative; border-radius: 16px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 60vh; margin: 0 auto 10px; }
+.camwrap video { width: 100%; height: 100%; object-fit: cover; transform: scaleX(-1); display: block; }
+.camguide { position: absolute; left: 50%; top: 46%; width: 38%; aspect-ratio: 3 / 4; transform: translate(-50%, -50%); border: 3px solid rgba(255,255,255,.75); border-radius: 50%; box-shadow: 0 0 0 9999px rgba(0,0,0,.35); pointer-events: none; }
+.camcount { position: absolute; inset: 0; display: grid; place-items: center; font: 900 120px/1 var(--fd, inherit); color: #fff; text-shadow: 0 4px 30px rgba(0,0,0,.6); pointer-events: none; }
+.camcount.pop { animation: campop .75s ease-out; }
+@keyframes campop { from { transform: scale(1.5); opacity: 0; } 30% { opacity: 1; } to { transform: scale(.9); opacity: .2; } }
+.cammsg { position: absolute; inset: auto 0 12px; text-align: center; color: #fff; margin: 0; }
+.camflash { position: absolute; inset: 0; background: #fff; animation: camflash .5s ease-out forwards; }
+@keyframes camflash { from { opacity: .9; } to { opacity: 0; } }
 </style>
 </head>
 <body>
