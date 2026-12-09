@@ -47,6 +47,7 @@ function newGame(DATA, userTeam, seed) {
     players[id] = {id, n, pos, tm, age, ovr, cap, end, st25, st26, inj: !!inj, rook: !!rook, prior: prior || ovr, pot: pot || null, potWhy: potWhy || '', prod: prod == null ? -1 : prod, hype: hype == null ? 30 : hype, hist: [[2026, ovr, 'Week 1']]};
     if (why) { players[id].why = why; if (why.t) players[id].at = why.t; }
     if (r1) players[id].r1 = r1;
+    rookieCeiling(players[id]);
     // contracts that pay more after this season (extensions, back-loaded deals) switch to their real average next year
     if (apy != null && end >= 2027) players[id].apy = apy;
     // hurt at kickoff: most come back during the season, about one in five is out for the year
@@ -365,10 +366,33 @@ function ratingOf(list, dd) {
 
 // ---------- contracts / value ----------
 // QBs age slower, running backs faster
+// Years in the league: from the draft year when we know it, from the rookie deal when we can read it, else from age
+function expOf(p, yr) {
+  yr = yr || G.season;
+  const dy = p.draftYr || p.dy;
+  return dy ? Math.max(1, yr - dy + 1) : Math.max(4, Math.round(p.age - 22));
+}
+// A rookie's ceiling comes from where he was drafted first and his age second: a 25-year-old first-rounder still has room
+function rookieCeiling(p) {
+  if (!p.rook || !p.potWhy) return;
+  const w = p.potWhy, bonus = /top-10/.test(w) ? 16 : /first-round/.test(w) ? 13 : /round 2/.test(w) ? 10 : /round 3/.test(w) ? 8 : /day 3/.test(w) ? 5 : 4;
+  p.dy = p.dy || (p.end - (/undrafted/.test(w) ? 2 : 3));
+  const ex = expOf(p, 2026), left = ex <= 1 ? 1 : ex === 2 ? .8 : ex === 3 ? .55 : .3;
+  const agePen = Math.max(0, p.age - 23) * 1.1, room = Math.max(bonus * .45, bonus - agePen) * left;
+  p.pot = Math.max(p.pot || p.ovr, Math.min(97, Math.round(p.ovr + room)));
+}
 function ageAdj(p) { return p.pos === 'QB' ? p.age - 4 : p.pos === 'RB' ? p.age + 2 : p.age; }
+// What teams pay for is the track record, not one season: the current rating counts most, the career baseline and the
+// last few years pull it back toward who he has been. A one-year spike gets paid less, a down year after good ones a bit more.
+function trackOvr(p) {
+  const past = (p.hist || []).filter(h => h[0] < G.season).map(h => h[1]).slice(-3);
+  const base = p.prior || p.ovr, hist = past.length ? past.reduce((a, b) => a + b, 0) / past.length : p.ovr;
+  const r = p.ovr * .6 + base * .25 + hist * .15;
+  return clamp(r, p.ovr - 4, p.ovr + 3);
+}
 function market(p) {
   const top = MARKET_TOP[p.pos] || 10;
-  let v = top * Math.pow(clamp((p.ovr - 52) / 40, 0, 1.1), 2.3);
+  let v = top * Math.pow(clamp((trackOvr(p) - 52) / 40, 0, 1.1), 2.3);
   const a = ageAdj(p);
   if (a >= 33) v *= .55; else if (a >= 31) v *= .75; else if (a >= 29) v *= .9;
   return Math.max(1.1, Math.round(v * 10) / 10);
@@ -2040,19 +2064,30 @@ function boxFrom(t, d, Lt, tt) {
 // About one starter in a hundred gets hurt each game: most miss a few weeks, some the season.
 // Injuries: none while the 2026 first half plays out on autopilot, rare after that, rarer still for quarterbacks.
 // Every injury to your team goes in G.injLog so the game can tell you the moment you get control back.
+const INJ_TYPES = {short: ['ankle sprain', 'hamstring strain', 'concussion', 'shoulder sprain', 'knee sprain', 'back spasms'], mid: ['high ankle sprain', 'MCL sprain', 'broken hand', 'hamstring tear', 'turf toe'],
+  season: ['torn ACL', 'torn Achilles', 'broken leg', 'torn pectoral', 'Lisfranc injury']};
+// what a season-ending injury takes from a player the next year: worse with age, worst for running backs and pass rushers
+function injuryToll(p) {
+  if (!p.injSev) return 0;
+  const a = ageAdj(p), base = {'torn ACL': 2, 'torn Achilles': 3.5, 'broken leg': 1.5, 'torn pectoral': 1, 'Lisfranc injury': 2}[p.injSev] || 1.5;
+  return base * (a >= 30 ? 1.6 : a >= 27 ? 1.2 : .8) * (p.pos === 'RB' || p.pos === 'EDGE' ? 1.3 : 1);
+}
 function injuries(t, tr) {
   const out = [];
   if (G.season === 2026 && (G.phase === 'preseason' || (G.phase === 'season' && G.week < DEADLINE_WEEK))) return out;
   for (const pos of POS_ORDER) for (const p of tr.d[pos].slice(0, STARTERS[pos])) {
     if (pos === 'K' || pos === 'P') continue;
     if (rand() > .0045 * (pos === 'QB' ? .5 : 1)) continue;
-    const r = rand(), wk = r < .65 ? rint(1, 3) : r < .94 ? rint(4, 7) : 99;
-    p.inj = true; p.injW = wk;
+    // older players and running backs break down more often and stay out longer
+    const a = ageAdj(p), r = rand() - (a >= 31 ? .04 : 0) - (pos === 'RB' ? .03 : 0), wk = r < .65 ? rint(1, 3) : r < .94 ? rint(4, 7) : 99;
+    const T = wk <= 3 ? INJ_TYPES.short : wk <= 7 ? INJ_TYPES.mid : INJ_TYPES.season, type = T[Math.floor(rand() * T.length)];
+    p.inj = true; p.injW = wk; p.injT = type;
+    if (wk === 99) p.injSev = type;                 // it follows him into next season
     out.push(p.id);
     if (t === G.user) {
-      (G.injLog = G.injLog || []).push({id: p.id, wk, season: G.season, week: G.week + 1});
-      G.news.unshift(`${p.n} (${p.pos}) is hurt: ${wk === 99 ? 'out for the season' : `out about ${wk} week${wk !== 1 ? 's' : ''}`}.`);
-    } else if (p.ovr >= 85 && wk >= 4) G.news.unshift(`${G.teams[t].nick} lose ${p.n} (${p.pos} ${p.ovr}) ${wk === 99 ? 'for the season' : `for about ${plu(wk, 'week')}`}.`);
+      (G.injLog = G.injLog || []).push({id: p.id, wk, season: G.season, week: G.week + 1, type});
+      G.news.unshift(`${p.n} (${p.pos}) has a ${type}: ${wk === 99 ? 'out for the season' : `out about ${wk} week${wk !== 1 ? 's' : ''}`}.`);
+    } else if (p.ovr >= 85 && wk >= 4) G.news.unshift(`${G.teams[t].nick} lose ${p.n} (${p.pos} ${p.ovr}) to a ${type} ${wk === 99 ? 'for the season' : `for about ${plu(wk, 'week')}`}.`);
   }
   return out;
 }
@@ -2076,7 +2111,7 @@ function simWeekRaw(w) {
   tradeRequests(w);
   if (G.teams[G.user]) coachMail(w);
   inSeasonGrowth(w);
-  for (const p of Object.values(G.players)) if (p.injW !== undefined && p.injW !== 99) { p.injW--; if (p.injW <= 0) { p.inj = false; delete p.injW; delete p.injPre; } }
+  for (const p of Object.values(G.players)) if (p.injW !== undefined && p.injW !== 99) { p.injW--; if (p.injW <= 0) { p.inj = false; delete p.injW; delete p.injPre; delete p.injT; } }
   G.week = w;
   // the league's own trades: a trickle early, a rush the week of the deadline
   if (w < DEADLINE_WEEK && w >= 2 && rand() < .28) aiTradeWindow(1);
@@ -2277,11 +2312,16 @@ function beginOffseason() {
     if (move < 0 && prior <= p.ovr + 1) keep = .85;                            // he has been this player before
     if (gp < 6) keep = Math.min(keep, .6);                                     // a small sample proves little
     const back = Math.round(move * (keep - 1) * 10) / 10;                     // negative after a hot year, positive after a cold one
-    const age = (a <= 22 ? 1.2 : a <= 24 ? .9 : a <= 26 ? .5 : a <= 28 ? .3 : a <= 30 ? 0 : a <= 32 ? -1.1 : a <= 34 ? -2.4 : -3.8 - Math.max(0, a - 35));
-    const parts = {age, dev: 0, back, move};
-    if (p.pot > p.ovr) parts.dev = (p.pot - p.ovr) * (a <= 24 ? .22 : a <= 26 ? .14 : .04);
+    let age = (a <= 22 ? 1.2 : a <= 24 ? .9 : a <= 26 ? .5 : a <= 28 ? .3 : a <= 30 ? 0 : a <= 32 ? -1.1 : a <= 34 ? -2.4 : -3.8 - Math.max(0, a - 35));
+    // the first three years are when players grow, whatever their age: an older rookie still gets his jump
+    const ex = expOf(p, prev), early = ex <= 3;
+    if (early) age = Math.max(age, (ex <= 1 ? 1.3 : ex === 2 ? 1 : .6) * (a <= 24 ? 1 : a <= 26 ? .85 : a <= 28 ? .55 : .3));
+    const parts = {age, dev: 0, back, move, inj: -injuryToll(p)};
+    if (p.pot > p.ovr) parts.dev = (p.pot - p.ovr) * (early ? .24 * (a <= 26 ? 1 : .65) : a <= 24 ? .22 : a <= 26 ? .14 : .04);
+    // a young player who earned snaps and played well grows faster; one who sat all year grows slower
+    if (early && gp >= 12) parts.dev += .4; else if (early && gp <= 3 && !p.inj) parts.dev -= .3;
     if (p.devShare && a <= 26) parts.dev = parts.dev * (1 + .7 * Math.min(1, p.devShare / 12)) + Math.min(1, p.devShare / 12);   // a coach plan put him on the field
-    let d = parts.age + parts.dev + (p.rook ? .6 : 0);
+    let d = parts.age + parts.dev + (p.rook ? .6 : 0) + parts.inj;
     if (d > 0 && p.ovr >= 88) d *= p.ovr >= 92 ? .5 : .75;                   // the top is hard to reach and harder to climb
     d += back;
     return {parts, d, prior, start};
@@ -2292,13 +2332,13 @@ function beginOffseason() {
     const {parts, prior, start} = progParts(p);
     let d = progParts(p).d - drift * .3 + randn() * (ageAdj(p) >= 25 && ageAdj(p) <= 30 ? .7 : 1);
     d = clamp(Math.round(d), -9, 7);
-    const why = parts.back >= 1.5 && d > 0 ? 'Bounced back' : parts.back <= -1.5 && d < 0 ? 'Came back to earth' : parts.move >= 3 && d >= 0 ? 'Proved it was real'
+    const why = parts.inj <= -1.5 && d < 0 ? `Not the same after the ${p.injSev}` : parts.back >= 1.5 && d > 0 ? 'Bounced back' : parts.back <= -1.5 && d < 0 ? 'Came back to earth' : parts.move >= 3 && d >= 0 ? 'Proved it was real'
       : d >= 3 && parts.dev >= 1.2 ? 'Development' : d <= -2 && parts.age <= -2.5 ? 'Age decline' : d > 0 ? 'Improved' : d < 0 ? 'Slipped' : 'Steady';
     // the season's story stays on his card: where he started, where he finished
     if (Math.abs(p.inGain || 0) >= 2 && G.teams[p.tm]) { histInit(p, start, prev); p.hist.push([prev, p.ovr, 'End of season']); }
     p.campD = clamp(p.ovr + d, 40, 99) - p.ovr; p.campWhy = why; p.campPrior = prior;
     p.age = Math.round((p.age + 1) * 10) / 10;
-    p.inj = false; delete p.injW; delete p.injPre; p.rook = false; delete p.devShare; delete p.inGain;
+    p.inj = false; delete p.injW; delete p.injPre; delete p.injT; delete p.injSev; p.rook = false; delete p.devShare; delete p.inGain;
     // retirement: rare before 30, likely by 36; fringe players go sooner, stars hang on; nobody signing you is a hint
     const ra = p.pos === 'K' || p.pos === 'P' ? p.age - 6 : ageAdj(p);
     let rp = ra >= 36 ? .75 : ra >= 34 ? .45 : ra >= 32 ? .2 : ra >= 30 ? .06 : 0;
@@ -2335,7 +2375,16 @@ function resignPrice(p, yrs) { return Math.round(askFor(p) * lenFactor(p, yrs ||
 // A free agent's current asking price; players cut late in the offseason get one on the spot.
 function askOf(p) { if (!(p.ask > 0)) p.ask = askFor(p); return p.ask; }
 function askFor(p) { const m = market(p); return Math.round(m * (1 + (p.ovr >= 80 ? .08 : 0)) * 10) / 10; }
-function yearsFor(p) { const a = ageAdj(p); return a <= 28 ? 4 : a <= 31 ? 3 : a <= 33 ? 2 : 1; }
+// How long a deal runs: young stars lock in long, aging vets and depth players go year to year, running backs short
+function yearsFor(p) {
+  const a = ageAdj(p), o = p.ovr;
+  if (p.pos === 'K' || p.pos === 'P') return p.age <= 33 ? 4 : p.age <= 37 ? 2 : 1;
+  let y = a <= 28 ? 4 : a <= 30 ? 3 : a <= 32 ? 2 : 1;
+  if (o >= 87 && a <= 28) y = 5;
+  if (p.pos === 'RB') y = Math.min(y, a <= 25 ? 3 : 2);
+  if (o < 66) y = 1; else if (o < 72) y = Math.min(y, 2);
+  return y;
+}
 function resignPlayer(id, yes, yrs) {
   const p = G.players[id], r = G.resign[id];
   if (!p || !r || p.tm !== G.user) return;                 // traded away since: not yours to re-sign
@@ -2893,7 +2942,7 @@ function makePick(prospect) {
   const id = (G.season === 2027 ? 'R27-' : `R${G.season % 100}-`) + prospect.rank;
   if (prospect.ovr == null) scoutProspect(prospect);
   const verdict = draftVerdict(prospect.ovr, prospect.lo, prospect.hi);
-  addPlayer({id, n: prospect.n, pos: prospect.pos, tm: slot.owner, age: Math.round((21 + (hashStr('age' + prospect.n) % 26) / 10) * 10) / 10, ovr: prospect.ovr, pot: prospect.pot, potWhy: `drafted #${slot.no}, ${prospect.sch}`, prior: prospect.ovr, cap: rookieCap(slot.no), end: G.season + 3, st25: `${prospect.sch} (big board #${prospect.rank})`, st26: '', inj: false, rook: true, draft: slot.no, how: slot.owner === G.user ? 'Draft' : undefined,
+  addPlayer({id, draftYr: G.season, n: prospect.n, pos: prospect.pos, tm: slot.owner, age: Math.round((21 + (hashStr('age' + prospect.n) % 26) / 10) * 10) / 10, ovr: prospect.ovr, pot: prospect.pot, potWhy: `drafted #${slot.no}, ${prospect.sch}`, prior: prospect.ovr, cap: rookieCap(slot.no), end: G.season + 3, st25: `${prospect.sch} (big board #${prospect.rank})`, st26: '', inj: false, rook: true, draft: slot.no, how: slot.owner === G.user ? 'Draft' : undefined,
     proj: [prospect.lo, prospect.hi], camp: 1, verdict, r1: slot.no <= 32 ? [G.season, slot.no] : undefined, prod: -1, hype: eggOf(prospect.n) ? eggOf(prospect.n).hype : Math.max(10, Math.round(70 - slot.no * .5)), egg: prospect.egg, hist: [[G.season, prospect.ovr, `Drafted #${slot.no}, scouts said ${prospect.lo}-${prospect.hi}`]]});
   slot.sel = {id, n: prospect.n, pos: prospect.pos, sch: prospect.sch, rank: prospect.rank, ovr: prospect.ovr, lo: prospect.lo, hi: prospect.hi, verdict};
   if (slot.owner === G.user) G.news.unshift(`Draft: you take ${prospect.n} (${prospect.pos}, ${prospect.sch}) at #${slot.no}.`);
