@@ -1834,7 +1834,7 @@ function draftTradesTab(D, slot) {
     const theirs = upcoming.filter(o => o.owner !== G.user && o.rd === rd && !(slot && o.no === slot.no && slot.owner !== G.user && false));
     const mine = upcoming.filter(o => o.owner === G.user);
     return `${seg2}<div class="grid g2 dtrades">
-      <div class="card"><div class="cardh"><h3>Move up</h3><span class="small muted">Priced on the draft chart</span></div>
+      <div class="card"><div class="cardh"><h3>Move up</h3><span class="small muted">Priced like real draft-day deals</span></div>
         <div class="wkchips">${[1, 2, 3, 4, 5, 6, 7].filter(r => upcoming.some(o => o.rd === r)).map(r => `<button class="chip ${r === rd ? 'on' : ''}" data-act="seg" data-seg="dtround" data-k="${r}">Round ${r}</button>`).join('')}</div>
         ${theirs.map(upRow).join('') || '<p class="small muted">No other team picks left in this round.</p>'}</div>
       <div class="card"><div class="cardh"><h3>Move down</h3><span class="small muted">Teams behind you that want your pick</span></div>
@@ -1859,12 +1859,12 @@ function draftUpSheet(pickId) {
   const r = E.moveUpPrice(pickId), sl = E.draftSlotOf(pickId), k = G.picks.find(x => x.id === pickId);
   if (!k) return;
   const who = k.owner, best = G.draft.pool[0];
-  if (!r || !r.give) { popup('Draft day', `#${sl ? sl.no : ''} is out of reach`, `<p class="lead">The ${esc(G.teams[who].nick)} want about ${plu(Math.round(r ? r.want : 0), 'point')} on the draft chart for it. Your picks after it add up to ${Math.round(r ? r.have : 0)}.</p><p class="small muted">Picks in later years count too, and players can make up the rest.</p><div class="row"><button class="btn go" data-act="draftHaggle">Offer players too</button></div>`); UI.dealX = {partner: who, give: [], get: [pickId]}; return; }
+  if (!r || !r.give) { popup('Draft day', `#${sl ? sl.no : ''} is out of reach`, `<p class="lead">The ${esc(G.teams[who].nick)} want about ${esc(E.valueWords(r ? r.want : 0))} for it, and your picks after it are only worth about ${esc(E.valueWords(r ? r.have : 0))} together.</p><p class="small muted">Picks in later years count too, and players can make up the rest.</p><div class="row"><button class="btn go" data-act="draftHaggle">Offer players too</button></div>`); UI.dealX = {partner: who, give: [], get: [pickId]}; return; }
   UI.dealX = {partner: who, give: r.give, get: r.get};
   const vg = r.give.reduce((a, id) => a + E.chartValue(id), 0), vt = E.chartValue(pickId);
   modal(`<div class="sheeth"><div><div class="kicker">Draft day · move up${sl ? ` to #${sl.no}` : ''}</div><h3>Trade with the ${esc(G.teams[who].nick)}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="pkdeal"><div><div class="lbl">You send</div>${pickChips(r.give)}</div><div class="pkarrow" aria-hidden="true">→</div><div><div class="lbl">You get</div>${pickChips(r.get)}</div></div>
-    <p class="small muted">Draft chart: you give ${Math.round(vg)} points for ${Math.round(vt)}. Moving up always costs a little extra.${best && sl ? ` Best player on the board right now: ${esc(best.n)} (${best.pos}).` : ''}</p>
+    <p class="small muted">${vg > vt * 1.02 ? `You pay about ${Math.round((vg / vt - 1) * 100)}% over what the pick is worth, which is the usual price of moving up.` : 'A fair price for the move.'}${best && sl ? ` Best player on the board right now: ${esc(best.n)} (${best.pos}).` : ''}</p>
     <div class="row end"><button class="btn" data-act="draftHaggle">Haggle on the phone</button><button class="btn go" data-act="draftDo">Make the trade</button></div>`, true);
 }
 function draftDownSheet(pickId) {
@@ -2263,6 +2263,23 @@ const posChips = (key, cur) => { const shop = SHOP_KEYS.has(key), NS = shop ? ne
   return `<div class="poschips" role="group" aria-label="Filter by position">${(shop && NS.size ? [['NEEDS', 'My needs'], ...POS_GROUPS] : POS_GROUPS).map(([k, l]) => `<button class="pchip ${(cur || 'ALL') === k || (cur && cur !== k && k !== 'ALL' && k !== 'NEEDS' && cur !== 'NEEDS' && POS_GROUPS.every(([g]) => g !== cur) && inGroup(cur, k)) ? 'on' : ''} ${k === 'NEEDS' ? 'needchip' : ''}" data-act="posFilter" data-k="${key}" data-v="${k}">${l}${shop && k !== 'ALL' && k !== 'NEEDS' && hasNeed(k) ? '<i class="ndot" aria-label="a need"></i>' : ''}</button>`).join('')}</div>`; };
 // One side of the deal, each item with an x to take it out
 const dockSide = (ids, side) => ids.length ? ids.map(id => `<div class="dockitem">${assetMini(id)}<button class="xs" data-act="toggle" data-side="${side}" data-id="${id}" aria-label="Take ${esc(E.assetName(id))} out of the deal">×</button></div>`).join('') : '<span class="small muted">Nothing yet</span>';
+// Ways to make a deal, one at a time: what they would want for your ask, or what they would send for what you offer
+function optionsSheet(kind) {
+  const P = UI.partner; if (!P || !G.teams[P]) return;
+  const O = UI.opts && UI.opts.kind === kind && UI.opts.P === P && UI.opts.key === UI.give.join() + '|' + UI.get.join() ? UI.opts
+    : (UI.opts = {kind, P, i: 0, key: UI.give.join() + '|' + UI.get.join(), list: E.cached(() => kind === 'ask' ? E.askOptions(P, UI.give, UI.get) : E.offerOptions(P, UI.give))()});
+  if (!O.list.length) { closeModal(); toast(kind === 'ask' ? 'They do not see a deal for that. Try asking for less.' : `The ${tname(P)} do not have a fit for that. Try another team.`); return; }
+  const i = Math.min(O.i, O.list.length - 1), x = O.list[i], n = O.list.length, wd = E.winsDelta(G.user, x.get, x.give);
+  const dots = n > 1 ? `<div class="optnav"><button class="btn sm ghost" data-act="optGo" data-k="-1" ${i === 0 ? 'disabled' : ''} aria-label="Previous option">‹</button><span class="optdots">${O.list.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</span><button class="btn sm ghost" data-act="optGo" data-k="1" ${i === n - 1 ? 'disabled' : ''} aria-label="Next option">›</button></div>` : '';
+  const list = ids => ids.map(id => `<div class="dockitem">${assetMini(id)}</div>`).join('');
+  modal(`<div class="sheeth"><div><div class="kicker">${esc(G.teams[P].name)} · option ${i + 1} of ${n}</div><h3>${kind === 'ask' ? 'What they want' : 'What they would give'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="optbody" data-swipe="opt">
+    <div class="offerb dealsheet"><div><div class="lbl">You send</div>${list(x.give)}</div><div><div class="lbl">You get</div>${list(x.get)}</div></div>
+    <div class="row" style="gap:8px;margin-top:8px">${fairTag(x.ev.fair)}<span class="small muted">For your team: <b class="${wd >= .05 ? 'good' : wd <= -.05 ? 'bad' : ''}">${winsTxt(wd)}</b> a season</span></div>
+    ${coachLine(E.coachTake(x.give, x.get))}</div>
+    ${dots}
+    <div class="row end"><button class="btn" data-act="optUse">Edit this deal</button><button class="btn go" data-act="optCall">Make the call</button></div>`, true);
+}
 // Buyer, hold or seller: from Week 4 to the deadline. The coach gives his read; the choice shapes who calls.
 function deadlinePlan() {
   const open = (G.phase === 'season' && G.week >= 4 && G.week < E.DEADLINE_WEEK) || G.phase === 'deadline';
@@ -2395,13 +2412,15 @@ function tradeBuilder(others, S, draftOffers) {
     <div class="card col-get"><div class="cardh"><h3>${esc(G.teams[P].name)}</h3><span class="small muted">Value to them</span></div><div class="needline" title="Tap a need to see your players who could fill it"><span class="lbl">They need</span>${needChips('tTheirNeed', UI.tposGive, P)}</div>${side('tsGet', theirs, picks(P), 'tposGet')}</div>
     <div class="col-panel">${teamPanel('tNeedPos', UI.tposGet)}</div>
   </div>
-  ${UI.get.length && !UI.give.length
+  ${UI.give.length && !UI.get.length
+    ? `<button class="dockpill mobonly" data-act="theirOffer"><span class="dp-count">${UI.give.length} for 0</span><span class="dp-mood">See what they would send</span><span class="dp-go">What would you give?</span></button>`
+    : UI.get.length && !UI.give.length
     ? `<button class="dockpill mobonly" data-act="balance"><span class="dp-count">0 for ${UI.get.length}</span><span class="dp-mood">Let them build your side</span><span class="dp-go">Ask what they want</span></button>`
     : `<button class="dockpill mobonly" data-act="dealSheet"><span class="dp-count">${UI.give.length} for ${UI.get.length}</span><span class="dp-mood ${ready ? (ev.ok ? 'good' : ev.ratio >= .85 ? 'warn' : 'bad') : ''}">${esc(pillMood)}</span><span class="dp-go">Review</span></button>`}
-  <div class="dealdock card deskonly-grid"><div class="dock-sides"><div><div class="lbl">You send</div>${dockSide(UI.give, 'give')}</div><div><div class="lbl">You get</div>${dockSide(UI.get, 'get')}</div></div>
+  <div class="dealdock card deskonly-grid"><div class="dock-sides"><div><div class="lbl">You send${UI.give.length ? ' <button class="linkbtn small" data-act="clearGive">Clear</button>' : ''}</div>${dockSide(UI.give, 'give')}</div><div><div class="lbl">You get${UI.get.length ? ' <button class="linkbtn small" data-act="clearGet">Clear</button>' : ''}</div>${dockSide(UI.get, 'get')}</div></div>
     <div class="dock-right"><b class="dmood ${dState} ${UI.lastMood !== mood ? 'flash' : ''}">${esc(mood)}</b>${(() => { UI.lastMood = mood; return ''; })()}${ready ? `<span class="small muted">For your team: <b class="${E.winsDelta(G.user, UI.get, UI.give) >= .05 ? 'good' : E.winsDelta(G.user, UI.get, UI.give) <= -.05 ? 'bad' : ''}">${winsTxt(E.winsDelta(G.user, UI.get, UI.give))}</b> a season${(() => { const ch = E.chemTrade(UI.give, UI.get).d; return ch ? ` · locker room <b class="${ch > 0 ? 'good' : 'bad'}">${ch > 0 ? '+' : ''}${ch}</b>` : ''; })()}</span>` : ''}${ready ? `<div class="meter ${ev.ok ? 'yes' : ev.ratio >= .85 ? 'close' : ''}" role="meter" aria-valuemin="0" aria-valuemax="125" aria-valuenow="${Math.round(Math.min(1.25, ev.ratio) * 100)}" aria-label="How they feel"><i style="width:${Math.min(100, ev.ratio * 80)}%"></i></div>` : ''}
       ${ready ? contractLines(ev) : ''}${ready ? coachLine(E.coachTake(UI.give, UI.get)) : ''}
-      <div class="row nowrap">${ready && E.salaryBack(P, UI.give, UI.get) ? `<button class="btn" data-act="takeSalary">Take back salary</button>` : ''}<button class="btn" data-act="balance" ${UI.get.length ? '' : 'disabled'}>Ask what they want</button><button class="btn go" data-act="callTeam" ${ready ? '' : 'disabled'}>Make the call</button></div></div></div>`;
+      <div class="row nowrap">${ready && E.salaryBack(P, UI.give, UI.get) ? `<button class="btn" data-act="takeSalary">Take back salary</button>` : ''}${UI.give.length && !UI.get.length ? '<button class="btn" data-act="theirOffer">What would you give?</button>' : `<button class="btn" data-act="balance" ${UI.get.length ? '' : 'disabled'}>Ask what they want</button>`}<button class="btn go" data-act="callTeam" ${ready ? '' : 'disabled'}>Make the call</button></div></div></div>`;
 }
 // Build a trade starts here: every team, with how much they want your players, so you can pick a partner that fits
 function teamGrid(others, S) {
@@ -3675,6 +3694,11 @@ function render() {
     if (y < 80 || acc < -12) document.body.classList.remove('hdrup');
     else if (acc > 24) document.body.classList.add('hdrup');
   }, {passive: true}); }
+// swipe between trade options
+{ let sx = null, sy = 0;
+  document.addEventListener('touchstart', e => { const b = e.target.closest('[data-swipe=opt]'); sx = b ? e.touches[0].clientX : null; sy = b ? e.touches[0].clientY : 0; }, {passive: true});
+  document.addEventListener('touchend', e => { if (sx == null || !UI.opts) return; const dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy; sx = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) { const n = clampN((UI.opts.i || 0) + (dx < 0 ? 1 : -1), 0, UI.opts.list.length - 1); if (n !== UI.opts.i) { UI.opts.i = n; optionsSheet(UI.opts.kind); } } }, {passive: true}); }
 // Animations that must not be left half-run when the app goes to the background and comes back
 const LIVE = new Set(), CAST_HIDE = new Set();
 document.addEventListener('visibilitychange', () => {
@@ -4123,7 +4147,7 @@ document.addEventListener('click', e => {
       const fx = ready && ev0.issues.length && ev0.issues.every(i => /^Your? /.test(i)) && ev0.ratio >= 1 && !ev0.fleece && E.acceptPlan(UI.give, UI.get).ok;
       const ev = fx ? Object.assign({}, ev0, {issues: [], ok: true}) : ev0;
       modal(`<div class="sheeth"><div><div class="kicker">Trade with the ${esc(tname(P))}</div><h3>${ready ? (ev.ok ? 'They would take this' : ev.fleece ? 'Too good for you' : ev.ratio >= .85 ? 'Close' : 'Not close yet') : 'Build the deal'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-        <div class="offerb dealsheet"><div><div class="lbl">You send</div>${dockSide(UI.give, 'give')}</div><div><div class="lbl">You get</div>${dockSide(UI.get, 'get')}</div></div>
+        <div class="offerb dealsheet"><div><div class="lbl">You send${UI.give.length ? ' <button class="linkbtn small" data-act="clearGive">Clear</button>' : ''}</div>${dockSide(UI.give, 'give')}</div><div><div class="lbl">You get${UI.get.length ? ' <button class="linkbtn small" data-act="clearGet">Clear</button>' : ''}</div>${dockSide(UI.get, 'get')}</div></div>
         ${ready ? `<div class="meter ${ev.ok ? 'yes' : ev.ratio >= .85 ? 'close' : ''}"><i style="width:${Math.min(100, ev.ratio * 80)}%"></i></div>${fairTag(ev.fair)} <span class="small muted">For your team: <b>${winsTxt(E.winsDelta(G.user, UI.get, UI.give))}</b> a season</span>` : ''}
         ${fx ? '<div class="small muted">You make the cap room when you shake on it.</div>' : ev.issues.filter(i => !i.startsWith('Both')).map(i => `<div class="small bad">${esc(i)}</div>`).join('')}
         <div class="row end"><button class="btn" data-act="balance" ${UI.get.length ? '' : 'disabled'}>Ask what they want</button><button class="btn go" data-act="callTeam" ${ready ? '' : 'disabled'}>Make the call</button></div>`, true);
@@ -4137,11 +4161,13 @@ document.addEventListener('click', e => {
     case 'counterEdit': { const x = UI.counter && UI.counter.list[+el.dataset.i]; if (!x) { closeModal(); toast('That counter is gone. Call them again.'); return; } UI.give = x.give.slice(); UI.get = x.get.slice(); closeModal(); break; }
     case 'pickPartner': UI.partner = el.dataset.t; UI.give = [id]; UI.get = []; UI.tq = ''; { const pkg = E.cached(() => E.buildPackage(UI.partner, id) || E.buildPackage(UI.partner, id, true))(); if (pkg) { UI.get = pkg; toast(`The ${tname(UI.partner)} would give this for ${G.players[id].n}.`); } } break;
     case 'askOffer': { const pid = UI.give[0]; const pkg = E.cached(() => E.buildPackage(UI.partner, pid) || E.buildPackage(UI.partner, pid, true))(); if (pkg) { UI.get = pkg; toast(`Their offer for ${G.players[pid].n}. Review it, then propose.`); } else toast(`The ${tname(UI.partner)} do not have a fit for ${G.players[pid].n}.`); break; }
-    case 'balance': { closeModal(); if (!UI.partner || !G.teams[UI.partner]) return;
-      const g = E.balanceTrade(UI.partner, UI.give, UI.get);
-      if (g) { UI.give = g; toast('They added what they want from you. Review it before proposing.'); } else toast('They do not see a deal here. Try asking for less.');
-      break;
-    }
+    case 'balance': optionsSheet('ask'); return;
+    case 'theirOffer': optionsSheet('offer'); return;
+    case 'optGo': if (UI.opts) { UI.opts.i = clampN((UI.opts.i || 0) + +el.dataset.k, 0, UI.opts.list.length - 1); optionsSheet(UI.opts.kind); } return;
+    case 'optUse': case 'optCall': { const x = UI.opts && UI.opts.list[UI.opts.i || 0]; closeModal(); if (!x) return; UI.give = x.give.slice(); UI.get = x.get.slice(); UI.opts = null;
+      if (a === 'optCall') { const P = UI.partner; UI.talkPick = null; E.proposeTrade(P, UI.give.slice(), UI.get.slice()); talkSheet(P, true); return; }
+      toast('Loaded into the deal. Change anything, then make the call.'); break; }
+    case 'clearGive': case 'clearGet': { UI[a === 'clearGive' ? 'give' : 'get'] = []; if (document.querySelector('#layer .dealsheet')) { render(); const ds = document.querySelector('[data-act=dealSheet]'); if (ds) ds.click(); return; } break; }
     case 'propose':
     case 'callTeam': { closeModal(); if (!UI.partner || !G.teams[UI.partner]) return;
       const P = UI.partner; UI.talkPick = null;
