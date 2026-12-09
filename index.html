@@ -1838,6 +1838,46 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .swteam span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .swconfirm { display: flex; align-items: center; gap: 12px; margin: 6px 0 10px; } .swconfirm > div { display: grid; }
 @media (max-width: 760px), (min-width: 1100px) { body.ingame .hero .dupnext { display: none; } }
+
+/* the menu: a full grouped sheet on phones, grouped links in the desktop sidebar */
+.menusheet .mgh { margin: 14px 2px 8px; }
+.mgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.mtile { position: relative; display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; row-gap: 1px; align-items: center; text-align: left; padding: 11px 12px; border-radius: 14px; background: var(--panel2); border: 1px solid var(--line); color: var(--chalk); min-height: 62px; cursor: pointer; }
+.mtile:active { transform: scale(.98); }
+.mtile:hover { border-color: var(--line2); }
+.mtile .micon { grid-row: span 2; position: relative; width: 34px; height: 34px; border-radius: 10px; display: grid; place-items: center; background: rgba(243,181,47,.12); color: var(--gold); }
+.mtile .micon svg { width: 19px; height: 19px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.mtile .micon .bcount { position: absolute; top: -6px; right: -8px; min-width: 18px; height: 18px; border-radius: 99px; background: var(--gold); color: #1b1203; font-size: 11px; font-style: normal; font-weight: 800; display: grid; place-items: center; padding: 0 5px; }
+.mtile b { font-size: 14px; line-height: 1.15; }
+.mtile .msub { font-size: 12px; color: var(--muted); line-height: 1.25; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mtile.bad .msub { color: var(--bad); }
+.sidemenu { display: none; }
+@media (min-width: 1100px) {
+  .sidemenu { display: grid; gap: 2px; margin: 10px 0 0; padding-top: 10px; border-top: 1px solid var(--line); }
+  .sgroup summary { list-style: none; cursor: pointer; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 8px 12px 4px; display: flex; justify-content: space-between; }
+  .sgroup summary::-webkit-details-marker { display: none; }
+  .sgroup summary::after { content: '+'; font-size: 14px; line-height: 1; }
+  .sgroup[open] summary::after { content: '–'; }
+  .slink { display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px; border-radius: 9px; background: none; border: 0; color: #c9d2e2; font-size: 13.5px; text-align: left; cursor: pointer; }
+  .slink:hover { background: var(--panel2); color: var(--chalk); }
+  .slink svg { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; opacity: .75; }
+  .slink span { flex: 1; }
+  .slink.bad { color: var(--bad); }
+  .slink .count { font-style: normal; }
+}
+
+/* phones: the top bar slides away while you scroll down to read, and comes back the moment you scroll up */
+@media (max-width: 760px) {
+  button.capbox { display: none; }
+  body.ingame header#hdr { transition: transform .22s ease; will-change: transform; }
+  body.ingame.hdrup header#hdr { transform: translateY(-100%); }
+}
+
+.mlines { display: grid; gap: 0; }
+.mline { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
+.mline:last-child { border-bottom: 0; }
+.mline b { font-size: 12px; color: var(--muted); font-weight: 700; white-space: nowrap; }
+.mline span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c9d2e2; }
 </style>
 </head>
 <body>

@@ -300,7 +300,7 @@ function fairTag(f) {
 function seg(id, opts, cur) {
   return `<div class="seg" role="group">${opts.map(([k, l]) => `<button class="${k === cur ? 'on' : ''}" data-act="seg" data-seg="${id}" data-k="${k}" aria-pressed="${k === cur}">${l}</button>`).join('')}</div>`;
 }
-const SHEET_NAV = new Set(['box', 'player', 'injurySheet', 'needPos', 'faSheet', 'prospect', 'depthSheet', 'ownerSheet', 'faOpen', 'depthPos', 'findTrades', 'findFor']);
+const SHEET_NAV = new Set(['box', 'player', 'injurySheet', 'needPos', 'faSheet', 'prospect', 'depthSheet', 'ownerSheet', 'faOpen', 'depthPos', 'findTrades', 'findFor', 'inboxSheet', 'capBook', 'chemSheet', 'leagueTrades']);
 function modal(html, wide) {
   NEEDSET = null;
   if (UI.pushSheet) { (UI.sheetStack = UI.sheetStack || []).push(UI.pushSheet); UI.pushSheet = null; }
@@ -394,7 +394,9 @@ function simReel(games, kicker, start, done) {
     if (i >= mine.length) { clearInterval(tm); setTimeout(finish, 900); }
   };
   const tm = setInterval(add, stepMs);
-  el.addEventListener('click', () => { while (i < mine.length) add(); finish(); });
+  const skip = () => { clearInterval(tm); while (i < mine.length) add(); finish(); };
+  LIVE.add(skip); const done0 = done; done = () => { LIVE.delete(skip); done0(); };
+  el.addEventListener('click', skip);
   setTimeout(() => { if (!finished) { clearInterval(tm); while (i < mine.length) add(); finish(); } }, stepMs * mine.length + 4000);   // never leave the reel on screen
 }
 // The draft clock moving: each pick made since `from` slides in, then the bar says who is up. Tap to skip.
@@ -500,6 +502,10 @@ function watchGame(g, title, done) {
     else if (k === 'close') { el.classList.add('out'); setTimeout(() => { el.remove(); done(); }, 220); }
   });
   tm = setTimeout(step, 600);
+  // leaving the app mid-game pauses the broadcast; it waits on the same play when you come back
+  const onHide = () => { if (finished || paused) return; paused = true; clearTimeout(tm); const pb = $c('[data-cast=pause]'); if (pb) { pb.textContent = '▶'; pb.setAttribute('aria-label', 'Play'); pb.classList.add('on'); } };
+  CAST_HIDE.add(onHide);
+  const done1 = done; done = () => { CAST_HIDE.delete(onHide); done1(); };
 }
 // Runs a sim, then plays the reel, then reports injuries and celebrations.
 function simWithReel(kicker, sim) {
@@ -757,7 +763,7 @@ const SND = {on: true, ctx: null};
 try { SND.on = localStorage.getItem('21-0-sound') !== 'off'; } catch (e) { /* storage unavailable */ }
 function audio() {
   if (!SND.ctx) { const A = window.AudioContext || window.webkitAudioContext; if (!A) return null; try { SND.ctx = new A(); } catch (e) { return null; } }
-  if (SND.ctx.state === 'suspended') SND.ctx.resume();
+  if (SND.ctx.state !== 'running' && SND.ctx.state !== 'closed') { try { const r = SND.ctx.resume(); if (r && r.catch) r.catch(() => {}); } catch (e) { /* resumes on the next tap */ } }
   return SND.ctx;
 }
 function tone(c, f, dur, o = {}) {
@@ -768,7 +774,7 @@ function tone(c, f, dur, o = {}) {
   osc.connect(g); g.connect(c.destination); osc.start(t); osc.stop(t + dur + .02);
 }
 function sfx(name) {
-  if (!SND.on) return;
+  if (!SND.on || document.hidden) return;
   const c = audio(); if (!c) return;
   const play = {
     tap: () => tone(c, 520, .06, {type: 'triangle', vol: .025}),
@@ -858,7 +864,63 @@ function renderBottomNav() {
     toMyPick: 'My pick', pickSheet: 'Pick', finishDraft: 'Finish', fillRoster: 'Fill roster', fixRoster: 'Fix roster', startS2: 'Start season', runback: 'Run back', keepGoing: 'Keep going', tabHome: 'Go'};
   const short = a ? (a.act === 'tabHome' && G.step === 'draft' ? 'Pick' : a.act === 'faWave' ? `Wave ${G.fa.wave}` : a.act === 'playWeek' ? `Week ${G.week + 1}` : a.act === 'poNext' ? 'Play' : SHORT[a.act] || 'Next') : '';
   const center = a ? `<button class="bnext" data-act="${a.act}" aria-label="${esc(a.label)}" title="${esc(a.label)}"><span class="bnext-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span><span>${esc(short)}</span></button>` : '<span class="bnext off"></span>';
-  el.innerHTML = tab(['home', 'Home']) + tab(['roster', 'Roster']) + center + tab(['trade', 'Trade']) + tab(['league', 'League']);
+  const inb = (G.inbox || []).filter(m => !m.read).length;
+  el.innerHTML = tab(['home', 'Home']) + tab(['roster', 'Roster']) + center + tab(['trade', 'Trade']) + `<button data-act="menu" class="${UI.tab === 'league' || UI.tab === 'resume' ? 'on' : ''}" aria-label="Menu: league, inbox, cap and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span>${inb ? `<i class="bcount">${inb}</i>` : ''}</button>`;
+}
+// The whole game on one menu: every screen and sheet, grouped, each with what is waiting there right now
+const MICO = {lineup: '<path d="M4 6h16M4 12h16M4 18h10"/>', needs: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', coach: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.8-4 3.6-6.5 7-6.5s6.2 2.5 7 6.5"/><path d="M15.5 4.5l3-1.5"/>',
+  stats: '<path d="M5 20V11M12 20V5M19 20v-7"/>', cap: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>', inbox: '<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
+  hurt: '<path d="M12 5v14M5 12h14"/>', owner: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', chem: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.6-3 2.6-5 5-5s4.4 2 5 5M11 19c.6-3 2.6-5 5-5s4.4 2 5 5"/>',
+  fa: '<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3S9.5 10.5 12 11s4.5 1.5 4.5 3.5-2 3-4.5 3-4.5-1.3-4.5-3"/>', trade: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
+  stand: '<path d="M4 6h3M4 12h3M4 18h3M10 6h10M10 12h7M10 18h4"/>', scores: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M12 5v14M7 10v4M16 10h2v4h-2"/>', sched: '<rect x="3.5" y="5" width="17" height="15" rx="2"/><path d="M3.5 10h17M8 3v4M16 3v4"/>',
+  lead: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0z"/>', draft: '<path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/>', award: '<circle cx="12" cy="9" r="5"/><path d="M8.5 13l-1.5 8 5-3 5 3-1.5-8"/>', moves: '<path d="M4 7h16M4 12h10M4 17h13"/>',
+  news: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 9h3v8a2 2 0 0 1-2 2M8 9h6M8 13h6"/>', resume: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 4M17 6h2.5a2.5 2.5 0 0 1-2.6 4M12 14v3M8.5 20h7"/>',
+  me: '<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.5 4.2-7 8-7s7 2.5 8 7"/>', help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6M12 17h.01"/>', swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>'};
+function menuGroups() {
+  const cap = G.cap[G.season], pay = E.payroll(G.user), inb = (G.inbox || []).filter(m => !m.read).length, hurt = hurtStarters().length, n = offerCount();
+  const dv = E.divisions(), dk = Object.keys(dv).find(x => dv[x].includes(G.user)), place = dk ? dv[dk].indexOf(G.user) + 1 : 0;
+  const nx = E.seasonGames(G.season).find(([w, a, h]) => w > G.week && (a === G.user || h === G.user));
+  const S = E.staffOf(G.user), fa = midseasonOpen() || G.phase === 'offseason' ? E.faPool().length : 0;
+  const seg = (sg, k, tab) => `data-act="seg" data-seg="${sg}" data-k="${k}" data-go="${tab}"`;
+  const it = (ico, label, sub, attrs, badgeN, tone) => ({ico, label, sub, attrs, badge: badgeN || 0, tone: tone || ''});
+  return [
+    ['Your team', [
+      it('lineup', 'Lineup & depth chart', `${E.roster(G.user).length} players`, seg('rview', 'lineup', 'roster')),
+      it('needs', 'Team needs', (() => { const N = E.teamNeeds().filter(x => x.level === 'High'); return N.length ? `${N.slice(0, 3).map(x => x.pos).join(', ')} need help` : 'No big holes'; })(), seg('rview', 'needs', 'roster')),
+      it('coach', 'Coaching staff', S ? `HC ${esc(lastName(S.HC.n || 'Coach'))} · ${S.HC.rat}` : 'Your coaches', E.hireOpen() ? 'data-act="staffSheet"' : seg('rview', 'staff', 'roster')),
+      it('stats', 'Player stats', `${G.season} season`, seg('rview', 'stats', 'roster')),
+      it('cap', 'Cap & contracts', `${money(cap - pay)} free`, 'data-act="capBook"', 0, pay > cap ? 'bad' : ''),
+      it('hurt', 'Injuries', hurt ? `${hurt} starter${hurt !== 1 ? 's' : ''} out` : 'Everyone healthy', 'data-act="injurySheet"', 0, hurt ? 'bad' : ''),
+      it('chem', 'Locker room', esc(E.chemLabel(E.chemOf())), 'data-act="chemSheet"'),
+    ]],
+    ['Front office', [
+      it('inbox', 'Inbox', inb ? `${inb} new` : 'All read', 'data-act="inboxSheet"', inb),
+      it('trade', 'Trades', n ? `${n} offer${n !== 1 ? 's' : ''} waiting` : tradeOpen() ? 'Open' : 'Closed until the offseason', 'data-tab="trade"', n),
+      it('fa', 'Free agents', fa ? `${fa} available` : 'Closed right now', fa ? 'data-act="faSheet"' : 'data-act="noop"'),
+      it('owner', 'Owner', esc(shortGoal(E.setExpectations(G.season).goal)), 'data-act="ownerSheet"', 0, G.mandate ? 'bad' : ''),
+      it('news', 'Around the league', 'Trades and signings', 'data-act="leagueTrades"'),
+    ]],
+    ['League', [
+      it('stand', 'Standings', place ? `${ordinalJ(place)} in the ${esc(dk)}` : '', seg('league', 'standings', 'league')),
+      it('sched', 'Schedule', nx ? `Next: Week ${nx[0]} ${nx[2] === G.user ? 'vs' : 'at'} ${esc(G.teams[nx[2] === G.user ? nx[1] : nx[2]].nick)}` : `${G.season} season`, seg('league', 'schedule', 'league')),
+      it('scores', 'Scores', 'Every game, every week', seg('league', 'scores', 'league')),
+      it('lead', 'Stat leaders', 'Who is putting up numbers', seg('league', 'leaders', 'league')),
+      it('draft', `${E.nextDraftYear()} draft class`, 'The big board', seg('league', 'classview', 'league')),
+      it('award', 'Awards', 'MVP and the rest', seg('league', 'awards', 'league')),
+      it('moves', 'Your moves', 'Every trade and signing', seg('league', 'moves', 'league')),
+    ]],
+    ['You', [
+      it('me', 'Your GM profile', 'Name, photo and share card', 'data-act="hiredCard"'),
+      it('resume', 'Résumé', 'Career record and trophies', 'data-tab="resume"'),
+      it('help', 'How to play', 'The quick tour', 'data-act="guide"'),
+      it('swap', 'New team', 'Run a different franchise', 'data-act="switchTeam"'),
+    ]],
+  ];
+}
+function menuSheet() {
+  modal(`<div class="sheeth"><div><div class="kicker">${esc(G.teams[G.user].name)} · ${esc(phaseLabel())}</div><h3>Menu</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    ${menuGroups().map(([g, L]) => `<h4 class="sub mgh">${g}</h4><div class="mgrid">${L.map(x => `<button class="mtile ${x.tone}" ${x.attrs}><span class="micon"><svg viewBox="0 0 24 24" aria-hidden="true">${MICO[x.ico]}</svg>${x.badge ? `<i class="bcount">${x.badge}</i>` : ''}</span><b>${x.label}</b><span class="msub">${x.sub}</span></button>`).join('')}</div>`).join('')}`, true);
+  const m = $('#layer .sheet, #layer .modal'); if (m) m.classList.add('menusheet');
 }
 function perfectNow() {
   if (!G || G.phase === 'offseason' || G.phase === 'preseason') return false;
@@ -893,6 +955,7 @@ function renderHeader() {
   <nav class="tabs" aria-label="Sections">
     ${a ? `<button class="sidenext" data-act="${a.act}" ${a.k ? `data-k="${a.k}"` : ''} title="Shortcut: N"><span class="kicker">${esc(a.sub || 'Next')}</span><b>${esc(a.label)}</b><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></button>` : ''}
     ${tabs.map(([k, l]) => `<button data-tab="${k}" class="${UI.tab === k || (k === 'league' && UI.tab === 'league') ? 'on' : ''} ${k === 'resume' ? 'minor' : ''}" aria-current="${UI.tab === k ? 'page' : 'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg><span>${l}</span>${k === 'trade' && n ? ` <span class="count">${n}</span>` : k === 'trade' && tradeOpen() ? ' <span class="dot" aria-label="open"></span>' : ''}</button>`).join('')}
+    <div class="sidemenu">${menuGroups().slice(0, 3).map(([g, L]) => `<details class="sgroup" data-fold="sm-${g}" ${foldOpen('sm-' + g) || (g === 'Your team' && (UI.folds || {})['sm-' + g] === undefined ? 'open' : '')}><summary>${g}</summary>${L.map(x => `<button class="slink ${x.tone}" ${x.attrs}><svg viewBox="0 0 24 24" aria-hidden="true">${MICO[x.ico]}</svg><span>${x.label}</span>${x.badge ? `<i class="count">${x.badge}</i>` : ''}</button>`).join('')}</details>`).join('')}</div>
     <span class="tabtools">${a && UI.tab !== 'home' ? `<button class="btn go sm tabnext" data-act="${a.act}" title="Shortcut: N">Next: ${esc(a.label.replace(/^Next: /, ''))}</button>` : ''}<button class="btn ghost sm sidelink" data-act="guide">How to play</button><button class="btn sm sidelink" data-act="switchTeam">New team</button><button class="ibtn2" data-act="help" data-k="${helpKey()}" aria-label="How this works" title="How this works">?</button></span></nav>`;
 }
 
@@ -1137,13 +1200,19 @@ function chemSheet() {
 }
 // Messages: what your coach wants you to know. Opening the inbox marks them read.
 function inboxSheet() {
-  const L = (G.inbox || []).slice(0, 30);
-  const html = L.map(m => { const a = m.act || {}; const btn = a.act ? `<button class="btn sm" data-act="${a.act}" ${a.k ? `data-k="${esc(a.k)}"` : ''} ${a.id ? `data-id="${esc(a.id)}"` : ''}>${a.act === 'faSheet' ? 'Find a free agent' : a.act === 'coachPlan' ? 'Talk to coach' : a.act === 'depthOpen' ? 'Depth chart' : a.act === 'tradeTab' ? 'Open trades' : 'Open'}</button>` : '';
-    return `<div class="mail ${m.read ? '' : 'new'}"><div class="mailh"><b>${esc(m.from)}</b><span class="small muted">${m.s}${m.w ? ` · Week ${m.w}` : ''}</span></div><p>${esc(m.t)}</p>${btn}</div>`; }).join('');
-  for (const m of G.inbox || []) m.read = 1;
+  const all = G.inbox || [], recent = m => m.s === G.season && m.w >= G.week - 1;
+  // a button only when it still leads somewhere: no "Open trades" after the deadline, no free agents when the market is shut
+  const live = a => a && a.act && !(a.act === 'tradeTab' && !tradeOpen()) && !(a.act === 'faSheet' && !midseasonOpen() && G.phase !== 'offseason');
+  const LBL = {faSheet: 'Find a free agent', coachPlan: 'Talk to coach', depthOpen: 'Depth chart', tradeTab: 'Open trades'};
+  const S = E.staffOf(G.user), who = f => f === 'Coach' && S ? `Coach ${esc(lastName(S.HC.n))}` : esc(f);
+  const card = m => { const a = m.act || {}; return `<div class="mail ${m.read ? '' : 'new'}"><div class="mailh"><b>${who(m.from)}</b><span class="small muted">${m.s !== G.season ? m.s + ' · ' : ''}${m.w ? `Week ${m.w}` : 'Offseason'}</span></div><p>${esc(m.t)}</p>${live(a) ? `<button class="btn sm go" data-act="${a.act}" ${a.k ? `data-k="${esc(a.k)}"` : ''} ${a.id ? `data-id="${esc(a.id)}"` : ''}>${LBL[a.act] || 'Open'}</button>` : ''}</div>`; };
+  const line = m => `<div class="mline"><b>${who(m.from)}</b><span>${esc(m.t)}</span><em class="small muted">${m.w ? `Wk ${m.w}` : m.s}</em></div>`;
+  const now = all.filter(m => recent(m) || !m.read).slice(0, 6), seen = new Set(now), old = all.filter(m => !seen.has(m)).slice(0, 25);
+  for (const m of all) m.read = 1;
   persist();
-  modal(`<div class="sheeth"><div><div class="kicker">Messages</div><h3>Inbox</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <div class="mails">${html || '<p class="muted">No messages yet.</p>'}</div><div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`);
+  modal(`<div class="sheeth"><div><div class="kicker">${now.length ? `${now.length} new` : 'Nothing new'}</div><h3>Inbox</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    ${now.length ? `<div class="mails">${now.map(card).join('')}</div>` : '<p class="muted">No new messages. Your coach writes when something needs you.</p>'}
+    ${old.length ? `<details class="fold" data-fold="mailold" ${foldOpen('mailold')}><summary>Earlier <span class="small muted">${old.length}</span></summary><div class="mlines">${old.map(line).join('')}</div></details>` : ''}`);
   render();
 }
 // A player asks out: why, what it costs while it lasts, and the three ways to settle it
@@ -1240,9 +1309,10 @@ function stakesLine(opp) {
   if (!UI.stakes || UI.stakes.key !== key) UI.stakes = {key, v: E.gameStakes(UI.nextOpp.w, opp)};
   const S = UI.stakes.v; if (!S.tags.length && S.win == null) return '';
   if (S.win != null) S.now = Math.min(Math.max(liveProj(G.season).po, S.loss), S.win);
+  if (!S.tags.length && !(S.swing >= .04)) return '';
   const big = S.swing >= .12 || S.tags.some(t => /Must win|clinch|Division lead/.test(t));
   const P = v => `${Math.round(v * 100)}%`;
-  return `<div class="stakes ${big ? 'big' : ''}">${S.tags.length ? `<b>${esc(S.tags[0])}</b>${S.tags.slice(1).map(t => `<span class="small muted">${esc(t)}</span>`).join('')}` : ''}${S.win != null && S.now > .015 && S.now < .985 ? `<span class="stodds"><span>Playoff odds now <b class="num">${P(S.now)}</b></span><span>With a win <b class="num good">${P(S.win)}</b></span><span>With a loss <b class="num bad">${P(S.loss)}</b></span></span>` : ''}</div>`;
+  return `<div class="stakes ${big ? 'big' : ''}">${S.tags.length ? `<b>${esc(S.tags[0])}</b>${S.tags.slice(1).map(t => `<span class="small muted">${esc(t)}</span>`).join('')}` : ''}${S.win != null && S.now > .015 && S.now < .985 && S.swing >= .04 ? `<span class="stodds"><span>Playoff odds now <b class="num">${P(S.now)}</b></span><span>With a win <b class="num good">${P(S.win)}</b></span><span>With a loss <b class="num bad">${P(S.loss)}</b></span></span>` : ''}</div>`;
 }
 function nextGameCard() {
   const s = G.season, games = E.seasonGames(s).filter(([w, a, h]) => w > G.week && (a === G.user || h === G.user));
@@ -3555,6 +3625,26 @@ function render() {
   // keep the pick on the clock in view in the draft ticker
   const cur = $('.dticker .dtile.cur'); if (cur) cur.parentNode.scrollLeft = Math.max(0, cur.offsetLeft - cur.parentNode.offsetLeft - 8 - cur.offsetWidth);
 }
+// phones: hide the top bar on a scroll down, bring it back on any scroll up or near the top
+{ let lastY = 0, acc = 0;
+  window.addEventListener('scroll', () => {
+    const y = Math.max(0, window.scrollY), dy = y - lastY; lastY = y;
+    if (innerWidth > 760 || document.querySelector('#layer .sheet, #layer .modal')) { document.body.classList.remove('hdrup'); return; }
+    acc = Math.sign(dy) === Math.sign(acc) ? acc + dy : dy;
+    if (y < 80 || acc < -12) document.body.classList.remove('hdrup');
+    else if (acc > 24) document.body.classList.add('hdrup');
+  }, {passive: true}); }
+// Animations that must not be left half-run when the app goes to the background and comes back
+const LIVE = new Set(), CAST_HIDE = new Set();
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') { CAST_HIDE.forEach(f => f()); return; }
+  // back in the app: finish any reel that was running, wake the sound, show the top bar, redraw from the saved state
+  [...LIVE].forEach(f => { try { f(); } catch (e) { /* already gone */ } });
+  document.body.classList.remove('hdrup');
+  if (SND.ctx && SND.ctx.state !== 'running') { try { SND.ctx.resume().catch(() => {}); } catch (e) { /* next tap */ } }
+  if (G && !document.querySelector('.cast, .reel')) render();
+});
+window.addEventListener('pageshow', e => { if (e.persisted && G) render(); });
 const OPEN_BY_DEFAULT = new Set(['fapitch', 'depth', 'bracket']);
 const foldOpen = k => { const f = (UI.folds || {})[k]; return f === undefined ? (OPEN_BY_DEFAULT.has(k) ? 'open' : '') : f ? 'open' : ''; };
 document.addEventListener('toggle', e => { const d = e.target; if (d && d.dataset && d.dataset.fold) (UI.folds = UI.folds || {})[d.dataset.fold] = d.open; }, true);
@@ -3714,6 +3804,7 @@ document.addEventListener('click', e => {
   if (BIG[a] && !el.dataset.force) { const c = BIG[a](el); if (c) { askFirst(c, el); return; } }
   if (BIG[a] && el.dataset.force && el.closest('#layer')) closeModal();     // you said yes: the question goes away before it runs
   if (TIME_ACTS.has(a) && G) G.newsMark = (G.news || []).length;
+  if (a === 'seg' && el.dataset.go && el.closest('#layer')) closeModal();
   switch (a) {
     case 'sheetBack': { const prev = (UI.sheetStack || []).pop(); if (!prev) { closeModal(); return; } UI.backing = true; UI.pushSheet = null; modal(prev.html.replace(/<div class="sbackbar">[\s\S]*?<\/div>/, '').replace(/<button class="sback"[^>]*>‹ Back<\/button>/, ''), prev.wide); return; }
     case 'pick': {
@@ -3754,6 +3845,8 @@ document.addEventListener('click', e => {
     case 'chemSheet': chemSheet(); return;
     case 'requestSheet': requestSheet(id); return;
     case 'inboxSheet': inboxSheet(); return;
+    case 'menu': menuSheet(); return;
+    case 'noop': toast('Free agency opens during the season and in the offseason.'); return;
     case 'tradeTab': closeModal(); UI.tview = null; go('trade'); return;
     case 'requestTalk': { const r = E.requestTalk(id); persist(); render(); if (!r) return; popup('Trade request', r.ok ? 'He is staying' : 'He still wants out', vban(r.ok ? 'yes' : 'no', r.ok ? `${G.players[id].n} took back his request` : 'The talk went nowhere', r.ok ? 'The room settles down a little.' : 'Shop him or tell him no. You only get one talk.')); return; }
     case 'requestRefuse': { E.requestRefuse(id); persist(); render(); popup('Trade request', 'You told him no', vban('warn', `${G.players[id].n} is staying`, 'The room took a hit, and he will play a little flat for a few weeks.')); return; }
