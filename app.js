@@ -2002,9 +2002,14 @@ function renderRoster() {
 // you could hire, best fit first, and one tap hires him. Coaches change in the offseason (and before your first game).
 const fitTone = f => f >= .15 ? 'good' : f <= -.4 ? 'bad' : '';
 function fitMeter(F) { const pc = F.n ? Math.round(F.good / F.n * 100) : 0; return `<span class="fitm"><i style="width:${pc}%"></i></span><span class="small"><b>${F.good}</b> of ${F.n} starters fit${F.poor ? ` · <span class="bad">${F.poor} poor fit${F.poor !== 1 ? 's' : ''}</span>` : ''}</span>`; }
+// what a coach is: his system, what he is known for, and the habit that costs you
 function coachDesc(c, role) {
-  return `${role === 'HC' ? `<span class="tag">${esc(c.tr)}</span> <span class="small muted">${esc(E.HC_TRAITS[c.tr] || '')}</span>` : `<span class="tag gold">${esc(c.sch)}</span> <span class="small muted">${esc((role === 'OC' ? E.OFF_SCHEMES : E.DEF_SCHEMES)[c.sch].d)}</span>`}`;
+  const T = (E.COACH_TR[role] || {})[c.tr], W = c.wk && (E.COACH_WK[role] || {})[c.wk];
+  return `${role !== 'HC' && c.sch ? `<div class="cline"><span class="tag gold">${esc(c.sch)}</span><span class="small muted">${esc((role === 'OC' ? E.OFF_SCHEMES : E.DEF_SCHEMES)[c.sch].d)}</span></div>` : ''}
+    ${T ? `<div class="cline"><span class="tag good">${esc(c.tr)}</span><span class="small muted">${esc(T)}</span></div>` : ''}
+    ${W ? `<div class="cline"><span class="tag bad">${esc(c.wk)}</span><span class="small muted">${esc(W)}</span></div>` : ''}`;
 }
+const coachBg = c => c.from || c.bg || '';
 // the staff in one line during the offseason, with the way to change it right there
 function staffStrip() {
   if (!E.hireOpen()) return '';
@@ -2018,10 +2023,10 @@ function staffView() {
   const S = E.staffOf(G.user), open = E.hireOpen();
   const card = role => { const c = S[role], side = role === 'OC' ? 'off' : role === 'DC' ? 'def' : null, F = side ? E.rosterFit(G.user, side) : null;
     const better = open && E.coachCandidates(role).some(x => E.coachWins(role, x) >= .3);
-    return `<div class="card coachcard"><div class="cch"><span class="coachav" aria-hidden="true">${esc(c.n.split(' ').map(x => x[0]).join('').slice(0, 2))}</span><div class="ccmain"><span class="kicker">${esc(E.CROLE[role])}${c.interim ? ' · interim' : ''}</span><b>${esc(c.n)}</b><span class="small muted">${Math.floor(c.age)} · with you since ${c.since}</span></div><span class="ovrb ${oc(c.rat)}">${c.rat}</span></div>
+    return `<div class="card coachcard"><div class="cch"><span class="coachav" aria-hidden="true">${esc(c.n.split(' ').map(x => x[0]).join('').slice(0, 2))}</span><div class="ccmain"><span class="kicker">${esc(E.CROLE[role])}${c.interim ? ' · interim' : ''}</span><b>${esc(c.n)}</b><span class="small muted">${Math.floor(c.age)} · ${c.since >= G.season ? 'first year' : `${ordinalJ(G.season - c.since + 1)} year`} with you${c.bg === E.COACH_BG.promo ? ' · promoted from within' : ''}</span></div><span class="ovrb ${oc(c.rat)}">${c.rat}</span></div>
       <div class="ccline">${coachDesc(c, role)}</div>${F ? `<div class="ccfit">${fitMeter(F)}</div>` : ''}
       ${open ? `<button class="btn ${better ? 'go' : ''} sm" data-act="hireSheet" data-k="${role}">${better ? 'Better options available' : 'Replace'}</button>` : ''}</div>`; };
-  return `<p class="hint">${open ? 'You can change coaches now. Players who fit a coordinator\'s scheme play a little better; a better coach helps on game day.' : 'Coaches can be changed in the offseason. Players who fit the scheme play a little better.'}</p>
+  return `<p class="hint">${open ? 'You can change coaches now. Coaches change more than wins: how fast young players grow, injuries, the locker room and how your players fit the scheme.' : 'Coaches can be changed in the offseason. They shape development, injuries, the locker room and scheme fit.'}</p>
     <div class="grid g3 staffgrid">${card('HC')}${card('OC')}${card('DC')}</div>`;
 }
 function hireSheet(role) {
@@ -2030,7 +2035,15 @@ function hireSheet(role) {
   for (const x of L) x.v = E.coachWins(role, x.c);
   L.sort((a, b) => b.v - a.v);
   const curF = side ? E.rosterFit(G.user, side) : null;
-  const row = (x, i) => `<div class="trow coachrow"><span class="ovrb ${oc(x.c.rat)}">${x.c.rat}</span><div class="pmain"><b>${esc(x.c.n)}</b>${i === 0 && x.v > .05 ? ' <span class="tag good">Best for you</span>' : ''}<div class="psub">${Math.floor(x.c.age)} · ${role === 'HC' ? `${esc(x.c.tr)}: ${esc(E.HC_TRAITS[x.c.tr])}` : `${esc(x.c.sch)} · fits ${x.F.good} of ${x.F.n} of your starters${x.F.good > curF.good ? ` <span class="good">(+${x.F.good - curF.good})</span>` : x.F.good < curF.good ? ` <span class="bad">(${x.F.good - curF.good})</span>` : ''}`}</div></div>${(() => { const v = E.coachWins(role, x.c); return `<span class="cwins ${v >= .05 ? 'good' : v <= -.05 ? 'bad' : 'muted'}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} wins</span>`; })()}<button class="btn sm go" data-act="hire" data-k="${role}" data-id="${esc(x.c.id)}">Hire</button></div>`;
+  for (const x of L) { x.imp = E.coachImpact(role, x.c); x.want = E.coachInterest(role, x.c); }
+  L.sort((a, b) => (b.want.ok - a.want.ok) || b.v - a.v);
+  const row = (x, i) => { const v = x.v, tone = v >= .05 ? 'good' : v <= -.05 ? 'bad' : 'muted';
+    return `<div class="coachrow2${x.want.ok ? '' : ' cold'}"><div class="crtop"><span class="ovrb ${oc(x.c.rat)}">${x.c.rat}</span><div class="pmain"><b>${esc(x.c.n)}</b>${i === 0 && v > .05 && x.want.ok ? ' <span class="tag good">Best for you</span>' : ''}
+      <div class="psub">${Math.floor(x.c.age)} · ${esc(coachBg(x.c))}${x.c.sch ? ` · ${esc(x.c.sch)}` : ''}</div></div>
+      <span class="cwins ${tone}">${v >= 0 ? '+' : '−'}${Math.abs(v).toFixed(1)} wins</span></div>
+      <div class="crtr"><span class="tag good">${esc(x.c.tr)}</span>${x.c.wk ? `<span class="tag bad">${esc(x.c.wk)}</span>` : ''}</div>
+      ${x.imp.length ? `<ul class="cimp">${x.imp.map(m => `<li class="${m.tone}">${m.tone === 'good' ? '+' : '−'} ${esc(m.t)}</li>`).join('')}</ul>` : ''}
+      <div class="crfoot">${x.want.ok ? `${x.want.why ? `<span class="small good">${esc(x.want.why)}</span>` : '<span></span>'}<button class="btn sm go" data-act="hire" data-k="${role}" data-id="${esc(x.c.id)}">Hire ${esc(lastName(x.c.n))}</button>` : `<span class="small bad">Not interested: ${esc(x.want.why.toLowerCase())}</span>`}</div></div>`; };
   modal(`<div class="sheeth"><div><div class="kicker">Replace ${esc(cur.n)} (${cur.rat}${cur.sch ? ', ' + esc(cur.sch) : ''})</div><h3>Hire a${role === 'OC' ? 'n offensive coordinator' : role === 'DC' ? ' defensive coordinator' : ' head coach'}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     ${curF ? `<p class="small muted">Now: ${esc(cur.sch)}, ${curF.good} of ${curF.n} starters fit.</p>` : ''}
     <div class="plist">${L.map(row).join('') || '<p class="muted">Nobody available right now.</p>'}</div>

@@ -1901,6 +1901,19 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .optdots i { width: 8px; height: 8px; border-radius: 99px; background: var(--line2); }
 .optdots i.on { background: var(--gold); width: 20px; }
 .optbody { touch-action: pan-y; }
+
+/* coaching: traits, background, what a hire changes */
+.cline { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 8px; margin: 3px 0; }
+.cline .tag { justify-self: start; }
+.coachrow2 { border: 1px solid var(--line); border-radius: 12px; padding: 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.coachrow2.cold { opacity: .62; }
+.coachrow2 .crtop { display: flex; align-items: center; gap: 12px; }
+.coachrow2 .pmain { flex: 1; min-width: 0; }
+.coachrow2 .crtr { display: flex; gap: 6px; flex-wrap: wrap; }
+.coachrow2 .cimp { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; font-size: 13px; }
+.coachrow2 .cimp li.good { color: var(--good); }
+.coachrow2 .cimp li.bad { color: var(--bad); }
+.coachrow2 .crfoot { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 </style>
 </head>
 <body>

@@ -1813,8 +1813,16 @@ function gameWeather(h, wk) {
 }
 // Each head coach: how often he throws, how aggressive he is on fourth down, how fast he plays
 function coachOf(t) {
-  const h = hashStr('coach' + t), S = G.staff && G.staff[t], O = S && OFF_SCHEMES[S.OC.sch], D = S && DEF_SCHEMES[S.DC.sch];
-  return {pass: .5 + (h % 9) / 100 + (O ? O.pass : 0), aggr: .25 + ((h >> 4) % 50) / 100 + (S && S.HC.tr === 'Tactician' ? .1 : 0), tempo: (h >> 9) % 3, O: O || {}, D: D || {}, tr: S ? S.HC.tr : null};
+  const h = hashStr('coach' + t), S = G.staff && G.staff[t], O = {...(S && S.OC && OFF_SCHEMES[S.OC.sch]) || {}}, D = {...(S && S.DC && DEF_SCHEMES[S.DC.sch]) || {}};
+  // what the coordinators are known for shows up snap to snap
+  const oc = S && S.OC, dc = S && S.DC;
+  if (oc && oc.tr === 'Run game guru') O.ypc = (O.ypc || 0) + .2;
+  if (oc && oc.tr === 'QB whisperer') O.cmp = (O.cmp || 0) + .006;
+  if (dc && dc.tr === 'Pressure artist') D.sack = (D.sack || 0) + .1;
+  if (dc && dc.tr === 'Ball hawk') D.int = (D.int || 0) + .003;
+  if (dc && dc.tr === 'Run stopper') D.ypc = (D.ypc || 0) - .2;
+  const hc = S && S.HC;
+  return {pass: .5 + (h % 9) / 100 + (O.pass || 0), aggr: Math.max(.08, .25 + ((h >> 4) % 50) / 100 + (hc && hc.tr === 'Tactician' ? .1 : 0) - (hc && hc.wk === 'Conservative' ? .14 : 0)), tempo: (h >> 9) % 3, O, D, tr: hc ? hc.tr : null};
 }
 const A = (p, k) => p ? (p.at && p.at[k] != null ? clamp(p.ovr + p.at[k], 35, 99) : p.ovr) + formOf(p) * 1.5 : 55;
 const avgA = (L, k) => { const v = L.filter(Boolean); return v.length ? v.reduce((s, p) => s + A(p, k), 0) / v.length : 55; };
@@ -1978,7 +1986,7 @@ function simGame(a, h, opts = {}) {
         put(t, off.qb, 'att', 1); put(t, rec, 'tgt', 1); tot[t].att++;
         const deepP = clamp(.13 + (off.arm - 75) * .002 + (A(rec, 'Deep threat') - 75) * .002 + (wx.deep || 0) + (po.deep || 0) + (pd.deep || 0) + (so.deep || 0) + (sd.deep || 0), .04, .34);
         const depth = rand() < deepP ? 'deep' : rand() < .36 ? 'mid' : 'short';
-        const intP = clamp(T.int + (depth === 'deep' ? .018 : depth === 'mid' ? .006 : -.004) - (off.dec - 75) * .0007 + (def.cover - 75) * .0005 + (def.hawk - 75) * .0003 + (po.int || 0) + (pd.int || 0), .004, .075);
+        const intP = clamp(T.int + (depth === 'deep' ? .018 : depth === 'mid' ? .006 : -.004) - (off.dec - 75) * .0007 + (def.cover - 75) * .0005 + (def.hawk - 75) * .0003 + (po.int || 0) + (pd.int || 0) + (sd.int || 0), .004, .075);
         if (rand() < intP) {
           const pick = pickW(def.dbs.map(([p, w]) => [p, w * Math.pow(A(p, 'Ball skills') / 75, 3)]));
           turnover = true; tov = `${lastNameE(off.qb)} intercepted`; put(t, off.qb, 'int', 1); tot[t].ints++; put(opp(t), pick, 'dint', 1); clockUse = 10;
@@ -2077,7 +2085,7 @@ function injuries(t, tr) {
   if (G.season === 2026 && (G.phase === 'preseason' || (G.phase === 'season' && G.week < DEADLINE_WEEK))) return out;
   for (const pos of POS_ORDER) for (const p of tr.d[pos].slice(0, STARTERS[pos])) {
     if (pos === 'K' || pos === 'P') continue;
-    if (rand() > .0045 * (pos === 'QB' ? .5 : 1)) continue;
+    if (rand() > .0045 * (pos === 'QB' ? .5 : 1) * injMult(t)) continue;
     // older players and running backs break down more often and stay out longer
     const a = ageAdj(p), r = rand() - (a >= 31 ? .04 : 0) - (pos === 'RB' ? .03 : 0), wk = r < .65 ? rint(1, 3) : r < .94 ? rint(4, 7) : 99;
     const T = wk <= 3 ? INJ_TYPES.short : wk <= 7 ? INJ_TYPES.mid : INJ_TYPES.season, type = T[Math.floor(rand() * T.length)];
@@ -2282,7 +2290,7 @@ function beginOffseason() {
   G.phase = 'offseason'; G.step = 'resign'; G.season = next; G.week = 0; G.draftDone = false; G.draft = null;
   // a new season: a decision to start someone stands; rotations and showcases end
   for (const id of Object.keys(G.plans || {})) if (G.plans[id].plan !== 'start') delete G.plans[id];
-  if (G.chem != null) G.chem = Math.round(G.chem + (60 - G.chem) / 3);
+  if (G.chem != null) { const tgt = staffHas(G.user, 'HC', 'Culture builder') ? 68 : staffHas(G.user, 'HC', 'Hothead') ? 55 : 60; G.chem = Math.round(G.chem + (tgt - G.chem) / 3); }
   for (const p of Object.values(G.players)) if (p.opt && p.opt.year === next) { p.cap = p.opt.cap; delete p.opt; }
   for (const p of Object.values(G.players)) if (p.restr && p.restr.left > 0) { p.cap = Math.round((p.cap + p.restr.amt) * 10) / 10; if (--p.restr.left <= 0) delete p.restr; }
   aiOptions();
@@ -2301,6 +2309,8 @@ function beginOffseason() {
   // of that was real: a young player's jump mostly sticks, a veteran's bad year or a one-year spike is pulled back toward
   // his track record. Age and development add their own change on top, and the league as a whole does not inflate.
   const prog = [];
+  // coaching moves players relative to the league: a good staff is worth something only because others are worse
+  const devNorm = (() => { const Y = Object.values(G.players).filter(p => G.teams[p.tm] && ageAdj(p) <= 25); return Y.length ? Y.reduce((s, p) => s + coachDev(p), 0) / Y.length : 1; })();
   const progParts = p => {
     const a = ageAdj(p);
     const st = (G.stats[prev] || {})[p.id], gp = st ? st.gp || 0 : 0;
@@ -2321,6 +2331,8 @@ function beginOffseason() {
     // a young player who earned snaps and played well grows faster; one who sat all year grows slower
     if (early && gp >= 12) parts.dev += .4; else if (early && gp <= 3 && !p.inj) parts.dev -= .3;
     if (p.devShare && a <= 26) parts.dev = parts.dev * (1 + .7 * Math.min(1, p.devShare / 12)) + Math.min(1, p.devShare / 12);   // a coach plan put him on the field
+    // the staff he played for: a teacher speeds him up, an old-school head coach holds young players back
+    { const m = coachDev(p) / devNorm; parts.coach = parts.dev > 0 ? Math.round(parts.dev * (m - 1) * 10) / 10 : 0; parts.dev += parts.coach; }
     let d = parts.age + parts.dev + (p.rook ? .6 : 0) + parts.inj;
     if (d > 0 && p.ovr >= 88) d *= p.ovr >= 92 ? .5 : .75;                   // the top is hard to reach and harder to climb
     d += back;
@@ -2333,7 +2345,8 @@ function beginOffseason() {
     let d = progParts(p).d - drift * .3 + randn() * (ageAdj(p) >= 25 && ageAdj(p) <= 30 ? .7 : 1);
     d = clamp(Math.round(d), -9, 7);
     const why = parts.inj <= -1.5 && d < 0 ? `Not the same after the ${p.injSev}` : parts.back >= 1.5 && d > 0 ? 'Bounced back' : parts.back <= -1.5 && d < 0 ? 'Came back to earth' : parts.move >= 3 && d >= 0 ? 'Proved it was real'
-      : d >= 3 && parts.dev >= 1.2 ? 'Development' : d <= -2 && parts.age <= -2.5 ? 'Age decline' : d > 0 ? 'Improved' : d < 0 ? 'Slipped' : 'Steady';
+      : d >= 2 && parts.coach >= .6 && G.staff && G.staff[p.tm] ? `Coached up by ${(p.pos === 'QB' && staffHas(p.tm, 'OC', 'QB whisperer') ? G.staff[p.tm].OC : staffHas(p.tm, 'HC', 'Developer') ? G.staff[p.tm].HC : (OFF_L.includes(p.pos) ? G.staff[p.tm].OC : G.staff[p.tm].DC) || G.staff[p.tm].HC).n}`
+      : d <= 0 && parts.coach <= -.4 ? 'Stuck behind the veterans' : d >= 3 && parts.dev >= 1.2 ? 'Development' : d <= -2 && parts.age <= -2.5 ? 'Age decline' : d > 0 ? 'Improved' : d < 0 ? 'Slipped' : 'Steady';
     // the season's story stays on his card: where he started, where he finished
     if (Math.abs(p.inGain || 0) >= 2 && G.teams[p.tm]) { histInit(p, start, prev); p.hist.push([prev, p.ovr, 'End of season']); }
     p.campD = clamp(p.ovr + d, 40, 99) - p.ovr; p.campWhy = why; p.campPrior = prior;
@@ -3826,7 +3839,10 @@ function chemGame(g) {
   const me = g.h === G.user ? g.hs : g.as, op = g.h === G.user ? g.as : g.hs;
   const opp = g.h === G.user ? g.a : g.h;
   if (me > op) chemShift(g.po ? 3 : 2, g.po ? 'Playoff win' : `Beat the ${G.teams[opp].nick}`);
-  else { const steady = leadership() >= 1.5 ? 1 : 0; chemShift(-((op - me >= 17 ? 3 : 2) - steady), op - me >= 17 ? `Blown out by the ${G.teams[opp].nick}` : `Lost to the ${G.teams[opp].nick}${steady ? ', the captains kept the room together' : ''}`); }
+  else {
+    const steady = leadership() >= 1.5 ? 1 : 0, mot = staffHas(G.user, 'HC', 'Motivator') ? 1 : 0, hot = staffHas(G.user, 'HC', 'Hothead') ? 1 : 0, hc = surname(staffOf(G.user).HC.n);
+    chemShift(-Math.max(0, (op - me >= 17 ? 3 : 2) - steady - mot + hot), op - me >= 17 ? `Blown out by the ${G.teams[opp].nick}${hot ? `, ${hc} lost his temper` : ''}` : `Lost to the ${G.teams[opp].nick}${steady ? ', the captains kept the room together' : mot ? `, ${hc} kept them together` : hot ? `, ${hc} lost his temper` : ''}`);
+  }
 }
 
 // ---------- trade requests ----------
@@ -4097,7 +4113,7 @@ function inSeasonGrowth(w) {
   for (const p of Object.values(G.players)) {
     if (!G.teams[p.tm] || p.inj) continue;
     const a = ageAdj(p), room = (p.pot || p.ovr) - p.ovr, plays = starters[p.id] || (p.devShare || 0) > w * .2;
-    const dev = G.staff && G.staff[p.tm] && G.staff[p.tm].HC.tr === 'Developer' ? 1.35 : 1;
+    const dev = coachDev(p);
     if (a <= 25 && room > 0 && plays && (p.inGain || 0) < 9 && rand() < Math.min(.15, room * .009 * dev) * (a <= 23 ? 1 : .7)) bump(p, 1);
   }
   if (w < 3) return;
@@ -4154,7 +4170,65 @@ const DEF_SCHEMES = {
   'Coverage': {d: 'Two deep safeties: take away the big play', sack: -.05, cmp: -.015, deep: -.02, ypc: .05, keys: {CB: ['Coverage', 'Ball skills'], S: ['Coverage', 'Ball skills'], LB: ['Coverage'], EDGE: ['Pass rush'], DT: ['Pass rush']}},
   'Gap Control': {d: 'Win up front and stop the run', sack: 0, cmp: .005, deep: 0, ypc: -.2, keys: {DT: ['Run defense', 'Tackling'], LB: ['Run defense', 'Tackling'], EDGE: ['Run defense'], S: ['Run support', 'Tackling'], CB: ['Tackling']}},
 };
-const HC_TRAITS = {Developer: 'Young players grow faster', Motivator: 'His teams play hard every week', Tactician: 'Wins the close calls on game day'};
+// every coach has something he is known for, and about half of them have a habit that costs you
+const COACH_TR = {
+  HC: {Developer: 'Young players grow faster', Motivator: 'His teams play hard; losses sting the room less', Tactician: 'Wins the close calls on game day', 'Culture builder': 'The locker room starts every year tighter', 'Player health': 'Fewer injuries'},
+  OC: {'QB whisperer': 'Quarterbacks develop faster and play sharper', 'Play designer': 'Gets more out of the offense he has', 'Run game guru': 'More yards per carry', Teacher: 'Young offensive players grow faster'},
+  DC: {'Pressure artist': 'More sacks', 'Ball hawk': 'More interceptions', 'Run stopper': 'Fewer yards per carry allowed', Teacher: 'Young defensive players grow faster'},
+};
+const COACH_WK = {
+  HC: {'Old school': 'Trusts veterans: young players grow slower', 'Hard camps': 'Tough practices: more injuries', Hothead: 'Losses hit the locker room harder', Conservative: 'Rarely goes for it on fourth down'},
+  OC: {Predictable: 'Defenses figure him out: the offense plays a bit worse', Stubborn: 'Runs his system no matter who he has: fit counts double'},
+  DC: {Predictable: 'Offenses figure him out: the defense plays a bit worse', Stubborn: 'Runs his system no matter who he has: fit counts double'},
+};
+const HC_TRAITS = COACH_TR.HC;
+const COACH_BG = {college: 'College head coach', exHC: 'Former NFL head coach', coord: 'NFL coordinator', pos: 'NFL position coach', promo: 'Promoted from within'};
+// real coaches who can turn up on the market. Labeled by the kind of résumé they bring, not by any current job; ages as of 2026.
+const REAL_COACHES = [
+  ['Kirby Smart', 'HC', 'college', 88, 51, 'Culture builder'], ['Curt Cignetti', 'HC', 'college', 85, 65, 'Culture builder'], ['Dan Lanning', 'HC', 'college', 84, 40, 'Motivator'],
+  ['Ryan Day', 'HC', 'college', 84, 47, 'Tactician'], ['Marcus Freeman', 'HC', 'college', 83, 40, 'Motivator'], ['Kalen DeBoer', 'HC', 'college', 83, 52, 'Tactician'],
+  ['Steve Sarkisian', 'HC', 'college', 83, 52, 'Developer'], ['Lane Kiffin', 'HC', 'college', 82, 51, 'Tactician'], ['Dabo Swinney', 'HC', 'college', 80, 57, 'Culture builder'],
+  ['Brian Flores', 'HC', 'exHC', 82, 45, 'Tactician'], ['Doug Pederson', 'HC', 'exHC', 79, 58, 'Motivator'], ['Brian Daboll', 'HC', 'exHC', 78, 51, 'Developer'],
+  ['Ron Rivera', 'HC', 'exHC', 77, 64, 'Culture builder'], ['Bill O\'Brien', 'HC', 'exHC', 76, 57, 'Developer'], ['Frank Reich', 'HC', 'exHC', 76, 65, 'Player health'],
+  ['Jerod Mayo', 'HC', 'exHC', 74, 40, 'Motivator'], ['Antonio Pierce', 'HC', 'exHC', 73, 48, 'Motivator'],
+  ['Josh McDaniels', 'OC', 'exHC', 82, 50, 'QB whisperer', 'West Coast'], ['Kliff Kingsbury', 'OC', 'exHC', 80, 47, 'Play designer', 'Vertical'], ['Greg Roman', 'OC', 'coord', 78, 54, 'Run game guru', 'Power Run'],
+  ['Chip Kelly', 'OC', 'exHC', 78, 63, 'Play designer', 'Zone Run'], ['Arthur Smith', 'OC', 'exHC', 77, 44, 'Run game guru', 'Power Run'], ['Eric Bieniemy', 'OC', 'coord', 77, 57, 'Teacher', 'West Coast'],
+  ['Byron Leftwich', 'OC', 'coord', 76, 46, 'QB whisperer', 'Vertical'], ['Pep Hamilton', 'OC', 'coord', 73, 51, 'QB whisperer', 'West Coast'], ['Shane Waldron', 'OC', 'coord', 72, 47, 'Teacher', 'Zone Run'],
+  ['Vic Fangio', 'DC', 'coord', 86, 68, 'Ball hawk', 'Coverage'], ['Steve Spagnuolo', 'DC', 'coord', 85, 67, 'Pressure artist', 'Pressure'], ['Jim Schwartz', 'DC', 'exHC', 82, 60, 'Pressure artist', 'Pressure'],
+  ['Lou Anarumo', 'DC', 'coord', 80, 60, 'Ball hawk', 'Coverage'], ['Wink Martindale', 'DC', 'coord', 79, 63, 'Pressure artist', 'Pressure'], ['Dennis Allen', 'DC', 'exHC', 79, 54, 'Run stopper', 'Gap Control'],
+  ['Matt Eberflus', 'DC', 'exHC', 77, 56, 'Teacher', 'Coverage'], ['Gus Bradley', 'DC', 'exHC', 75, 60, 'Teacher', 'Coverage'], ['Todd Grantham', 'DC', 'coord', 72, 60, 'Run stopper', 'Gap Control'],
+];
+function realCoach(row) {
+  const [n, role, bg, rat, age, tr, sch] = row;
+  return {id: 'R' + hashStr(n).toString(36), n, role, rat, age: age + Math.max(0, G.season - 2026), since: G.season, tr, wk: null, sch: sch || undefined, bg: COACH_BG[bg], real: 1};
+}
+// older saves: give a coach his traits the first time he is looked at
+function ensureTraits(c) {
+  if (!c || c.trv) return c;
+  const h = hashStr('trait' + c.id + c.n), T = COACH_TR[c.role] || {}, W = COACH_WK[c.role] || {};
+  if (!c.tr || !T[c.tr]) c.tr = Object.keys(T)[h % Object.keys(T).length];
+  if (c.wk === undefined) c.wk = c.real || ((h >> 5) % 100) >= 45 ? null : Object.keys(W)[(h >> 11) % Object.keys(W).length];
+  if (!c.bg) c.bg = c.role === 'HC' ? ((h >> 3) % 3 ? COACH_BG.coord : COACH_BG.exHC) : (h >> 3) % 3 ? COACH_BG.pos : COACH_BG.coord;
+  c.trv = 1; return c;
+}
+// a college coach needs a year to learn the pro game
+const effRat = c => !c ? 70 : c.rat - (c.bg === COACH_BG.college && !c.nfl && G.season <= (c.since || 0) ? 3 : 0);
+const staffHas = (t, role, k) => { const S = G.staff && G.staff[t], c = S && S[role]; return !!c && (c.tr === k || c.wk === k); };
+// how fast a young player grows under his staff: the head coach's approach and his own coordinator's
+function coachDev(p, S) {
+  S = S || (G.staff && G.staff[p.tm]); if (!S) return 1;
+  const a = ageAdj(p), young = a <= 25 || expOf(p, G.season) <= 3, side = OFF_L.includes(p.pos) ? S.OC : DEF_L.includes(p.pos) ? S.DC : null;
+  let m = 1;
+  if (young) {
+    if (S.HC && S.HC.tr === 'Developer') m += .3;
+    if (S.HC && S.HC.wk === 'Old school') m -= .22;
+    if (side && side.tr === 'Teacher') m += .2;
+    if (side) m += (side.rat - 74) * .008;
+  }
+  if (p.pos === 'QB' && a <= 30 && S.OC && S.OC.tr === 'QB whisperer') m += .4;
+  return Math.max(.6, m);
+}
+const injMult = t => staffHas(t, 'HC', 'Player health') ? .8 : staffHas(t, 'HC', 'Hard camps') ? 1.22 : 1;
 const OFF_L = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL'], DEF_L = ['EDGE', 'DT', 'LB', 'CB', 'S'];
 const CFIRST = ['Mike', 'Dan', 'Bill', 'Steve', 'Ron', 'Mark', 'Jim', 'Tom', 'Greg', 'Gary', 'Kevin', 'Brian', 'Scott', 'Todd', 'Pete', 'Rick', 'Frank', 'Joe', 'Dave', 'Ken', 'Doug', 'Jeff', 'Chris', 'Matt', 'Kyle', 'Sean', 'Ryan', 'Josh', 'Ben', 'Nick', 'Drew', 'Brent', 'Wade', 'Lou', 'Vic', 'Marcus', 'Darnell', 'Andre', 'Terrell', 'Derrick', 'Lamar', 'Curtis', 'Raheem', 'Jerome', 'Leslie', 'Hal', 'Glenn', 'Art'];
 const CLAST = ['Halloran', 'Whitfield', 'Brennan', 'Castellano', 'Dunleavy', 'Hargrove', 'Kessler', 'Lombardo', 'McAllister', 'Novak', 'Pruitt', 'Radcliffe', 'Sandoval', 'Tolliver', 'Vance', 'Wexler', 'Yancey', 'Ashford', 'Bellamy', 'Corcoran', 'Delacroix', 'Engstrom', 'Fairbanks', 'Garrity', 'Holcomb', 'Iverson', 'Jessup', 'Kirkland', 'Lindqvist', 'Mercer', 'Oakley', 'Pendleton', 'Quarles', 'Rourke', 'Strickland', 'Thornburg', 'Upshaw', 'Valdez', 'Winslow', 'Abernathy', 'Blackwell', 'Crowder', 'Driscoll', 'Esposito', 'Flanagan', 'Gaffney', 'Hensley', 'Kowalski', 'Lattimore', 'Mabry', 'Nesbitt', 'Ogletree', 'Prescott', 'Rasmussen', 'Sorensen', 'Tierney', 'Underwood', 'Whitaker', 'Ackerman', 'Battaglia'];
@@ -4169,7 +4243,10 @@ function makeCoach(role, r, base) {
   const c = {id: 'C' + Math.floor(r() * 2e9).toString(36), n: coachName(r), role, rat: Math.round(clamp((base || 74) + (r() + r() - 1) * 13, 60, 92)), age: 36 + Math.floor(r() * 24), since: G.season};
   if (role === 'OC') c.sch = pickKey(OFF_SCHEMES, r);
   if (role === 'DC') c.sch = pickKey(DEF_SCHEMES, r);
-  if (role === 'HC') { c.tr = pickKey(HC_TRAITS, r); c.age += 4; }
+  c.tr = pickKey(COACH_TR[role], r); if (role === 'HC') c.age += 4;
+  c.wk = r() < .45 ? pickKey(COACH_WK[role], r) : null;
+  c.bg = role === 'HC' ? (r() < .7 ? COACH_BG.coord : COACH_BG.exHC) : r() < .55 ? COACH_BG.pos : COACH_BG.coord;
+  c.trv = 1;
   return c;
 }
 function initStaff() {
@@ -4180,14 +4257,23 @@ function initStaff() {
   }
   refreshCoachPool(makeRng(hashStr('pool-' + G.season)));
 }
-function staffOf(t) { if (!G.staff) initStaff(); if (G.teams[t] && !G.staff[t]) { const r = makeRng(hashStr('staff-' + t)); G.staff[t] = {HC: makeCoach('HC', r, 76), OC: makeCoach('OC', r, 74), DC: makeCoach('DC', r, 74)}; } return G.staff[t]; }
+function staffOf(t) {
+  if (!G.staff) initStaff();
+  if (G.teams[t] && !G.staff[t]) { const r = makeRng(hashStr('staff-' + t)); G.staff[t] = {HC: makeCoach('HC', r, 76), OC: makeCoach('OC', r, 74), DC: makeCoach('DC', r, 74)}; }
+  const S = G.staff[t]; if (S) for (const c of Object.values(S)) ensureTraits(c);
+  return S;
+}
 // coaches looking for work: a few at each job, some of them good
 function refreshCoachPool(r) {
   r = r || rand;
   const P = G.coachPool = G.coachPool || {HC: [], OC: [], DC: []};
   for (const role of ['HC', 'OC', 'DC']) {
-    P[role] = (P[role] || []).filter(c => c.age < 68).slice(0, 3);
-    while (P[role].length < 6) P[role].push(makeCoach(role, r, P[role].length < 2 ? 80 : 72));
+    P[role] = (P[role] || []).filter(c => c.age < (c.real ? 72 : 68)).sort((a, b) => b.rat - a.rat).slice(0, 10);
+    for (const c of P[role]) ensureTraits(c);
+    // a couple of real names on the market every year, until they have all found work
+    const used = G.realCo = G.realCo || {}, real = REAL_COACHES.filter(x => x[1] === role && !used[x[0]]);
+    for (let k = P[role].filter(c => c.real).length; k < 3 && real.length; k++) { const row = real.splice(Math.floor(r() * real.length), 1)[0]; used[row[0]] = 1; P[role].push(realCoach(row)); }
+    while (P[role].length < 8) P[role].push(makeCoach(role, r, P[role].length < 4 ? 79 : 72));
     P[role].sort((a, b) => b.rat - a.rat);
   }
 }
@@ -4215,8 +4301,9 @@ function rosterFit(t, side, sch) {
 function staffBonus(t, d) {
   const S = G.staff && G.staff[t]; if (!S) return {off: 0, def: 0};
   const fit = P => { let s = 0, n = 0; for (const pos of P) for (const p of (d[pos] || []).slice(0, STARTERS[pos])) { const w = pos === 'QB' ? 3 : 1; s += schemeFit(p, t) * w; n += w; } return n ? s / n : 0; };
-  const hc = (S.HC.rat - 76) * .03;
-  return {off: (S.OC.rat - 74) * .06 + fit(OFF_L) * 1.6 + hc, def: (S.DC.rat - 74) * .06 + fit(DEF_L) * 1.6 + hc};
+  const hc = (effRat(S.HC) - 76) * .03, O = S.OC || {rat: 70}, D = S.DC || {rat: 70};
+  const side = (c, P) => (effRat(c) - 74) * .06 + fit(P) * (c.wk === 'Stubborn' ? 2.6 : 1.6) + (c.tr === 'Play designer' ? .8 : 0) - (c.wk === 'Predictable' ? .7 : 0);
+  return {off: side(O, OFF_L) + hc, def: side(D, DEF_L) + hc};
 }
 const CROLE = {HC: 'Head coach', OC: 'Offensive coordinator', DC: 'Defensive coordinator'};
 const hireOpen = () => G.phase === 'offseason' || ((G.phase === 'preseason' || G.phase === 'season') && G.week === 0);
@@ -4225,10 +4312,50 @@ function coachWins(role, c) {
   const S = staffOf(G.user), old = S[role], avg = leagueAvgRating(), w = () => { const r = ratingOf(null, depth(G.user)), b = staffBonus(G.user, r.d); return 17 * winProbR({off: r.x.off + b.off, def: r.x.def + b.def, ovr: r.x.ovr + b.off * .57 + b.def * .41}, avg, true); };
   const base = w(); S[role] = c; const v = w(); S[role] = old; return v - base;
 }
-function coachCandidates(role) { if (!G.coachPool) refreshCoachPool(); return (G.coachPool[role] || []).slice(); }
+function coachCandidates(role) { if (!G.coachPool) refreshCoachPool(); return (G.coachPool[role] || []).map(ensureTraits).slice(); }
+// the best coaches choose where they go: a top name wants a team that can win now or a quarterback to build around
+function coachInterest(role, c) {
+  if (!c || c.rat < 84) return {ok: true};
+  const tm = {}; for (const t of teamList()) tm[t] = teamRating(t).ovr;
+  const rank = teamList().filter(t => tm[t] > tm[G.user]).length + 1, qb = (depth(G.user).QB || [])[0];
+  const qbOk = qb && (qb.ovr >= 80 || ((qb.pot || 0) >= 84 && ageAdj(qb) <= 26));
+  const bar = role === 'HC' ? 16 : 22;
+  if (rank <= bar || qbOk) return {ok: true, why: rank <= bar ? 'Likes your roster' : `Wants to work with ${surname(qb.n)}`};
+  return {ok: false, why: role === 'HC' ? 'Wants a contender or a franchise quarterback' : 'Holding out for a better situation'};
+}
+// everything a hire would change, good and bad, against the coach you have now
+function coachImpact(role, c) {
+  const S = staffOf(G.user), old = S[role], out = [], add = (t, tone) => out.push({t, tone});
+  ensureTraits(c);
+  const young = roster(G.user).filter(p => ageAdj(p) <= 25 || expOf(p, G.season) <= 3);
+  const devAvg = () => young.length ? young.reduce((s, p) => s + coachDev(p, S), 0) / young.length : 1;
+  const d0 = devAvg(); S[role] = c; const d1 = devAvg(); S[role] = old;
+  if (d1 - d0 >= .04) add(`Your ${young.length} young players grow faster`, 'good'); else if (d0 - d1 >= .04) add(`Your ${young.length} young players grow slower`, 'bad');
+  if (role === 'OC') { const qb = (depth(G.user).QB || [])[0]; if (qb && c.tr === 'QB whisperer' && old.tr !== 'QB whisperer') add(`${surname(qb.n)} plays sharper`, 'good'); else if (qb && old.tr === 'QB whisperer' && c.tr !== 'QB whisperer') add(`${surname(qb.n)} loses his QB whisperer`, 'bad'); }
+  if (role === 'HC') {
+    const inj = k => k.tr === 'Player health' ? .8 : k.wk === 'Hard camps' ? 1.22 : 1, i0 = inj(old), i1 = inj(c);
+    if (i1 < i0) add(old.wk === 'Hard camps' ? `Fewer injuries than ${surname(old.n)}'s hard camps` : 'Fewer injuries', 'good'); else if (i1 > i0) add(old.tr === 'Player health' ? `Loses ${surname(old.n)}'s injury prevention` : 'More injuries: hard camps', 'bad');
+    const ch = k => (k.tr === 'Culture builder' ? 2 : k.tr === 'Motivator' ? 1 : 0) - (k.wk === 'Hothead' ? 2 : 0), c0 = ch(old), c1 = ch(c);
+    if (c1 > c0) add('Steadier locker room', 'good'); else if (c1 < c0) add('Shakier locker room', 'bad');
+    const ag = k => (k.tr === 'Tactician' ? 1 : 0) - (k.wk === 'Conservative' ? 1 : 0), a0 = ag(old), a1 = ag(c);
+    if (a1 > a0) add('Better on game day', 'good'); else if (a1 < a0) add('Plays it safe on fourth down', 'bad');
+  } else {
+    const side = role === 'OC' ? 'off' : 'def', F0 = rosterFit(G.user, side), F1 = rosterFit(G.user, side, c.sch);
+    if (c.sch === old.sch) add(`Same ${c.sch} system: no relearning`, 'good');
+    else if (F1.good > F0.good) add(`New ${c.sch} scheme fits ${F1.good - F0.good} more starters`, 'good');
+    else if (F1.good < F0.good || F1.poor > F0.poor) add(`New ${c.sch} scheme: ${F1.poor > F0.poor ? `${F1.poor - F0.poor} more starters don't fit` : `${F0.good - F1.good} fewer starters fit`}`, 'bad');
+    const tk = {'Pressure artist': 'More sacks', 'Ball hawk': 'More interceptions', 'Run stopper': 'Stouter run defense', 'Run game guru': 'Better run game', 'Play designer': 'Gets more out of the offense'};
+    if (tk[c.tr] && c.tr !== old.tr) add(tk[c.tr], 'good');
+    if (c.wk === 'Predictable') add('Predictable play-caller', 'bad'); else if (c.wk === 'Stubborn') add('Won\'t adapt his system to your players', 'bad');
+  }
+  if (c.bg === COACH_BG.college && !c.nfl) add('First NFL job: a year to learn the pro game', 'bad');
+  if (c.age >= 64) add(`${Math.floor(c.age)} years old: may retire soon`, 'bad');
+  return out;
+}
 function hireCoach(role, id) {
   if (!hireOpen()) return {ok: false, msg: 'Coaches are hired in the offseason.'};
   const L = G.coachPool[role] || [], i = L.findIndex(c => c.id === id); if (i < 0) return {ok: false, msg: 'He took another job.'};
+  const want = coachInterest(role, L[i]); if (!want.ok) return {ok: false, msg: `${L[i].n} turned you down: ${want.why.toLowerCase()}.`};
   const S = staffOf(G.user), old = S[role], c = L.splice(i, 1)[0];
   c.since = G.season; S[role] = c;
   if (old) { old.rat = Math.max(60, old.rat - 1); L.push(old); L.sort((a, b) => b.rat - a.rat); }
@@ -4240,18 +4367,25 @@ function hireCoach(role, id) {
 // Black Monday and the hiring cycle: the league's coaches move every offseason
 function coachCarousel(season) {
   staffOf(G.user);
+  if (!G.coachPool) refreshCoachPool();
+  const toMarket = (c, why) => { if (!c || c.interim || c.age >= 66) return; const P = G.coachPool[c.role] = G.coachPool[c.role] || []; P.push({...c, rat: Math.max(62, c.rat - 2), from: why, nfl: 1, trv: c.trv, since: season + 1}); };
   const pts = {}; for (const g of (G.results[season] || [])) if (!g.po) { pts[g.a] = (pts[g.a] || 0) + g.as; pts[g.h] = (pts[g.h] || 0) + g.hs; (pts['-' + g.a] = (pts['-' + g.a] || 0) + g.hs); (pts['-' + g.h] = (pts['-' + g.h] || 0) + g.as); }
   const ts = teamList(), offRank = ts.slice().sort((a, b) => (pts[b] || 0) - (pts[a] || 0)), defRank = ts.slice().sort((a, b) => (pts['-' + a] || 0) - (pts['-' + b] || 0));
   const fired = [], hot = [];
   for (const t of ts) {
     const S = staffOf(t); for (const c of Object.values(S)) c.age++;
-    if (t === G.user) continue;
+    if (t === G.user) {
+      // a winning season gets your coordinators interviews
+      const rc = record(t, season);
+      if (rc.w >= 10) for (const role of ['OC', 'DC']) if (S[role] && S[role].rat >= 79 && (S[role].since || 0) < season && rand() < .55) hot.push({t, role, c: S[role]});
+      continue;
+    }
     const rc = record(t, season), ten = season - (S.HC.since || season) + 1;
     const out = S.HC.interim || rc.w <= 3 || (rc.w <= 5 && ten >= 2 && rand() < .75) || (rc.w <= 7 && ten >= 4 && rand() < .4) || S.HC.age >= 70;
     if (out) fired.push(t);
     else {
-      if (offRank.indexOf(t) >= 26 && rand() < .5) { G.news.unshift(`The ${G.teams[t].nick} fired offensive coordinator ${S.OC.n}.`); S.OC = null; }
-      if (defRank.indexOf(t) >= 26 && rand() < .5) { G.news.unshift(`The ${G.teams[t].nick} fired defensive coordinator ${S.DC.n}.`); S.DC = null; }
+      if (offRank.indexOf(t) >= 26 && rand() < .5) { G.news.unshift(`The ${G.teams[t].nick} fired offensive coordinator ${S.OC.n}.`); toMarket(S.OC, `Fired as the ${G.teams[t].nick}' OC`); S.OC = null; }
+      if (defRank.indexOf(t) >= 26 && rand() < .5) { G.news.unshift(`The ${G.teams[t].nick} fired defensive coordinator ${S.DC.n}.`); toMarket(S.DC, `Fired as the ${G.teams[t].nick}' DC`); S.DC = null; }
     }
     // the league's story lines: who turned it around, who fell apart
     const pv = (G.results[season - 1] || []).length ? record(t, season - 1) : null;
@@ -4262,14 +4396,24 @@ function coachCarousel(season) {
   hot.sort((a, b) => b.c.rat - a.c.rat);
   for (const t of fired) {
     const S = G.staff[t], rc = record(t, season);
+    toMarket(S.HC, `Fired by the ${G.teams[t].nick} after ${rc.w}-${rc.l}`);
     G.news.unshift(S.HC.interim ? `Black Monday: the ${G.teams[t].nick} will not keep interim coach ${S.HC.n} after a ${rc.w}-${rc.l} season.` : `Black Monday: the ${G.teams[t].nick} fired head coach ${S.HC.n} after a ${rc.w}-${rc.l} season.`);
     // a hot coordinator gets the job about half the time; otherwise the best head coach on the market
     let c, from = null;
     const h = hot.find(x => x.t !== t && G.staff[x.t][x.role] === x.c && rand() < .55);
-    if (h) { from = h; G.staff[h.t][h.role] = null; c = {...h.c, role: 'HC', tr: pickKey(HC_TRAITS, rand), since: season + 1}; c.rat = Math.min(92, c.rat - 1); }
-    else { const P = G.coachPool.HC; P.sort((a, b) => b.rat - a.rat); c = P.splice(rand() < .6 ? 0 : Math.min(1, P.length - 1), 1)[0] || makeCoach('HC', rand, 74); c.since = season + 1; }
+    if (h) {
+      from = h; G.staff[h.t][h.role] = null; c = {...h.c, role: 'HC', tr: pickKey(HC_TRAITS, rand), wk: rand() < .4 ? pickKey(COACH_WK.HC, rand) : null, sch: undefined, since: season + 1, bg: COACH_BG.coord}; c.rat = Math.min(92, c.rat - 1);
+      if (h.t === G.user) {
+        // your coordinator got a head job: his top assistant moves up and runs the same system until you decide otherwise
+        const up = makeCoach(h.role, rand, 71); up.sch = h.c.sch; up.bg = COACH_BG.promo; up.since = season + 1; G.staff[G.user][h.role] = up;
+        mail('League office', `The ${G.teams[t].nick} hired your ${h.role === 'OC' ? 'offensive' : 'defensive'} coordinator, ${h.c.n}, as their head coach. ${up.n} (${up.rat}) moves up and keeps the ${up.sch} system. You can hire someone else in Coaching staff.`, 'staffSheet');
+      }
+    }
+    else { const P = G.coachPool.HC.filter(x => !x.from || !x.from.includes(G.teams[t].nick)); P.sort((a, b) => b.rat - a.rat); c = P[rand() < .6 ? 0 : Math.min(1, P.length - 1)]; if (c) G.coachPool.HC.splice(G.coachPool.HC.indexOf(c), 1); else c = makeCoach('HC', rand, 74); c.since = season + 1; }
+    if (c.bg === COACH_BG.college) c.nfl = 0;
     S.HC = c;
-    G.news.unshift(`The ${G.teams[t].nick} hired ${c.n} as head coach${from ? `, the ${G.teams[from.t].nick}' ${from.role === 'OC' ? 'offensive' : 'defensive'} coordinator` : ''}.`);
+    G.news.unshift(`The ${G.teams[t].nick} hired ${c.n} as head coach${from ? `, the ${G.teams[from.t].nick}' ${from.role === 'OC' ? 'offensive' : 'defensive'} coordinator` : c.real && c.bg === COACH_BG.college ? ', making the jump from college' : c.from ? `, ${c.from.charAt(0).toLowerCase() + c.from.slice(1)}` : ''}.`);
+    delete c.from;
     // a new head coach brings his own people: usually a new coordinator on his side of the ball, a new scheme with him
     const side = from ? from.role : rand() < .5 ? 'OC' : 'DC';
     if (rand() < .7) S[side] = null;
@@ -4280,10 +4424,10 @@ function coachCarousel(season) {
     const S = G.staff[t];
     for (const role of ['OC', 'DC']) if (!S[role]) {
       const P = G.coachPool[role]; P.sort((a, b) => b.rat - a.rat);
-      const c = P.splice(Math.floor(rand() * Math.min(3, P.length)), 1)[0] || makeCoach(role, rand, 72); c.since = season + 1; S[role] = c;
+      const c = P.splice(Math.floor(rand() * Math.min(3, P.length)), 1)[0] || makeCoach(role, rand, 72); c.since = season + 1; S[role] = c; delete c.from;
       if (fired.includes(t) || rand() < .5) G.news.unshift(`The ${G.teams[t].nick} hired ${c.n} as ${role === 'OC' ? 'offensive' : 'defensive'} coordinator: a ${c.sch} ${role === 'OC' ? 'offense' : 'defense'}.`);
     }
-    for (const c of Object.values(S)) if (c.age >= 66 && rand() < .25) { /* coaches retire */ const role = c.role; S[role] = role === 'HC' ? {...S.OC, role: 'HC', tr: pickKey(HC_TRAITS, rand), since: season + 1} : makeCoach(role, rand, 72); G.news.unshift(`${c.n} retired from coaching.`); if (role === 'HC') S.OC = makeCoach('OC', rand, 72); }
+    for (const c of Object.values(S)) if (c.age >= (c.real ? 70 : 66) && rand() < .25) { /* coaches retire */ const role = c.role; S[role] = role === 'HC' ? {...S.OC, role: 'HC', tr: pickKey(HC_TRAITS, rand), since: season + 1} : makeCoach(role, rand, 72); G.news.unshift(`${c.n} retired from coaching.`); if (role === 'HC') S.OC = makeCoach('OC', rand, 72); }
   }
   refreshCoachPool();
   if (CACHE) CACHE.tr = {};
@@ -4688,7 +4832,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen,
+  newGame, simGame, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,
