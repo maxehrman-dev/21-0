@@ -1288,6 +1288,14 @@ function resultsStrip(season) {
 // Optional: instead of simming to the deadline or the end, play the next game and see how it went.
 const playBtn = title => `<button class="btn playbtn" data-act="playWeek" ${title ? `title="${title}"` : ''}><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play Week ${G.week + 1}</button>`;
 // Your next opponent and your division, for following the season one game at a time
+// the injury report both teams file before the game: who is out, who is a game-time decision
+function injReport(me, opp) {
+  const tone = {Questionable: 'warn', Doubtful: 'bad', Out: 'bad', Season: 'bad'}, word = {Season: 'Out for season'};
+  const side = t => { const L = E.injuryReport(t).filter(x => x.ovr >= 70).slice(0, 4); if (!L.length) return '';
+    return `<div class="irside"><span class="kicker">${esc(G.teams[t].nick)}</span>${L.map(x => `<span class="irrow"><b>${esc(lastName(x.n))}</b> <span class="muted">${x.pos} ${x.ovr}</span> <span class="tag ${tone[x.s] || ''}">${esc(word[x.s] || x.s)}</span><span class="small muted">${esc(x.type)}</span></span>`).join('')}</div>`; };
+  const a = side(me), b = side(opp);
+  return a || b ? `<div class="irep"><div class="irh small muted">Injury report</div><div class="irgrid">${a}${b}</div></div>` : '';
+}
 function previewCard(opp, home, title, sub, neutral) {
   const M = E.matchup(opp, home), pc = Math.round((neutral ? 1 - E.homeWinP(G.user, opp, true) : M.p) * 100);
   UI.nextOpp = {opp, home, w: G.week + 1};
@@ -1295,11 +1303,12 @@ function previewCard(opp, home, title, sub, neutral) {
   const myStar = E.roster(G.user).filter(x => !x.inj).sort((a, b) => b.ovr - a.ovr)[0];
   const side = (t, ovr, star, right) => `<div class="pvside ${right ? 'r' : ''}">${badge(t)}<b>${esc(G.teams[t].nick)}</b><span class="small muted">${rec(t)} · ${ovr} OVR</span>${star ? `<span class="small">${esc(lastName(star.n))} <span class="muted">${star.pos} ${ovrNum(star)}</span></span>` : ''}</div>`;
   const facts = [M.last ? `Last meeting: ${M.last.h === G.user ? (M.last.hs > M.last.as ? 'W' : 'L') : (M.last.as > M.last.hs ? 'W' : 'L')} ${Math.max(M.last.hs, M.last.as)}-${Math.min(M.last.hs, M.last.as)}` : '',
-    M.theirHurt.length ? `They are missing ${M.theirHurt.map(p => lastName(p.n)).join(', ')}` : '', hurtStarters().length ? `You are missing ${hurtStarters().slice(0, 3).map(p => lastName(p.n)).join(', ')}` : ''].filter(Boolean);
+  ].filter(Boolean);
+  const ir = injReport(G.user, opp);
   const key = (f, cls, kick) => `<div class="ngkey ${cls}"><span class="kicker">${kick}</span><b>${esc(f.label)}</b><span class="ngnums"><b>${f.mine}</b> vs ${f.theirs}</span></div>`;
   return `<div class="card nextgame"><div class="cardh"><h3>${esc(title)}</h3><span class="small muted">${esc(sub || '')}</span></div>
     <div class="pvhead">${side(G.user, M.me, myStar)}<div class="pvmid"><b class="num ${pc >= 55 ? 'good' : pc <= 45 ? 'bad' : ''}">${pc}%</b><span class="small muted">${neutral ? 'neutral field' : home ? 'at home' : 'on the road'}</span></div>${side(opp, M.them, M.star, true)}</div>
-    <div class="pvbar" aria-hidden="true"><i style="width:${pc}%"></i></div>
+    <div class="pvbar" aria-hidden="true"><i style="width:${pc}%"></i></div>${ir}
     <div class="ngkeys">${M.best.edge > 0 ? key(M.best, 'good', 'Your edge') : ''}${M.worst.edge < 0 ? key(M.worst, 'bad', 'Their edge') : ''}</div>
     ${stakesLine(opp)}${facts.length ? `<p class="small muted pvfacts">${facts.map(esc).join(' · ')}</p>` : ''}
     ${planLineFor(opp)}</div>`;

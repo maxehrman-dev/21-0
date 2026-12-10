@@ -1874,6 +1874,15 @@ function simGame(a, h, opts = {}) {
   const split = {};
   for (const t of [a, h]) { const x = driveSplit(t); if (x) split[t] = {main: S[t], alt: sideOf(t, x.d), share: x.share}; }
   const rotate = () => { for (const t in split) S[t] = rand() < split[t].share ? split[t].alt : split[t].main; };
+  const HURT = [...rollInjuries(a, S[a].d), ...rollInjuries(h, S[h].d)];
+  // a player hurt mid-game: his backup takes the rest of the snaps
+  const hurtNow = x => {
+    x.done = true; const t = x.t, base = split[t] ? split[t].main.d : S[t].d, nd = {};
+    for (const k of Object.keys(base)) nd[k] = base[k].filter(q => q !== x.p);
+    const keepC = S[t].coach; S[t] = sideOf(t, nd); S[t].coach = keepC; delete split[t];
+    const nx = (nd[x.p.pos] || [])[STARTERS[x.p.pos] - 1];
+    if (keepLog) plog.push([pre ? pre.q : Math.min(q, 5), pre ? pre.c : '', t, 0, 0, '', `Injury: ${lastNameE(x.p)} (${x.type}) is out for the rest of the game${nx ? `. ${lastNameE(nx)} comes in` : ''}`, 'inj', score[a], score[h]]);
+  };
   const wx = opts.neutral ? {k: 'dome', pass: 0, kick: 0, fum: 0} : gameWeather(h, opts.wk);
   const score = {[a]: 0, [h]: 0}, L = {[a]: {}, [h]: {}}, tot = {[a]: {py: 0, ry: 0, sk: 0, ints: 0, att: 0, cmp: 0, car: 0, ptd: 0, rtd: 0}, [h]: {py: 0, ry: 0, sk: 0, ints: 0, att: 0, cmp: 0, car: 0, ptd: 0, rtd: 0}};
   const put = (t, p, k, v) => { if (!p || !v) return; const o = L[t][p.id] = L[t][p.id] || {}; o[k] = (o[k] || 0) + v; };
@@ -1895,13 +1904,35 @@ function simGame(a, h, opts = {}) {
   const endDrive = res => { if (keepLog && dcur) dlog.push({t: dcur.t, q: dcur.q, c: dcur.c, n: dcur.n, y: Math.round(dcur.y), r: res || dres || 'Drive ends', s: [score[a], score[h]]}); dcur = null; dres = ''; };
   const newDrive = (t, at) => { endDrive(); poss = t; yl = at; down = 1; togo = 10; if (ot) otPoss++; rotate(); dcur = {t, q: Math.min(q, 5), c: fmt(), n: 0, y: 0}; };
   const scoreTD = (t, how) => { dres = how; score[t] += 6; mo[t] = Math.min(1, mo[t] + .3); mo[opp(t)] = Math.max(-1, mo[opp(t)] - .2);
-    const k = S[t].k, xpOk = rand() < (.94 + (A(k, 'Accuracy') - 75) * .002 + wx.kick * .2);
-    if (xpOk) { score[t] += 1; put(t, k, 'xp', 1); }
-    if (keepLog && plog.length) { const last = plog[plog.length - 1]; last[6] += xpOk ? ' (kick good)' : ' (kick missed)'; last[8] = score[a]; last[9] = score[h]; }
-    sc.push([fmt(), t, how]); newDrive(opp(t), 35); };
+    // go for two when the chart says so: late, and the score after a kick would land on the wrong number
+    const d6 = score[t] - score[opp(t)], late = !ot && (q >= 4 || (q === 3 && clock < 300)), bold = S[t].coach.aggr >= .7;
+    const goTwo = !ot && ((late && [-2, -5, -10, 1, 5, -16, -13].includes(d6)) || (q >= 4 && clock < 60 && d6 === -1 && bold) || (bold && late && [-8, 12].includes(d6)));
+    let note;
+    if (goTwo) {
+      const p2 = clamp(.47 + (S[t].acc - S[opp(t)].cover) * .004 + (S[t].rblk - S[opp(t)].runD) * .002, .3, .62), ok = rand() < p2;
+      if (ok) score[t] += 2; tot[t].two = (tot[t].two || 0) + 1;
+      note = ok ? ' (two-point try good)' : ' (two-point try fails)';
+    } else {
+      const k = S[t].k, xpOk = rand() < (.94 + (A(k, 'Accuracy') - 75) * .002 + wx.kick * .2);
+      if (xpOk) { score[t] += 1; put(t, k, 'xp', 1); }
+      note = xpOk ? ' (kick good)' : ' (kick missed)';
+    }
+    if (keepLog && plog.length) { const last = plog[plog.length - 1]; last[6] += note; last[8] = score[a]; last[9] = score[h]; }
+    sc.push([fmt(), t, how + (goTwo ? note.replace(/[()]/g, '').replace(' (', ', ') : '')]); kickoff(t); };
+  // after a score: a normal kickoff, or an onside try when there is no time to get the ball back otherwise
+  const kickoff = t => {
+    const behind = score[opp(t)] - score[t], left = q >= 4 && !ot ? clock : 9999;
+    if (behind > 0 && behind <= 16 && left <= 150) {
+      const got = rand() < .12;
+      if (keepLog) plog.push([Math.min(q, 5), fmt().replace(/^Q\S+ /, ''), t, 0, 0, '', got ? `Onside kick recovered by the ${G.teams[t] ? G.teams[t].nick : t}!` : `Onside kick recovered by the ${G.teams[opp(t)] ? G.teams[opp(t)].nick : opp(t)}`, got ? 'to' : 'run', score[a], score[h]]);
+      if (got) { newDrive(t, 46); return; }
+      newDrive(opp(t), 54); return;
+    }
+    newDrive(opp(t), 35);
+  };
   const kickFG = (t, dist) => { const k = S[t].k; const pr = clamp(1 / (1 + Math.exp((dist - (50 + (A(k, 'Power') - 75) * .3 + wx.kick * 25)) / 5.2)) + (A(k, 'Accuracy') - 75) * .004, .05, .99);
     put(t, k, 'fga', 1); clock -= 5;
-    if (rand() < pr) { score[t] += 3; put(t, k, 'fg', 1); sc.push([fmt(), t, `${lastNameE(k)} ${Math.round(dist)}-yd field goal`]); dres = `${lastNameE(k)} ${Math.round(dist)}-yd field goal`; pl(`${lastNameE(k)} ${Math.round(dist)}-yard field goal is good`, 'fg'); newDrive(opp(t), 35); return true; }
+    if (rand() < pr) { score[t] += 3; put(t, k, 'fg', 1); sc.push([fmt(), t, `${lastNameE(k)} ${Math.round(dist)}-yd field goal`]); dres = `${lastNameE(k)} ${Math.round(dist)}-yd field goal`; pl(`${lastNameE(k)} ${Math.round(dist)}-yard field goal is good`, 'fg'); kickoff(t); return true; }
     dres = `Missed ${Math.round(dist)}-yd field goal`; pl(`${lastNameE(k)} ${Math.round(dist)}-yard field goal is no good`, 'miss'); newDrive(opp(t), Math.max(20, 100 - (yl + 8))); return false; };
   const dupS = new Set();
   for (const t of [a, h]) { const seen = {}; for (const p of roster(t)) { const k = surname(p.n); if (seen[k]) { dupS.add(p.id); dupS.add(seen[k]); } else seen[k] = p.id; } }
@@ -1939,6 +1970,7 @@ function simGame(a, h, opts = {}) {
   let plays = 0;
   while (plays++ < 400) {
     if (q > 4 && !ot) break;
+    for (const x of HURT) if (!x.done && plays >= x.at) hurtNow(x);
     const off = S[poss], def = S[opp(poss)], t = poss, e = edge(t) - edge(opp(t)) * .5;
     pre = keepLog ? {q: Math.min(q, 5), c: fmt().replace(/^Q\S+ /, ''), t, dn: down, tg: togo >= 100 - yl ? 0 : Math.round(togo), sp: spot(t, yl)} : null;
     const lead = score[t] - score[opp(t)], leftR = (4 - Math.min(4, q)) * 900 + clock;
@@ -2035,7 +2067,7 @@ function simGame(a, h, opts = {}) {
       }
     } else {
       // the run game
-      const rb = off.rbs[1] && rand() < clamp(.42 - (A(off.rbs[0], 'Vision') - A(off.rbs[1], 'Vision')) * .008, .3, .55) ? off.rbs[1] : off.rbs[0];   // most teams share the load
+      const rb = off.rbs[1] && rand() < clamp(.42 - (A(off.rbs[0], 'Vision') - A(off.rbs[1], 'Vision')) * .008, .35, .55) ? off.rbs[1] : off.rbs[0];   // most teams share the load
       const ro = PO(t), rd = PD(opp(t));
       const mean = T.ypc + (off.rblk - def.runD) * .045 + ((A(rb, 'Vision') + A(rb, 'Power')) / 2 - 75) * .022 + e * 20 + (wx.k === 'snow' ? -.4 : 0) + (ro.ypc || 0) + (rd.ypc || 0) + (off.coach.O.ypc || 0) + (def.coach.D.ypc || 0);
       const r = rand();
@@ -2071,7 +2103,7 @@ function simGame(a, h, opts = {}) {
   if ((a === G.user || h === G.user) && G.gp && !G.gp.lock) G.gp = null;
   const ta = teamRating(a), th = teamRating(h);
   const ba = boxFrom(a, S[a].d, L[a], tot[a]), bh = boxFrom(h, S[h].d, L[h], tot[h]);
-  const hurt = [...injuries(a, ta), ...injuries(h, th)];
+  const hurt = HURT.map(x => applyInjury(x.t, x));
   return {a, h, as: score[a], hs: score[h], ot, ba, bh, hurt, wx: wx.k === 'clear' || wx.k === 'dome' ? undefined : wx.k, sc: sc.slice(0, 14), dl: keepLog ? dlog : undefined, pl: keepLog ? plog : undefined,
     gp: keepLog ? {[a]: {off: GP0[a].off, def: GP0[a].def, mine: GP0[a].mine}, [h]: {off: GP0[h].off, def: GP0[h].def, mine: GP0[h].mine}, adj: adj.length ? adj : undefined, tot: {[a]: {py: tot[a].py, ry: tot[a].ry, sk: tot[a].sk}, [h]: {py: tot[h].py, ry: tot[h].ry, sk: tot[h].sk}}} : undefined};
 }
@@ -2099,28 +2131,51 @@ function injuryToll(p) {
   const a = ageAdj(p), base = {'torn ACL': 2, 'torn Achilles': 3.5, 'broken leg': 1.5, 'torn pectoral': 1, 'Lisfranc injury': 2}[p.injSev] || 1.5;
   return base * (a >= 30 ? 1.6 : a >= 27 ? 1.2 : .8) * (p.pos === 'RB' || p.pos === 'EDGE' ? 1.3 : 1);
 }
-function injuries(t, tr) {
+function injuries(t, tr) { return rollInjuries(t, tr.d).map(x => applyInjury(t, x)); }
+// who gets hurt in a game, and on which snap: decided before kickoff so the injury plays out during it
+function rollInjuries(t, d) {
   const out = [];
   if (G.season === 2026 && (G.phase === 'preseason' || (G.phase === 'season' && G.week < DEADLINE_WEEK))) return out;
-  for (const pos of POS_ORDER) for (const p of tr.d[pos].slice(0, STARTERS[pos])) {
+  for (const pos of POS_ORDER) for (const p of d[pos].slice(0, STARTERS[pos])) {
     if (pos === 'K' || pos === 'P') continue;
     if (rand() > .0045 * (pos === 'QB' ? .5 : 1) * injMult(t)) continue;
     // older players and running backs break down more often and stay out longer
     const a = ageAdj(p), r = rand() - (a >= 31 ? .04 : 0) - (pos === 'RB' ? .03 : 0), wk = r < .65 ? rint(1, 3) : r < .94 ? rint(4, 7) : 99;
     const T = wk <= 3 ? INJ_TYPES.short : wk <= 7 ? INJ_TYPES.mid : INJ_TYPES.season, type = T[Math.floor(rand() * T.length)];
-    p.inj = true; p.injW = wk; p.injT = type;
+    out.push({t, p, wk, type, at: rint(6, 150)});
+  }
+  return out;
+}
+const injStatus = w => w == null ? null : w === 99 ? 'Season' : w <= 1 ? 'Questionable' : w === 2 ? 'Doubtful' : 'Out';
+function applyInjury(t, x) {
+  const {p, wk, type} = x, pos = p.pos;
+  {
+    p.inj = true; p.injW = wk; p.injT = type; p.injS = injStatus(wk);
     if (wk === 99) p.injSev = type;                 // it follows him into next season
-    out.push(p.id);
     if (t === G.user) {
       (G.injLog = G.injLog || []).push({id: p.id, wk, season: G.season, week: G.week + 1, type});
       G.news.unshift(`${p.n} (${p.pos}) has a ${type}: ${wk === 99 ? 'out for the season' : `out about ${wk} week${wk !== 1 ? 's' : ''}`}.`);
     } else if (p.ovr >= 85 && wk >= 4) G.news.unshift(`${G.teams[t].nick} lose ${p.n} (${p.pos} ${p.ovr}) to a ${type} ${wk === 99 ? 'for the season' : `for about ${plu(wk, 'week')}`}.`);
   }
-  return out;
+  return p.id;
+}
+// game-time decisions: a questionable player usually suits up, a doubtful one rarely does
+function gameTimeCalls(w) {
+  for (const p of Object.values(G.players)) {
+    if (!p.inj || !G.teams[p.tm] || (p.injS !== 'Questionable' && p.injS !== 'Doubtful')) continue;
+    const plays = rand() < (p.injS === 'Questionable' ? .6 : .2);
+    if (p.tm === G.user) G.news.unshift(plays ? `${p.n} (${p.injS.toLowerCase()}, ${p.injT}) is active for Week ${w}.` : `${p.n} (${p.injS.toLowerCase()}) is inactive for Week ${w}.`);
+    if (plays) { p.inj = false; delete p.injW; delete p.injPre; delete p.injT; delete p.injS; if (CACHE) { delete CACHE.d[p.tm]; delete CACHE.tr[p.tm]; } }
+  }
+}
+function injuryReport(t) {
+  return roster(t).filter(p => p.inj).map(p => ({id: p.id, n: p.n, pos: p.pos, ovr: p.ovr, s: p.injS || injStatus(p.injW) || 'Out', type: p.injT || 'injury', wk: p.injW}))
+    .sort((a, b) => b.ovr - a.ovr);
 }
 const simWeek = w => cached(simWeekRaw)(w);
 function simWeekRaw(w) {
   const out = [];
+  gameTimeCalls(w);
   if (G.teams[G.user]) coachDepth(w);
   for (const [wk, a, h] of seasonGames(G.season)) {
     if (wk !== w) continue;
@@ -2138,7 +2193,7 @@ function simWeekRaw(w) {
   tradeRequests(w);
   if (G.teams[G.user]) coachMail(w);
   inSeasonGrowth(w);
-  for (const p of Object.values(G.players)) if (p.injW !== undefined && p.injW !== 99) { p.injW--; if (p.injW <= 0) { p.inj = false; delete p.injW; delete p.injPre; delete p.injT; } }
+  for (const p of Object.values(G.players)) if (p.injW !== undefined && p.injW !== 99) { p.injW--; if (p.injW <= 0) { p.inj = false; delete p.injW; delete p.injPre; delete p.injT; delete p.injS; } else p.injS = injStatus(p.injW); }
   G.week = w;
   // the league's own trades: a trickle early, a rush the week of the deadline
   if (w < DEADLINE_WEEK && w >= 2 && rand() < .28) aiTradeWindow(1);
@@ -4851,7 +4906,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
+  newGame, simGame, injuryReport, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,
