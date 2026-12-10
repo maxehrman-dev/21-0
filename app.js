@@ -870,7 +870,7 @@ function renderBottomNav() {
   el.innerHTML = tab(['home', 'Home']) + tab(['roster', 'Roster']) + center + tab(['trade', 'Trade']) + `<button data-act="menu" class="${UI.tab === 'league' || UI.tab === 'resume' ? 'on' : ''}" aria-label="Menu: league, inbox, cap and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span>${inb ? `<i class="bcount">${inb}</i>` : ''}</button>`;
 }
 // The whole game on one menu: every screen and sheet, grouped, each with what is waiting there right now
-const MICO = {lineup: '<path d="M4 6h16M4 12h16M4 18h10"/>', needs: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', coach: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.8-4 3.6-6.5 7-6.5s6.2 2.5 7 6.5"/><path d="M15.5 4.5l3-1.5"/>',
+const MICO = {fans: '<path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 20c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M13.6 15.2c.7-.5 1.5-.7 2.4-.7 2.7 0 4.9 2.1 5.5 5.5"/>', lineup: '<path d="M4 6h16M4 12h16M4 18h10"/>', needs: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>', coach: '<circle cx="12" cy="7.5" r="3.5"/><path d="M5 20c.8-4 3.6-6.5 7-6.5s6.2 2.5 7 6.5"/><path d="M15.5 4.5l3-1.5"/>',
   stats: '<path d="M5 20V11M12 20V5M19 20v-7"/>', cap: '<rect x="3" y="6" width="18" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/>', inbox: '<path d="M4 13l2.5-8h11L20 13v6H4z"/><path d="M4 13h5l1 2h4l1-2h5"/>',
   hurt: '<path d="M12 5v14M5 12h14"/>', owner: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', chem: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M3 19c.6-3 2.6-5 5-5s4.4 2 5 5M11 19c.6-3 2.6-5 5-5s4.4 2 5 5"/>',
   fa: '<path d="M12 3v18M16.5 7.5c0-1.7-2-3-4.5-3s-4.5 1.3-4.5 3S9.5 10.5 12 11s4.5 1.5 4.5 3.5-2 3-4.5 3-4.5-1.3-4.5-3"/>', trade: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', find: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>',
@@ -900,6 +900,7 @@ function menuGroups() {
       it('trade', 'Trades', n ? `${n} offer${n !== 1 ? 's' : ''} waiting` : tradeOpen() ? 'Open' : 'Closed until the offseason', 'data-tab="trade"', n),
       it('fa', 'Free agents', fa ? `${fa} available` : 'Closed right now', fa ? 'data-act="faSheet"' : 'data-act="noop"'),
       it('owner', 'Owner', esc(shortGoal(E.setExpectations(G.season).goal)), 'data-act="ownerSheet"', 0, G.mandate ? 'bad' : ''),
+      it('fans', 'Fans', `${fanNum(E.fansOf().n)} · ${esc(E.fanLabel(E.fansOf().mood))}`, 'data-act="fansSheet"'),
       it('news', 'Around the league', 'Trades and signings', 'data-act="leagueTrades"'),
     ]],
     ['League', [
@@ -1093,7 +1094,7 @@ function offerCard(o, draft) {
 }
 // ---------- home building blocks ----------
 // Four numbers at a glance, then one row per thing that might need you. Every row opens the full detail.
-const ICO = {swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>', phone: '<path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 5.6 5.6l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trade: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', hurt: '<path d="M12 5v14M5 12h14"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
+const ICO = {fans: '<path d="M8 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM16 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM2.5 20c.6-3.4 2.8-5.5 5.5-5.5s4.9 2.1 5.5 5.5M13.6 15.2c.7-.5 1.5-.7 2.4-.7 2.7 0 4.9 2.1 5.5 5.5"/>', mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>', swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>', phone: '<path d="M6.6 3.5h3l1.5 4-2 1.3a11 11 0 0 0 5.6 5.6l1.3-2 4 1.5v3a2 2 0 0 1-2.2 2A16.5 16.5 0 0 1 4.6 5.7a2 2 0 0 1 2-2.2z"/>', search: '<circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/>', flag: '<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>', trade: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>', hurt: '<path d="M12 5v14M5 12h14"/>', target: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>',
   goal: '<path d="M4 12.5l4.5 4.5L20 6"/>', chem: '<circle cx="8" cy="9" r="3"/><circle cx="16" cy="9" r="3"/><path d="M2.5 19c.5-3 2.8-5 5.5-5 1.6 0 3 .7 4 1.8 1-1.1 2.4-1.8 4-1.8 2.7 0 5 2 5.5 5"/>',
   money: '<path d="M12 3v18M16.5 7.5c-.8-1.2-2.4-2-4.5-2-2.6 0-4 1.3-4 3s1.6 2.5 4 3 4 1.3 4 3-1.6 3-4.3 3c-2 0-3.6-.8-4.4-2"/>', list: '<path d="M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01"/>'};
 const srow = (ico, label, value, attrs, tone) => `<button class="srow ${tone || ''}" ${attrs}><span class="sicon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO[ico]}</svg></span><span class="slabel">${label}</span><span class="sval">${value}</span><span class="chev" aria-hidden="true">›</span></button>`;
@@ -1146,13 +1147,16 @@ function homeRows(season) {
   if (iss && iss.rank > 16) rows.push(srow('target', 'Biggest issue', `<span title="${esc(iss.line)}">${esc(iss.label)} · ${ordinalJ(iss.rank)}</span>`, `data-act="needPos" data-pos="${iss.fix}"`, iss.rank >= 25 ? 'bad' : ''));
   const fa = bestFreeAgent();
   if (fa) rows.push(srow('money', 'Free agents', `${fa.p.pos} ${ovrNum(fa.p)} available`, `data-act="faSheet" data-k="${fa.p.pos}"`, 'hot'));
-  rows.push(srow('flag', 'Owner expects', esc(shortGoal(e.goal)), 'data-act="ownerSheet"', G.mandate ? 'bad' : ''));
+  rows.push(srow('flag', 'Owner expects', `${esc(shortGoal(e.goal))} <span class="muted">· ${esc(E.ownerOf().n)}</span>`, 'data-act="ownerSheet"', G.mandate ? 'bad' : ''));
+  { const F = E.fansOf(), gain = (F.log || []).filter(x => x.s === G.season).reduce((t, x) => t + x.dn, 0);
+    rows.push(srow('fans', 'Fans', `${fanNum(F.n)}${gain ? ` <span class="${gain > 0 ? 'good' : 'bad'}">${gain > 0 ? '+' : '−'}${fanNum(Math.abs(gain))}</span>` : ''} · ${esc(E.fanLabel(F.mood))}`, 'data-act="fansSheet"', F.mood >= 75 ? 'good' : F.mood < 30 ? 'bad' : '')); }
   const lt = (G.leagueTrades || []).filter(x => x.s === season);
   if (lt.length) rows.push(srow('trade', 'Around the league', `<span title="${esc(lt[0].star)}">${esc(G.teams[lt[0].b].nick)} land ${esc(lastName(lt[0].star || 'a player'))}</span>`, 'data-act="leagueTrades"'));
   if (E.hireOpen()) { const S = E.staffOf(G.user); rows.push(srow('list', 'Coaching staff', `HC ${S.HC.rat} · OC ${S.OC.rat} · DC ${S.DC.rat}`, 'data-act="staffSheet"', G.week === 0 && G.season === 2026 ? 'hot' : '')); }
   const c = E.chemOf();
   rows.push(srow('chem', 'Locker room', E.chemLabel(c), 'data-act="chemSheet"', c >= 75 ? 'good' : c < 35 ? 'bad' : ''));
   { const N = (G.inbox || []).filter(m => !m.read).length; if ((G.inbox || []).length) rows.unshift(srow('list', 'Inbox', N ? `${N} new from your coach` : 'All read', 'data-act="inboxSheet"', N ? 'hot' : '')); }
+  { const pr = E.pressNow(); if (pr) rows.unshift(srow('mic', 'Press conference', 'Reporters are waiting', 'data-act="pressSheet"', 'hot')); }
   { const rq = E.activeRequest(); if (rq) rows.unshift(srow('trade', 'Trade request', `${esc(G.players[rq[0]].n)} wants out`, `data-act="requestSheet" data-id="${rq[0]}"`, 'bad')); }
   rows.push(srow('swap', 'New team', 'Run a different franchise', 'data-act="switchTeam"'));
   return `<div class="card slist">${rows.join('')}</div>`;
@@ -1164,11 +1168,32 @@ function bestFreeAgent() {
   return E.faPool().filter(p => p.pos !== 'K' && p.pos !== 'P').map(p => { const st = d[p.pos][E.STARTERS[p.pos] - 1]; return {p, up: st ? p.ovr - st.ovr : p.ovr, price: E.midseasonPrice(p)}; })
     .filter(x => x.up >= 2 && x.price <= space && (NS.has(x.p.pos) || x.up >= 5)).sort((a, b) => b.up - a.up)[0] || null;
 }
+const fanNum = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
+function fansSheet() {
+  const F = E.fansOf(), log = (F.log || []).slice(-12).reverse(), att = E.attendance(), gain = (F.log || []).filter(x => x.s === G.season).reduce((t, x) => t + x.dn, 0);
+  modal(`<div class="sheeth"><div><div class="kicker">${esc(G.teams[G.user].name)}</div><h3>The fans</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="fanhero"><div><b class="num">${fanNum(F.n)}</b><span>Fan base${gain ? ` · <span class="${gain > 0 ? 'good' : 'bad'}">${gain > 0 ? '+' : '−'}${fanNum(Math.abs(gain))} this season</span>` : ''}</span></div>
+      <div><b>${esc(E.fanLabel(F.mood))}</b><span>Mood ${Math.round(F.mood)}/100</span></div><div><b class="num">${att}%</b><span>Home attendance</span></div></div>
+    <div class="fanbar" aria-hidden="true"><i style="width:${F.mood}%"></i></div>
+    <p class="small muted">Wins, big signings and keeping your stars grow the base. Losing, selling and trading fan favorites shrink it. A fired-up crowd is worth a little at home${E.ownerOf().type === 'fans' ? ', and your owner judges you by it' : ''}.</p>
+    ${log.length ? `<h4 class="sub">What moved them</h4>${log.map(x => `<div class="confline"><b class="${x.dn >= 0 ? 'good' : 'bad'}">${x.dn >= 0 ? '+' : '−'}${fanNum(Math.abs(x.dn))}</b><span>${esc(x.why)}</span><span class="small muted">${x.s}</span></div>`).join('')}` : '<p class="small muted">Nothing yet. Play some games.</p>'}
+    <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
+}
+// the podium: one question, three answers, and what each one would do before you say it
+function pressSheet() {
+  const p = E.pressNow(); if (!p) { closeModal(); return; }
+  const chip = (k, v, l) => v ? `<span class="tag ${v > 0 ? 'good' : 'bad'}">${l} ${v > 0 ? '+' : '−'}${Math.abs(v)}</span>` : '';
+  modal(`<div class="sheeth"><div><div class="kicker">Press conference · ${G.season}${G.week ? ` · Week ${G.week}` : ''}</div><h3>${esc(p.q)}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="pressopts">${p.opts.map((o, i) => { const fx = E.pressFx(i) || {}; return `<button class="pressopt" data-act="pressAns" data-k="${i}"><b>"${esc(o.t)}"</b><span class="pfx">${chip('chem', fx.chem, 'Locker room')}${chip('conf', fx.conf, 'Owner')}${chip('fans', fx.fans, 'Fans')}${!fx.chem && !fx.conf && !fx.fans ? '<span class="small muted">Plays it safe</span>' : ''}</span></button>`; }).join('')}</div>
+    <p class="small muted">Skip it and the question goes away next week. Promises are remembered at the end of the year.</p>`, true);
+}
 function ownerSheet() {
   const s = G.season, e = E.setExpectations(s);
   const log = (G.confLog || []).slice(-8).reverse();
   modal(`<div class="sheeth"><div><div class="kicker">${s} · #${e.rank} roster</div><h3>The owner</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="goal"><span class="kicker">Front office expects</span><b>${esc(e.goal)}</b></div>
+    <div class="ownertype"><span class="tag gold">${esc(E.ownerOf().n)} owner</span><span class="small muted">${esc(E.ownerOf().d)}</span></div>
+    ${G.promise && G.promise.s === s ? `<div class="ownertype"><span class="tag warn">Promise</span><span class="small muted">${esc(G.promise.t)} at the podium. He will remember at the end of the year.</span></div>` : ''}
     ${G.mandate ? `<div class="verdict bad">Hot seat: ${esc(G.mandate.goal.toLowerCase())} in ${G.mandate.season} or you are fired.</div>` : ''}
     ${confMeter()}
     ${log.length ? `<h4 class="sub">What moved it</h4>${log.map(x => `<div class="confline"><b class="${x.d >= 0 ? 'good' : 'bad'}">${x.d >= 0 ? '+' : ''}${x.d}</b><span>${esc(x.why)}</span><span class="small muted">${x.s}</span></div>`).join('')}` : '<p class="small muted">Win, hit your goal and make good trades to raise it. Losing streaks and bad deals lower it.</p>'}
@@ -3970,6 +3995,9 @@ document.addEventListener('click', e => {
     case 'faSheet': faSheet(el.dataset.k); return;
     case 'flexMove': { const p = G.players[id], back = !el.dataset.k, from = back ? (G.flex || {})[id] : p.pos; E.setFlex(id, el.dataset.k || null); persist(); render(); depthModal(back ? from : el.dataset.k); toast(back ? `${p.n} is back at ${p.pos}.` : `${p.n} now plays ${el.dataset.k}.`); return; }
     case 'ownerSheet': ownerSheet(); return;
+    case 'fansSheet': fansSheet(); return;
+    case 'pressSheet': pressSheet(); return;
+    case 'pressAns': { const fx = E.answerPress(+el.dataset.k); persist(); closeModal(); render(); if (fx) toast([fx.chem ? `Locker room ${fx.chem > 0 ? '+' : ''}${fx.chem}` : '', fx.conf ? `Owner ${fx.conf > 0 ? '+' : ''}${fx.conf}` : '', fx.fans ? `Fans ${fx.fans > 0 ? '+' : ''}${fx.fans}` : ''].filter(Boolean).join(' · ') || 'Noted.'); return; }
     case 'goalsSheet': goalsSheet(); return;
     case 'takeSalary': { const sid = E.salaryBack(UI.partner, UI.give, UI.get); if (sid) { UI.get.push(sid); toast(`Added ${G.players[sid].n}: his salary fixes their cap.`); } break; }
     case 'coachPlan': coachSheet(id); return;

@@ -171,6 +171,19 @@ function updateConfidence(event) {
     const hit = goalStatus(s).filter(x => x.done).length;
     d = Math.round((r.w - e.wins) * 3 + (gm && gm.met ? 15 : -12) + poW * 4 + (P && P.champ === G.user ? 15 : 0) + hit * 4);
     why = `${s} season: ${gm && gm.met ? 'met' : 'missed'} the goal (${e.goal})${hit ? `, ${hit} of 3 season goals` : ''}`;
+    // who the owner is changes how he reads the same season
+    const O = ownerOf(), madePO = userFinish(s).label !== 'Missed playoffs';
+    if (O.type === 'patient' && d < 0) d = Math.round(d * .6);
+    if (O.type === 'winnow') { d = Math.round(d * (d < 0 ? 1.35 : 1.1)); if (!madePO) { d -= 6; why += ', no playoffs'; } }
+    if (O.type === 'frugal') { const pr = payroll(G.user) / G.cap[s]; if (pr > .97) { d -= 6; why += ', payroll at the cap'; } else if (pr < .88) { d += 5; why += ', money left over'; } }
+    if (O.type === 'fans') { const fd = Math.round((fansOf().mood - 55) / 4); d += fd; if (fd) why += `, fans ${fanLabel(fansOf().mood).toLowerCase()}`; }
+    // a promise at the podium is remembered
+    if (G.promise && G.promise.s === s) {
+      const kept = G.promise.k === 'title' ? P && P.champ === G.user : madePO;
+      d += kept ? 4 : G.promise.k === 'title' && madePO ? -3 : -8; fanShift(kept ? 4 : -6, kept ? 'You kept your promise' : `Broken promise: ${G.promise.t.toLowerCase()}`);
+      why += kept ? ', kept your promise' : ', broke your promise'; G.promise = null;
+    }
+    pressAsk('wrap', 0, P && P.champ === G.user ? 'champ' : madePO ? 'po' : 'miss');
     (G.goalsHit = G.goalsHit || {})[s] = hit;
   }
   G.conf = clamp((G.conf == null ? 55 : G.conf) + d, 0, 100);
@@ -188,7 +201,8 @@ function ownerVerdict(s) {
     else { G.verdicts[s] = 'fired'; G.fired = s; G.news.unshift(`Fired. The ${G.teams[G.user].nick} missed the playoffs again.`); }
     return;
   }
-  if (G.conf < 25) { G.verdicts[s] = 'hotseat'; G.mandate = {season: s + 1, goal: 'Make the playoffs'}; G.news.unshift(`Hot seat: make the playoffs in ${s + 1} or you are fired.`); }
+  const hot = {patient: 18, winnow: 32}[ownerOf().type] || 25;
+  if (G.conf < hot) { G.verdicts[s] = 'hotseat'; G.mandate = {season: s + 1, goal: 'Make the playoffs'}; G.news.unshift(`Hot seat: make the playoffs in ${s + 1} or you are fired.`); }
   else if (G.conf >= 80) { G.verdicts[s] = 'extended'; (G.extended = G.extended || []).push(s); G.news.unshift('The owner gave you a contract extension.'); }
 }
 const confLabel = c => c >= 75 ? 'Untouchable' : c >= 55 ? 'Secure' : c >= 35 ? 'Warm seat' : 'Hot seat';
@@ -797,6 +811,7 @@ function evalTrade(partner, give, get) {
   if (!give.length || !get.length) issues.push('Both sides need at least one asset.');
   for (const id of give) { const b = ntcBlocks(G.players[id], partner); if (b) issues.push(b); }
   for (const id of get) { const b = ntcBlocks(G.players[id], G.user); if (b) issues.push(b); }
+  { const v = ownerVeto(give, get); if (v) issues.push(v); }
   const ext = get.map(id => G.players[id]).filter(Boolean).map(p => ({p, x: extensionAsk(p)})).filter(e => e.x);
   const deadOut = give.reduce((a, id) => a + tradeDead(G.players[id]), 0);
   // they will not hand over a star for spare parts, however the values add up
@@ -845,6 +860,13 @@ function doTrade(partner, give, get, how) {
   else if (won < .9) G.trust[partner] = Math.min(3, (G.trust[partner] || 0) + 1);
   G.trades.push(rec);
   G.news.unshift(`Trade with ${G.teams[partner].nick}: you get ${rec.got.join(', ')}.`);
+  // the crowd's read of it, and the reporters'
+  { const out = give.map(id => G.players[id]).filter(Boolean), inn = get.map(id => G.players[id]).filter(Boolean);
+    const fav = out.filter(p => p.joined == null || p.joined < G.season - 2).filter(p => p.ovr >= 82), star = inn.filter(p => p.ovr >= 86);
+    for (const p of fav) fanShift(-(p.ovr >= 88 ? 7 : 5), `Traded fan favorite ${p.n}`);
+    for (const p of star) fanShift(p.ovr >= 90 ? 6 : 4, `Traded for ${p.n}`);
+    const big = [...out, ...inn].sort((a, b) => b.ovr - a.ovr)[0];
+    if (big && big.ovr >= 85) pressAsk('trade', 0, big.n); }
   mail('Coach', `On the ${G.teams[partner].nick} trade: ${take.line}`);
   G.offers = (G.offers || []).filter(o => ![...o.give, ...o.get].some(id => give.includes(id) || get.includes(id)));
   aiCapFix(partner);
@@ -1887,7 +1909,7 @@ function simGame(a, h, opts = {}) {
   const score = {[a]: 0, [h]: 0}, L = {[a]: {}, [h]: {}}, tot = {[a]: {py: 0, ry: 0, sk: 0, ints: 0, att: 0, cmp: 0, car: 0, ptd: 0, rtd: 0}, [h]: {py: 0, ry: 0, sk: 0, ints: 0, att: 0, cmp: 0, car: 0, ptd: 0, rtd: 0}};
   const put = (t, p, k, v) => { if (!p || !v) return; const o = L[t][p.id] = L[t][p.id] || {}; o[k] = (o[k] || 0) + v; };
   const sc = [], mo = {[a]: 0, [h]: 0};
-  const edge = t => (t === G.user ? chemEdge() : 0) * .006 + (t === h && !opts.neutral ? .012 : 0) + mo[t] * .02
+  const edge = t => (t === G.user ? chemEdge() : 0) * .006 + (t === h && !opts.neutral ? .012 + (t === G.user ? crowdEdge() : 0) : 0) + mo[t] * .02
     + (S[t].coach.tr === 'Motivator' ? .004 : 0) + (S[t].coach.tr === 'Tactician' && q >= 4 && Math.abs(score[a] - score[h]) <= 8 ? .01 : 0);
   const T = SIM.play;
   let q = 1, clock = 900, poss = rand() < .5 ? a : h, firstRecv = poss, yl = 30, down = 1, togo = 10, ot = false, otPoss = 0, otDone = false;
@@ -2184,7 +2206,7 @@ function simWeekRaw(w) {
     // every play is kept for your latest game; older regular-season games keep their drives and box scores
     if (g.pl) for (const x of G.results[G.season]) if (x.pl && !x.po) delete x.pl;
     G.results[G.season].push(g);
-    chemGame(g);
+    chemGame(g); fanGame(g); pressAfterGame(g, w);
     out.push(g);
   }
   planWeek(out);
@@ -2246,7 +2268,7 @@ function simPlayoffRound() {
       for (let i = 0; i < al.length / 2; i++) {
         const hi = al[i], lo = al[al.length - 1 - i];
         POSTSEASON = true; let g; try { g = simGame(lo, hi); } finally { POSTSEASON = false; } g.po = ROUND_NAMES[P.round]; g.conf = c;
-        G.results[G.season].push(g); games.push(g);
+        G.results[G.season].push(g); games.push(g); fanGame(g);
         const win = g.hs > g.as ? hi : lo, lose = win === hi ? lo : hi;
         if (hi === G.user || lo === G.user) { const me = hi === G.user, us = me ? g.hs : g.as, them = me ? g.as : g.hs, opp = me ? lo : hi; G.news.unshift(`${ROUND_NAMES[P.round]}: ${us > them ? 'beat' : 'lost to'} the ${G.teams[opp].nick}, ${Math.max(us, them)}-${Math.min(us, them)}.${us > them ? '' : ' Season over.'}`); }
         P.elim[lose] = P.round; next.push(win);
@@ -2256,7 +2278,7 @@ function simPlayoffRound() {
   } else {
     const a = P.alive.AFC[0], n = P.alive.NFC[0];
     POSTSEASON = true; let g; try { g = simGame(a, n, {neutral: true}); } finally { POSTSEASON = false; } g.po = 'Super Bowl';
-    G.results[G.season].push(g); games.push(g);
+    G.results[G.season].push(g); games.push(g); fanGame(g);
     P.champ = g.hs > g.as ? n : a;
     if (P.champ === G.user && record(G.user, G.season).l === 0) {
       const nick = G.teams[G.user].nick;
@@ -2489,6 +2511,7 @@ function cutPlayer(id) {
   const left = p.end - G.season + 1;
   const dead = left <= 0 ? 0 : Math.round(p.cap * (left >= 2 ? .5 : .25) * 10) / 10;
   G.dead[G.user] = (G.dead[G.user] || 0) + dead; G.madeDead = (G.madeDead || 0) + dead;
+  if (fanFavorite(p)) fanShift(-5, `Released fan favorite ${p.n}`);
   chemShift(chemCut(p), `Released ${p.n}`);
   p.fromTeam = p.tm; p.tm = 'FA'; p.cap = 0; p.end = G.season - 1;
   G.news.unshift(`Released ${p.n}. Dead money: $${dead.toFixed(1)}M.`);
@@ -2555,7 +2578,7 @@ function offerFA(id, apy, yrs) {
   if (roster(G.user).length >= 90) return {ok: false, msg: 'Your offseason roster is full (90). Release someone first.'};
   const price = faPrice(p, yrs);
   if (apy + .001 >= price) {
-    p.tm = G.user; p.cap = Math.round(apy * 10) / 10; p.end = G.season - 1 + yrs; p.how = 'Free agent';
+    p.tm = G.user; p.cap = Math.round(apy * 10) / 10; p.end = G.season - 1 + yrs; p.how = 'Free agent'; p.joined = G.season; if (p.ovr >= 84) fanShift(p.ovr >= 88 ? 5 : 3, `Signed ${p.n}`);
     (G.signings = G.signings || []).push({id, n: p.n, pos: p.pos, ovr: p.ovr, apy: p.cap, yrs, from: p.fromTeam || ''});
     G.fa.log.unshift(`${p.n} signed with you: ${yrs} yr, $${p.cap}M per year.`);
     return {ok: true, msg: `${p.n} signed: ${yrs} yr at $${p.cap}M per year.`};
@@ -2773,7 +2796,7 @@ function faUtility(p, t, apy, yrs) {
 function signFA(p, t, apy, yrs) {
   p.tm = t; p.cap = Math.round(apy * 10) / 10; p.end = G.season - 1 + yrs;
   if (t === G.user) {
-    p.how = 'Free agent';
+    p.how = 'Free agent'; p.joined = G.season; if (p.ovr >= 84) fanShift(p.ovr >= 88 ? 5 : 3, `Signed ${p.n}`);
     (G.signings = G.signings || []).push({id: p.id, n: p.n, pos: p.pos, ovr: p.ovr, apy: p.cap, yrs, from: p.fromTeam || '', season: G.season});
     G.fa.log.unshift(`${p.n} signed with you: ${yrs} yr, $${p.cap}M per year.`);
   } else if (p.ovr >= 74) G.fa.log.unshift(`${p.n} (${p.pos} ${p.ovr}) signed with the ${G.teams[t].nick}: $${p.cap}M per year.`);
@@ -3383,7 +3406,7 @@ function setStance(v) {
   if (v && v !== was) {
     const r = record(G.user, G.season);
     // the room notices a team with a winning record that sells
-    if (v === 'sell' && r.w > r.l) chemShift(-3, 'Selling at the deadline with a winning record');
+    if (v === 'sell' && r.w > r.l) { chemShift(-3, 'Selling at the deadline with a winning record'); fanShift(-4, 'Selling at the deadline with a winning record'); if (ownerOf().type === 'winnow') confNudge(-6, 'The owner hates a sell-off with a winning record'); }
     G.news.unshift(v === 'buy' ? `${G.teams[G.user].nick} are buyers at the deadline.` : v === 'sell' ? `${G.teams[G.user].nick} are open for business: veterans are available.` : `${G.teams[G.user].nick} are standing pat at the deadline.`);
   }
   return stanceOf();
@@ -3917,6 +3940,143 @@ function chemGame(g) {
     const steady = leadership() >= 1.5 ? 1 : 0, mot = staffHas(G.user, 'HC', 'Motivator') ? 1 : 0, hot = staffHas(G.user, 'HC', 'Hothead') ? 1 : 0, hc = surname(staffOf(G.user).HC.n);
     chemShift(-Math.max(0, (op - me >= 17 ? 3 : 2) - steady - mot + hot), op - me >= 17 ? `Blown out by the ${G.teams[opp].nick}${hot ? `, ${hc} lost his temper` : ''}` : `Lost to the ${G.teams[opp].nick}${steady ? ', the captains kept the room together' : mot ? `, ${hc} kept them together` : hot ? `, ${hc} lost his temper` : ''}`);
   }
+}
+
+// ---------- fans ----------
+// The fan base: how many people follow the team (market size, then results) and how they feel right now.
+// A loud building is worth a little at home; a fan-first owner judges you by it; trading their favorites costs you.
+const MARKET = {DAL: 9.5, PIT: 6.5, GB: 6.2, NE: 6, SF: 6, PHI: 5.8, KC: 5.6, NYG: 5.2, CHI: 5.2, DEN: 4.6, SEA: 4.4, LV: 4.4, MIA: 4.2, BUF: 4.2, BAL: 4.2, DET: 4.2, MIN: 4, CLE: 4, NO: 3.8, NYJ: 3.8, WAS: 3.6, HOU: 3.4, LAR: 3.4, CIN: 3.4, ATL: 3.2, IND: 3.2, TB: 3.2, CAR: 2.8, TEN: 2.8, ARI: 2.6, LAC: 2.6, JAX: 2.4};
+function fansOf() {
+  if (!G.fans || G.fans.t !== G.user) { const r = record(G.user, G.season - 1); G.fans = {t: G.user, n: Math.round((MARKET[G.user] || 3.2) * 1e6), mood: clamp(50 + (r && r.w + r.l ? (r.w - r.l) * 1.5 : 0), 25, 80), log: []}; }
+  return G.fans;
+}
+function fanShift(d, why) {
+  const F = fansOf(), was = F.mood; F.mood = clamp(was + d, 0, 100);
+  const real = F.mood - was, base = (MARKET[G.user] || 3.2) * 1e6;
+  // a happy crowd grows the base faster than an angry one shrinks it, and the base never collapses
+  const dn = Math.round(base * d * (d > 0 ? .0045 : .0035) / 1000) * 1000;
+  F.n = Math.max(Math.round(base * .6), F.n + dn);
+  if (real || dn) F.log.push({s: G.season, w: G.week, d: real, dn, why, now: F.mood});
+  if (F.log.length > 80) F.log.splice(0, F.log.length - 80);
+  return dn;
+}
+const fanLabel = m => m >= 80 ? 'Fired up' : m >= 62 ? 'Excited' : m >= 45 ? 'Hopeful' : m >= 30 ? 'Restless' : 'Furious';
+const attendance = () => Math.round(clamp(84 + (fansOf().mood - 50) * .35, 70, 100));
+// the crowd's lift at home, in win probability
+const crowdEdge = () => (fansOf().mood - 55) * .00015;
+function fanGame(g) {
+  if (g.h !== G.user && g.a !== G.user) return;
+  const me = g.h === G.user ? g.hs : g.as, op = g.h === G.user ? g.as : g.hs, opp = g.h === G.user ? g.a : g.h, m = me - op;
+  const div = G.teams[opp].div === G.teams[G.user].div, nick = G.teams[opp].nick;
+  if (g.po) { fanShift(m > 0 ? 6 : -3, m > 0 ? `Playoff win over the ${nick}` : `Playoff loss to the ${nick}`); return; }
+  if (m > 0) fanShift((m >= 21 ? 3 : 2) + (div ? 1 : 0), m >= 21 ? `Rout of the ${nick}` : `Beat the ${nick}${div ? ' in the division' : ''}`);
+  else fanShift(-((m <= -21 ? 4 : 2) + (div ? 1 : 0)), m <= -21 ? `Blown out by the ${nick}` : `Lost to the ${nick}`);
+}
+// a player the crowd loves: a long-time starter or a star who has been here a while
+function fanFavorite(p) {
+  if (!p || !G.teams[p.tm]) return false;
+  const ten = p.joined != null ? G.season - p.joined : 4;
+  return (p.ovr >= 84 && ten >= 3) || (p.ovr >= 78 && ten >= 6) || !!(G.captains && Object.values(G.captains[p.tm] || {}).includes(p.id) && ten >= 2);
+}
+
+// ---------- the owner ----------
+const OWNER_TYPES = {
+  patient: {n: 'Patient', d: 'Gives you time to build. Bad years cost you less and he waits longer before the hot seat.'},
+  winnow: {n: 'Win-now', d: 'Wants the playoffs every year. Losing hurts more, and he hates a sell-off.'},
+  meddler: {n: 'Meddler', d: 'Has opinions on every move and will veto trading away a fan favorite for less than he is worth.'},
+  frugal: {n: 'Penny-pincher', d: 'Watches payroll. Spending to the cap costs you with him; room to spare earns credit.'},
+  fans: {n: 'Fan-first', d: 'Judges you by the crowd as much as the record. Keep the building full.'},
+};
+function ownerOf() {
+  if (!G.ownerT || G.ownerT.t !== G.user) { const k = Object.keys(OWNER_TYPES), h = hashStr('owner' + G.user + (G.seed || '')); G.ownerT = {t: G.user, type: k[h % k.length]}; }
+  return {...OWNER_TYPES[G.ownerT.type], type: G.ownerT.type};
+}
+// a move the owner reacts to right away, outside the season review
+function confNudge(d, why) {
+  if (!d) return 0;
+  G.conf = clamp((G.conf == null ? 55 : G.conf) + d, 0, 100);
+  (G.confLog = G.confLog || []).push({s: G.season, event: 'move', d, why, now: G.conf});
+  return d;
+}
+function ownerVeto(give, get) {
+  if (ownerOf().type !== 'meddler') return null;
+  const vGive = give.reduce((s, id) => s + assetValue(id), 0), vGet = get.reduce((s, id) => s + assetValue(id), 0);
+  const fav = give.map(id => G.players[id]).find(p => p && p.tm === G.user && fanFavorite(p));
+  return fav && vGet < vGive * 1.1 ? `Your owner vetoes it: ${fav.n} is a fan favorite, and he will not move him without a clear win in return.` : null;
+}
+
+// ---------- press conferences ----------
+// After big moments the reporters want you. What you say moves the locker room, the owner and the fans,
+// and a promise is remembered at the end of the year.
+const PRESS = {
+  opener: {q: s => `Week 1 is coming. What is the goal for ${s}?`, o: [
+    {t: 'Playoffs or bust.', fx: {conf: 3, fans: 4}, promise: 'playoffs', note: 'You promised the playoffs'},
+    {t: 'We are here to win the Super Bowl.', fx: {conf: 2, fans: 7, chem: 1}, promise: 'title', note: 'You promised a title run'},
+    {t: 'We are building something. Be patient.', fx: {conf: -1, fans: -3, chem: 1}, own: {patient: 4, winnow: -5}}]},
+  skid: {q: (s, n) => `That is ${n} straight losses. Is the season slipping away?`, o: [
+    {t: 'I believe in this group. We fix it together.', fx: {chem: 3, fans: 1}},
+    {t: 'Changes are coming if it does not turn around.', fx: {chem: -3, conf: 3, fans: 2}},
+    {t: 'Ask the players. They have to play better.', fx: {chem: -6, fans: -1, conf: 1}}]},
+  hot: {q: (s, n) => `${n} wins in a row. Is this a Super Bowl team?`, o: [
+    {t: 'One week at a time.', fx: {chem: 2}},
+    {t: 'Yes. We expect to win it all.', fx: {fans: 5, chem: 1}, promise: 'title', note: 'You said Super Bowl'},
+    {t: 'We still have a lot to clean up.', fx: {conf: 2, chem: -1}}]},
+  blowout: {q: () => 'What happened out there today?', o: [
+    {t: 'That is on me. We were not ready.', fx: {chem: 3, conf: -1}},
+    {t: 'Nobody in that room should be comfortable.', fx: {chem: -4, conf: 2, fans: 2}},
+    {t: 'One bad day. We move on.', fx: {fans: -2}}]},
+  deadline: {q: () => 'The trade deadline is this week. Buyers or sellers?', o: [
+    {t: 'Buyers. We are going for it.', fx: {fans: 4, chem: 2}, own: {winnow: 4, frugal: -3}},
+    {t: 'We will be smart. No panic moves.', fx: {}, own: {patient: 2}},
+    {t: 'Everything is on the table for the future.', fx: {fans: -4, chem: -3}, own: {winnow: -5, patient: 3}}]},
+  trade: {q: (s, n, x) => `Why make the ${x} trade?`, o: [
+    {t: 'It makes us better right now.', fx: {fans: 3}, own: {winnow: 3}},
+    {t: 'It sets us up for years.', fx: {fans: -1}, own: {patient: 3, winnow: -2}},
+    {t: 'Business decision. Nothing personal.', fx: {chem: -2, fans: -2}, own: {frugal: 3}}]},
+  wrap: {q: (s, n, x) => x === 'champ' ? 'Champions. What does this one mean?' : x === 'po' ? 'The season is over. Was it a success?' : 'No playoffs. What went wrong?', o: [
+    {t: 'It is on me. I will be better.', fx: {chem: 3, fans: 2, conf: -1}},
+    {t: 'We need better players, and we will get them.', fx: {fans: 3, chem: -3, conf: 2}},
+    {t: 'We were closer than the record says.', fx: {fans: -2}, own: {patient: 2, winnow: -3}}]},
+};
+function pressAsk(k, n, x) {
+  const P = PRESS[k]; if (!P || !G.teams[G.user]) return;
+  G.presser = {k, s: G.season, w: G.week, q: P.q(G.season, n, x), opts: P.o.map(o => ({t: o.t}))};
+}
+function pressNow() {
+  const p = G.presser;
+  if (p && (p.s !== G.season || (G.phase === 'season' && G.week > p.w + 1))) G.presser = null;
+  // a new season: the first question is about the goal
+  if (!G.presser && G.phase === 'preseason' && !(G.pressDone || {})[G.season + 'opener']) pressAsk('opener');
+  return G.presser;
+}
+// what an answer does, in words, before you give it
+function pressFx(i) {
+  const p = pressNow(); if (!p) return null;
+  const o = PRESS[p.k].o[i], fx = {...o.fx}, own = o.own && o.own[ownerOf().type];
+  if (own) fx.conf = (fx.conf || 0) + own;
+  return fx;
+}
+function answerPress(i) {
+  const p = pressNow(); if (!p) return null;
+  const o = PRESS[p.k].o[i]; if (!o) return null;
+  const fx = pressFx(i), said = `"${o.t}"`;
+  if (fx.chem) chemShift(fx.chem, `Press conference: ${said}`);
+  if (fx.conf) confNudge(fx.conf, `Press conference: ${said}`);
+  if (fx.fans) fanShift(fx.fans, `Press conference: ${said}`);
+  if (o.promise) G.promise = {s: G.season, k: o.promise, t: o.note};
+  (G.pressDone = G.pressDone || {})[G.season + p.k] = 1;
+  (G.pressLog = G.pressLog || []).push({s: G.season, w: G.week, q: p.q, a: o.t});
+  G.news.unshift(`At the podium: ${said}`);
+  G.presser = null;
+  return fx;
+}
+function pressAfterGame(g, w) {
+  if (g.h !== G.user && g.a !== G.user) return;
+  const me = g.h === G.user ? g.hs : g.as, op = g.h === G.user ? g.as : g.hs, k = streak(G.user, G.season);
+  if (op - me >= 21) pressAsk('blowout');
+  else if (k && !k.win && k.n >= 3) pressAsk('skid', k.n);
+  else if (k && k.win && k.n >= 4 && k.n % 2 === 0) pressAsk('hot', k.n);
+  else if (w === DEADLINE_WEEK - 1 && !(G.pressDone || {})[G.season + 'deadline']) pressAsk('deadline');
 }
 
 // ---------- trade requests ----------
@@ -4906,7 +5066,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, injuryReport, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
+  newGame, simGame, injuryReport, fansOf, fanLabel, attendance, fanFavorite, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,

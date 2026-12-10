@@ -1947,6 +1947,20 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .irgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
 .irside { display: flex; flex-direction: column; gap: 4px; }
 .irrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; }
+/* fans, owner, press */
+.ownertype { display: flex; flex-direction: column; gap: 4px; margin: 10px 0; }
+.ownertype .tag { align-self: flex-start; }
+.fanhero { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.fanhero > div { background: var(--panel2); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 2px; }
+.fanhero b { font-size: 20px; }
+.fanhero span { font-size: 12px; color: var(--muted); }
+.fanbar { height: 8px; border-radius: 6px; background: var(--panel2); overflow: hidden; margin-bottom: 10px; }
+.fanbar i { display: block; height: 100%; background: linear-gradient(90deg, var(--bad), var(--gold), var(--good)); }
+.pressopts { display: grid; gap: 10px; margin: 6px 0 12px; }
+.pressopt { text-align: left; background: var(--panel2); border: 1px solid var(--line); border-radius: 14px; padding: 14px; color: inherit; font: inherit; display: flex; flex-direction: column; gap: 8px; cursor: pointer; }
+.pressopt:hover { border-color: var(--gold); }
+.pressopt b { font-size: 15px; line-height: 1.35; }
+.pfx { display: flex; flex-wrap: wrap; gap: 6px; }
 </style>
 </head>
 <body>
