@@ -881,6 +881,7 @@ function evalTrade(partner, give, get) {
   for (const id of give) { const b = ntcBlocks(G.players[id], partner); if (b) issues.push(b); }
   for (const id of get) { const b = ntcBlocks(G.players[id], G.user); if (b) issues.push(b); }
   { const v = ownerVeto(give, get); if (v) issues.push(v); }
+  if (G.rules && G.rules.noTrades) issues.push('Challenge rules: no trades this season.');
   const ext = get.map(id => G.players[id]).filter(Boolean).map(p => ({p, x: extensionAsk(p)})).filter(e => e.x);
   const deadOut = give.reduce((a, id) => a + tradeDead(G.players[id]), 0);
   // they will not hand over a star for spare parts, however the values add up
@@ -908,6 +909,7 @@ function evalTrade(partner, give, get) {
   return {rival, spotCost, trust, rel, gm: gmName(partner), relLabel: relLabel(rel), ext: ext.map(e => ({id: e.p.id, n: e.p.n, apy: e.x.apy, yrs: e.x.yrs})), deadOut: Math.round(deadOut * 10) / 10, vIn, vOut, need, ratio, fair, fleece, standing, ok: ratio >= 1 && !issues.length && !fleece, issues, capGive, capGet, badLook: lookMine.ok ? null : lookMine.star.n};
 }
 function doTrade(partner, give, get, how) {
+  if (G.rules && G.rules.noTrades) return {ok: false, issues: ['Challenge rules: no trades this season.']};
   const ev = evalTrade(partner, give, get);
   if (!ev.ok && how !== 'offer' && how !== 'accepted') return ev;
   // a deal they proposed: only your side's limits can stop it, and acceptOffer clears those first
@@ -1425,7 +1427,7 @@ function markOffers() {
   for (const o of G.offers) { const k = offerKey(o.from, o.kind === 'sell' ? o.get : o.give); if (!(G.offerSeen[k] && G.offerSeen[k].no)) G.offerSeen[k] = {at: G.offerTick}; if (o.kind !== 'sell') for (const id of o.give) if (G.players[id]) G.offerAbout[id] = G.offerTick; }
   return G.offers;
 }
-function refreshOffers() { G.offers = [...blockOffers(), ...genOffers(3, 1)]; return markOffers(); }
+function refreshOffers() { if (G.rules && G.rules.noTrades) { G.offers = []; return markOffers(); } G.offers = [...blockOffers(), ...genOffers(3, 1)]; return markOffers(); }
 // ---------- your trade block ----------
 // Put players on the block, say what you want back, and teams send offers for them into your inbox.
 function blockOf() {
@@ -5362,7 +5364,7 @@ function load(str) {
 
 const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC = cached(marketBoard), valueRangeC = cached(valueRange), genOffersC = cached(genOffers), findPackagesC = cached(findPackages), shopPlayerC = cached(shopPlayer), draftOffersC = cached(draftOffers),
   cutPlanC = cached(cutPlan), teamNeedsC = cached(teamNeeds), projectC = cached(project), setExpectationsC = cached(setExpectations), balanceTradeC = cached(balanceTrade);
-function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
+function refreshOffersC() { if (G.rules && G.rules.noTrades) { G.offers = []; return markOffers(); } G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
   newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, gmName, relOf, relLabel, rivalGM, preGameTalk, tagPrice, tagPlayer, tagUsed, homeOf, cityPull, coachPull, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, PRIME_SLOTS, primeWeek, primeOf, seasonPreview, deadlineBuzz, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
