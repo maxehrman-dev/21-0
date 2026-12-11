@@ -902,6 +902,7 @@ function menuGroups() {
       it('owner', 'Owner', esc(shortGoal(E.setExpectations(G.season).goal)), 'data-act="ownerSheet"', 0, G.mandate ? 'bad' : ''),
       it('fans', 'Fans', `${fanNum(E.fansOf().n)} · ${esc(E.fanLabel(E.fansOf().mood))}`, 'data-act="fansSheet"'),
       it('news', 'Around the league', 'Trades and signings', 'data-act="leagueTrades"'),
+      it('award', 'Banner wall', 'Titles and retired numbers', 'data-act="bannerWall"'),
       it('award', 'Hall of Fame', (G.retiredNums || []).length ? `${G.retiredNums.length} number${G.retiredNums.length !== 1 ? 's' : ''} retired` : 'Careers worth remembering', 'data-act="hofSheet"'),
     ]],
     ['League', [
@@ -1343,7 +1344,10 @@ function previewCard(opp, home, title, sub, neutral) {
   ].filter(Boolean);
   const ir = injReport(G.user, opp);
   const key = (f, cls, kick) => `<div class="ngkey ${cls}"><span class="kicker">${kick}</span><b>${esc(f.label)}</b><span class="ngnums"><b>${f.mine}</b> vs ${f.theirs}</span></div>`;
-  return `<div class="card nextgame"><div class="cardh"><h3>${esc(title)}</h3><span class="small muted">${esc(sub || '')}</span></div>
+  const ng = G.phase !== 'playoffs' && E.seasonGames(G.season).find(x => x[0] > G.week && ((x[1] === opp && x[2] === G.user) || (x[2] === opp && x[1] === G.user)));
+  const pt = ng && E.primeOf(G.season, ng[0], ng[1], ng[2]);
+  return `<div class="card nextgame${pt ? ' prime' : ''}"><div class="cardh"><h3>${esc(title)}</h3><span class="small muted">${esc(sub || '')}</span></div>
+    ${pt ? `<div class="ptline"><span class="ptlive">National TV</span><b>${esc(pt.n)}</b><span class="small muted">${esc(pt.at)} · fans react 50% more</span></div>` : ''}
     <div class="pvhead">${side(G.user, M.me, myStar)}<div class="pvmid"><b class="num ${pc >= 55 ? 'good' : pc <= 45 ? 'bad' : ''}">${pc}%</b><span class="small muted">${neutral ? 'neutral field' : home ? 'at home' : 'on the road'}</span></div>${side(opp, M.them, M.star, true)}</div>
     <div class="pvbar" aria-hidden="true"><i style="width:${pc}%"></i></div>${ir}
     <div class="ngkeys">${M.best.edge > 0 ? key(M.best, 'good', 'Your edge') : ''}${M.worst.edge < 0 ? key(M.worst, 'bad', 'Their edge') : ''}</div>
@@ -1556,14 +1560,79 @@ function homePre() {
     <h2>${first ? `Week 1 with the ${esc(G.teams[G.user].nick)}` : `Your ${s} team`}${helpBtn('pre')}</h2>
     <p class="lead">Trades are open every week until the deadline after Week ${E.DEADLINE_WEEK}. Take it one game at a time, or sim ahead.</p></div>
     <div class="row"><button class="btn keep" data-act="toDeadline">Sim to the trade deadline</button><button class="btn go lg playbtn" data-act="playWeek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play Week 1</button></div></section>
-  ${kpiStrip(s)}<div class="homegrid">${homeMain(s, projCard(s) + (fresh.length ? `<div class="card o4"><div class="cardh"><h3>New this year</h3><span class="small muted">${fresh.length} new starter${fresh.length !== 1 ? 's' : ''}</span></div><div class="plist">${fresh.slice(0, 6).map(p => `<div class="trow">${pRow(p, `<span class="gold">${esc(p.how)}</span>`)}</div>`).join('')}</div></div>` : ''))}${sideCards()}</div>`;
+  ${kpiStrip(s)}<div class="homegrid">${homeMain(s, hypeCard(s) + projCard(s) + (fresh.length ? `<div class="card o4"><div class="cardh"><h3>New this year</h3><span class="small muted">${fresh.length} new starter${fresh.length !== 1 ? 's' : ''}</span></div><div class="plist">${fresh.slice(0, 6).map(p => `<div class="trow">${pRow(p, `<span class="gold">${esc(p.how)}</span>`)}</div>`).join('')}</div></div>` : ''))}${sideCards()}</div>`;
+}
+// The season ahead: how hard the schedule is, the national games, and the dates to circle
+function hypeCard(s) {
+  const P = E.seasonPreview(s), F = E.fansOf();
+  const sw = P.rank <= 8 ? 'bad' : P.rank >= 25 ? 'good' : '';
+  const circle = [...P.prime, ...P.games.filter(g => !g.pt && g.tags.some(t => /champions|rematch/.test(t))), ...P.toughest.filter(g => !g.pt)].filter((g, i, L) => L.indexOf(g) === i).slice(0, 4).sort((a, b) => a.w - b.w);
+  return `<div class="card o3 hype"><div class="cardh"><h3>The season ahead</h3><button class="btn sm ghost" data-act="previewSheet">Full schedule</button></div>
+    <div class="hypegrid"><div><span class="kicker">Schedule</span><b class="${sw}">${P.rank === 1 ? 'Toughest' : P.rank === 32 ? 'Easiest' : `${ordinalJ(P.rank)} toughest`}</b><span class="small muted">Opponents average ${P.avg} OVR</span></div>
+      <div><span class="kicker">National TV</span><b>${P.prime.length ? `${P.prime.length} game${P.prime.length !== 1 ? 's' : ''}` : 'None yet'}</b><span class="small muted">${P.prime.length ? 'Wins there count more with fans' : 'Win and the networks will call'}</span></div>
+      <div><span class="kicker">The fans</span><b>${esc(E.fanLabel(F.mood))}</b><span class="small muted">${fanNum(F.n)} strong</span></div></div>
+    ${circle.length ? `<div class="kicker" style="margin-top:12px">Circle these</div>${circle.map(hypeRow).join('')}` : ''}</div>`;
+}
+const hypeRow = g => `<div class="hyperow${g.pt ? ' pt' : ''}"><span class="num muted">Wk ${g.w}</span>${badge(g.opp, 1)}<b>${g.home ? 'vs' : 'at'} ${esc(G.teams[g.opp].nick)}</b><span class="small ${g.pt ? 'gold' : 'muted'}">${esc(g.tags[0] || `${g.ovr} OVR`)}</span><span class="num small ${g.p >= .55 ? 'good' : g.p <= .45 ? 'bad' : 'muted'}">${Math.round(g.p * 100)}%</span></div>`;
+function previewSheet() {
+  const s = G.season, P = E.seasonPreview(s);
+  modal(`<div class="sheeth"><div><div class="kicker">${s} · ${esc(G.teams[G.user].name)}</div><h3>Your schedule</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <p class="small muted">${P.rank === 1 ? 'The toughest schedule in the league' : P.rank === 32 ? 'The easiest schedule in the league' : `The ${ordinalJ(P.rank)} toughest schedule of 32`}: opponents average ${P.avg} OVR. The percentage is your chance to win each game today.</p>
+    ${P.games.map(g => { const r = (G.results[s] || []).find(x => !x.po && x.wk === g.w && (x.a === G.user || x.h === G.user)); if (!r) return hypeRow(g); const me = r.h === G.user ? r.hs : r.as, op = r.h === G.user ? r.as : r.hs; return hypeRow(g).replace(/<span class="num small [a-z]*">\d+%<\/span><\/div>$/, `<span class="pill ${me > op ? 'good' : 'bad'}">${me > op ? 'W' : 'L'} ${me}-${op}</span></div>`); }).join('')}
+    <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
+}
+// Prime time: the national broadcast open before you kick off
+function primeIntro(w) {
+  const g = E.seasonGames(G.season).find(x => x[0] === w && (x[1] === G.user || x[2] === G.user)); if (!g) return false;
+  const pt = E.primeOf(G.season, w, g[1], g[2]); if (!pt) return false;
+  const a = G.teams[g[1]], h = G.teams[g[2]], qb = t => E.depth(t).QB[0];
+  const M = E.matchup(g[2] === G.user ? g[1] : g[2], g[2] === G.user), pc = Math.round(M.p * 100);
+  const side = (t, T) => { const q = qb(t); return `<div class="ptside">${badge(t)}<b>${esc(T.nick)}</b><span class="small">${rec(t)}</span>${q ? `<span class="small muted">${esc(lastName(q.n))} · QB ${ovrNum(q)}</span>` : ''}</div>`; };
+  modal(`<div class="primeintro" style="--c1:${a.c1};--c2:${h.c1}">
+    <div class="ptbrand"><span class="ptlive">Live</span><span class="kicker">${esc(pt.at)}</span></div>
+    <h2 class="ptname">${esc(pt.n)}</h2>${pt.d ? `<p class="small">${esc(pt.d)}</p>` : ''}
+    <div class="ptmatch">${side(g[1], a)}<span class="ptat">at</span>${side(g[2], h)}</div>
+    <div class="ptfacts"><span>${esc(h.nick)} home crowd</span><span>Your chances <b class="${pc >= 55 ? 'good' : pc <= 45 ? 'bad' : ''}">${pc}%</b></span><span>The whole country is watching: fans react 50% more</span></div>
+    <div class="row end"><button class="btn ghost" data-act="closeModal">Not yet</button><button class="btn go lg" data-act="playWeek" data-pt="1">Kick off</button></div></div>`, true);
+  return true;
+}
+// Deadline day: the league's moves and the rumors, on a ticker
+function deadlineTicker() {
+  const B = E.deadlineBuzz(); if (!B.length) return '';
+  const item = x => `<span class="tkitem ${x.k}">${x.k === 'deal' ? '<b>Trade</b>' : x.k === 'rumor' ? '<b>Rumor</b>' : '<b>You</b>'} ${badge(x.t, 1)} ${esc(x.text)}</span>`;
+  const run = B.map(item).join('');
+  return `<div class="card dlday"><div class="cardh"><h3><span class="ptlive">Live</span> Deadline Day</h3><button class="btn sm ghost" data-act="leagueTrades">All trades</button></div>
+    <div class="ticker" aria-hidden="true"><div class="tkrun">${run}${run}</div></div>
+    <div class="dllist">${B.map(x => `<div class="dlitem ${x.k}">${badge(x.t, 1)}<span>${esc(x.text)}${x.when ? ` <span class="small muted">· ${esc(x.when)}</span>` : ''}</span>${x.id ? `<button class="btn sm ghost" data-act="player" data-id="${esc(x.id)}">Look</button>` : ''}</div>`).join('')}</div></div>`;
+}
+// The banner wall: titles won, numbers retired, and the franchise's best years
+const REAL_TITLES = {PIT: [1974, 1975, 1978, 1979, 2005, 2008], NE: [2001, 2003, 2004, 2014, 2016, 2018], SF: [1981, 1984, 1988, 1989, 1994], DAL: [1971, 1977, 1992, 1993, 1995], GB: [1966, 1967, 1996, 2010], NYG: [1986, 1990, 2007, 2011], KC: [1969, 2019, 2022, 2023], DEN: [1997, 1998, 2015], LV: [1976, 1980, 1983], WAS: [1982, 1987, 1991], BAL: [2000, 2012], LAR: [1999, 2021], LA: [1999, 2021], MIA: [1972, 1973], TB: [2002, 2020], PHI: [2017, 2024], IND: [1970, 2006], SEA: [2013, 2025], CHI: [1985], NO: [2009], NYJ: [1968]};
+function bannerWall() {
+  const t = G.user, T = G.teams[t], B = [];
+  for (const s of Object.keys(G.playoffs).map(Number).sort((a, b) => a - b)) {
+    const P = G.playoffs[s]; if (!P || !P.champ) continue;
+    const conf = T.conf, seed = (P.seeds[conf] || []).indexOf(t);
+    const sb = (G.results[s] || []).filter(g => g.po).pop(), inSB = sb && (sb.a === t || sb.h === t);
+    if (seed > -1 && seed < 4) B.push({s, k: 'div', n: `${T.div} champions`});
+    if (P.champ === t) B.push({s, k: 'champ', n: 'Super Bowl champions'});
+    else if (inSB) B.push({s, k: 'conf', n: `${conf} champions`});
+  }
+  const old = REAL_TITLES[t] || [], R = G.retiredNums || [], H = (G.hof || []).filter(x => x.t === t);
+  const best = Object.keys(G.results).map(Number).filter(s => (G.results[s] || []).some(g => !g.po && (g.a === t || g.h === t))).map(s => ({s, r: E.record(t, s)})).sort((a, b) => b.r.w - a.r.w)[0];
+  modal(`<div class="sheeth"><div><div class="kicker">${esc(T.name)}</div><h3>The banner wall</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="banners" style="--tc:${T.c1};--tc2:${T.c2}">${B.length ? B.slice().reverse().map(b => `<div class="banner ${b.k}"><span class="bn">${b.s}</span><b>${esc(b.n)}</b></div>`).join('') : '<p class="small muted">No banners yet. Win the division to hang the first one.</p>'}</div>
+    ${old.length ? `<h4 class="sub">Before you got here</h4><div class="oldtitles">${old.map(y => `<span class="pill gold">${y} Super Bowl</span>`).join('')}</div>` : ''}
+    <h4 class="sub">Retired numbers</h4>${R.length ? `<div>${R.map(x => `<span class="retnum"><b>${esc(lastName(x.n))}</b><span class="small muted">${x.pos} · ${x.s}</span></span>`).join('')}</div>` : '<p class="small muted">None yet. Keep a star for two seasons or more and his number goes up when he retires with a strong Hall of Fame case.</p>'}
+    ${H.length ? `<h4 class="sub">Hall of Famers</h4>${H.map(x => `<div class="hofrow"><span>${esc(x.n)} <span class="small muted">${x.pos}</span></span><span class="small gold">${x.s}</span></div>`).join('')}` : ''}
+    ${best ? `<p class="small muted" style="margin-top:12px">Best season with you: <b>${best.r.w}-${best.r.l}</b> in ${best.s}.</p>` : ''}
+    <div class="row end"><button class="btn ghost" data-act="hofSheet">League Hall of Fame</button><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
 function homeDeadline() {
   const r = E.record(G.user, G.season);
   return `${deadlineBanner()}<section class="hero"><div><div class="kicker">${G.season} trade deadline · after Week ${G.week}</div>
     <h2>You are ${r.w}-${r.l}. ${r.l === 0 ? 'Still perfect.' : r.w >= 6 ? 'In the hunt.' : 'Buy or sell?'}${helpBtn('deadline')}</h2></div>
     <div class="row">${playBtn('Closes trades until the offseason')}<button class="btn go lg" data-act="simRest">Sim rest of season</button></div></section>
-  ${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
+  ${deadlineTicker()}${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
 }
 function homePlayoffs() {
   const P = G.playoffs[G.season];
@@ -2973,7 +3042,7 @@ function renderSchedule() {
   ${games.map(([w, a, h]) => { const g = played.find(x => x.wk === w && !x.po); const home = h === G.user, opp = home ? a : h;
     let res = '<span class="muted">-</span>';
     if (g) { const my = home ? g.hs : g.as, op = home ? g.as : g.hs; res = `<button class="boxlink" data-act="box" data-k="${gameKey(g)}" data-s="${s}"><span class="pill ${my > op ? 'good' : 'bad'}">${my > op ? 'W' : 'L'}</span> <span class="num">${my}-${op}${g.ot ? ' OT' : ''}</span> <span class="chev">›</span></button>`; }
-    return `<tr><td class="num">${w}</td><td><div class="row" style="gap:8px">${home ? 'vs' : '@'} ${badge(opp, 1)} ${esc(tname(opp))} <span class="muted small">${rec(opp, s)}</span></div></td><td>${res}</td></tr>`; }).join('')}
+    return `<tr><td class="num">${w}</td><td><div class="row" style="gap:8px">${home ? 'vs' : '@'} ${badge(opp, 1)} ${esc(tname(opp))} <span class="muted small">${rec(opp, s)}</span>${(pt => pt ? `<span class="pill gold">${esc(pt.n)}</span>` : '')(E.primeOf(s, w, a, h))}</div></td><td>${res}</td></tr>`; }).join('')}
   ${played.filter(g => g.po).map(g => { const home = g.h === G.user, opp = home ? g.a : g.h, my = home ? g.hs : g.as, op = home ? g.as : g.hs; return `<tr><td>${esc(g.po)}</td><td><div class="row" style="gap:8px">${home ? 'vs' : '@'} ${badge(opp, 1)} ${esc(tname(opp))}</div></td><td><button class="boxlink" data-act="box" data-k="${gameKey(g)}" data-s="${s}"><span class="pill ${my > op ? 'good' : 'bad'}">${my > op ? 'W' : 'L'}</span> <span class="num">${my}-${op}</span> <span class="chev">›</span></button></td></tr>`; }).join('')}
   </table></div>`;
 }
@@ -4024,6 +4093,8 @@ document.addEventListener('click', e => {
     case 'ownerSheet': ownerSheet(); return;
     case 'fansSheet': fansSheet(); return;
     case 'hofSheet': hofSheet(); return;
+    case 'bannerWall': bannerWall(); return;
+    case 'previewSheet': previewSheet(); return;
     case 'pressSheet': pressSheet(); return;
     case 'pressAns': { const fx = E.answerPress(+el.dataset.k); persist(); closeModal(); render(); if (fx) toast([fx.chem ? `Locker room ${fx.chem > 0 ? '+' : ''}${fx.chem}` : '', fx.conf ? `Owner ${fx.conf > 0 ? '+' : ''}${fx.conf}` : '', fx.fans ? `Fans ${fx.fans > 0 ? '+' : ''}${fx.fans}` : ''].filter(Boolean).join(' · ') || 'Noted.'); return; }
     case 'goalsSheet': goalsSheet(); return;
@@ -4138,7 +4209,7 @@ document.addEventListener('click', e => {
       [L[i], L[j]] = [L[j], L[i]]; E.setDepth(pos, L); persist(); depthModal(pos); render(); return;
     }
     case 'depthReset': E.setDepth(el.dataset.pos, []); persist(); depthModal(el.dataset.pos); render(); return;
-    case 'playWeek': playWeek(); return;
+    case 'playWeek': { const w = G.week + 1, k = `${G.season}-${w}`; if (!el.dataset.pt && G.phase !== 'playoffs' && UI.ptSeen !== k) { UI.ptSeen = k; if (primeIntro(w)) return; } playWeek(); return; }
     case 'toDeadline': if (G.phase !== 'season' || G.week >= E.DEADLINE_WEEK) return; UI.tview = null; simWithReel(`${G.season} · Weeks ${G.week + 1}-${E.DEADLINE_WEEK}`, () => { E.simTo(E.DEADLINE_WEEK); G.phase = 'deadline'; E.updateConfidence('deadline'); E.refreshOffers(); UI.proj = null; }); return;
     case 'simRest': if (G.phase !== 'season' && G.phase !== 'deadline') return; UI.give = []; UI.get = []; G.offers = []; simWithReel(`${G.season} · Weeks ${G.week + 1}-18`, () => { finishRegular(); UI.tab = 'home'; }); return;
     case 'poNext': {

@@ -4049,14 +4049,82 @@ function fanGame(g) {
   const me = g.h === G.user ? g.hs : g.as, op = g.h === G.user ? g.as : g.hs, opp = g.h === G.user ? g.a : g.h, m = me - op;
   const div = G.teams[opp].div === G.teams[G.user].div, nick = G.teams[opp].nick;
   if (g.po) { fanShift(m > 0 ? 6 : -3, m > 0 ? `Playoff win over the ${nick}` : `Playoff loss to the ${nick}`); return; }
-  if (m > 0) fanShift((m >= 21 ? 3 : 2) + (div ? 1 : 0), m >= 21 ? `Rout of the ${nick}` : `Beat the ${nick}${div ? ' in the division' : ''}`);
-  else fanShift(-((m <= -21 ? 4 : 2) + (div ? 1 : 0)), m <= -21 ? `Blown out by the ${nick}` : `Lost to the ${nick}`);
+  // the whole country is watching a prime-time game: it counts for more either way
+  const pt = primeOf(G.season, g.wk, g.a, g.h), x = pt ? 1.5 : 1, on = pt ? ` on ${pt.n}` : '';
+  if (m > 0) fanShift(Math.round(((m >= 21 ? 3 : 2) + (div ? 1 : 0)) * x), m >= 21 ? `Rout of the ${nick}${on}` : `Beat the ${nick}${div && !pt ? ' in the division' : on}`);
+  else fanShift(-Math.round(((m <= -21 ? 4 : 2) + (div ? 1 : 0)) * x), m <= -21 ? `Blown out by the ${nick}${on}` : `Lost to the ${nick}${on}`);
 }
 // a player the crowd loves: a long-time starter or a star who has been here a while
 function fanFavorite(p) {
   if (!p || !G.teams[p.tm]) return false;
   const ten = p.joined != null ? G.season - p.joined : 4;
   return (p.ovr >= 84 && ten >= 3) || (p.ovr >= 78 && ten >= 6) || !!(G.captains && Object.values(G.captains[p.tm] || {}).includes(p.id) && ten >= 2);
+}
+
+// ---------- prime time ----------
+const PRIME_SLOTS = {
+  open: {n: 'Kickoff Night', at: 'Thursday · 8:20 PM ET', d: 'The champions open the season at home.'},
+  thu: {n: 'Thursday Night', at: 'Thursday · 8:15 PM ET'},
+  tg: {n: 'Thanksgiving', at: 'Thursday · 12:30 PM ET', d: 'A holiday tradition.'},
+  sun: {n: 'Sunday Night', at: 'Sunday · 8:20 PM ET'},
+  mon: {n: 'Monday Night', at: 'Monday · 8:15 PM ET'},
+};
+// each week's national games, set once for the season like the real schedule: the best matchups, the biggest markets
+// and last year's winners, spread around so no team hogs the spotlight. The champions open the season; Detroit and Dallas host on Thanksgiving
+function primeSeason(s) {
+  if (G.prime && G.prime.s === s && G.prime.v === 2) return G.prime;
+  const out = {s, v: 2}, cnt = {}, champ = lastChamp(s), all = seasonGames(s), wp = {};
+  for (const t of teamList()) { const r = record(t, s - 1), n = r.w + r.l; wp[t] = n ? r.w / n : .5; }
+  for (let w = 1; w <= 18; w++) {
+    const free = all.filter(g => g[0] === w), wk = {}, used = new Set();
+    if (!free.length) continue;
+    const take = (g, k) => { wk[g[1] + '@' + g[2]] = k; used.add(k); free.splice(free.indexOf(g), 1); cnt[g[1]] = (cnt[g[1]] || 0) + 1; cnt[g[2]] = (cnt[g[2]] || 0) + 1; };
+    if (w === 1) { const g = free.find(x => x[2] === champ); if (g) take(g, 'open'); }
+    if (w === 12) for (const t of ['DET', 'DAL']) { const g = free.find(x => x[2] === t); if (g) take(g, 'tg'); }
+    const score = ([, a, h]) => teamRating(a).ovr + teamRating(h).ovr + ((MARKET[a] || 3) + (MARKET[h] || 3)) * 1.3 + (wp[a] + wp[h]) * 12 + (G.teams[a].div === G.teams[h].div ? 3 : 0) + hashStr('pt' + s + w + a + h) % 6
+      - ((cnt[a] || 0) + (cnt[h] || 0)) * 2.2 - ((cnt[a] || 0) >= 6 || (cnt[h] || 0) >= 6 ? 99 : 0);
+    for (const k of ['sun', 'mon', 'thu']) { if (k === 'thu' && (used.has('open') || used.has('tg'))) continue; free.sort((x, y) => score(y) - score(x)); if (free.length) take(free[0], k); }
+    out[w] = wk;
+  }
+  return (G.prime = out);
+}
+const primeWeek = (s, w) => primeSeason(s)[w] || {};
+// the reigning champion going into season s (Seattle won the title before the game begins)
+const lastChamp = s => G.playoffs[s - 1] && G.playoffs[s - 1].champ || (s === 2026 ? 'SEA' : null);
+function primeOf(s, w, a, h) { if (!w) return null; const k = primeWeek(s, w)[a + '@' + h]; return k ? {k, ...PRIME_SLOTS[k]} : null; }
+// the season ahead for your team: strength of schedule, national games and the dates to circle
+function seasonPreview(s) {
+  s = s || G.season;
+  const t = G.user, games = seasonGames(s).filter(g => g[1] === t || g[2] === t);
+  const oppAvg = tm => { const L = seasonGames(s).filter(g => g[1] === tm || g[2] === tm).map(g => teamRating(g[1] === tm ? g[2] : g[1]).ovr); return L.reduce((x, y) => x + y, 0) / Math.max(1, L.length); };
+  const avgs = teamList().map(tm => [tm, oppAvg(tm)]).sort((x, y) => y[1] - x[1]);
+  const rank = avgs.findIndex(x => x[0] === t) + 1;
+  const P = G.playoffs[s - 1], ko = P && P.elim && P.elim[t] !== undefined ? (G.results[s - 1] || []).filter(g => g.po && (g.a === t || g.h === t)).pop() : null;
+  const koBy = ko ? (ko.h === t ? ko.a : ko.h) : null;
+  const L = games.map(([w, a, h]) => {
+    const opp = a === t ? h : a, home = h === t, ovr = teamRating(opp).ovr, pt = primeOf(s, w, a, h), tags = [];
+    if (pt) tags.push(pt.n);
+    if (lastChamp(s) === opp) tags.push('Defending champions');
+    if (koBy === opp) tags.push('Playoff rematch');
+    if (G.teams[opp].div === G.teams[t].div) tags.push('Division');
+    return {w, opp, home, ovr, pt, tags, p: home ? homeWinP(opp, t) : 1 - homeWinP(t, opp)};
+  });
+  const firstHome = L.find(g => g.home);
+  return {games: L, rank, avg: Math.round(avgs.find(x => x[0] === t)[1] * 10) / 10, prime: L.filter(g => g.pt), toughest: L.slice().sort((x, y) => y.ovr - x.ovr).slice(0, 3), firstHome, koBy};
+}
+// deadline day: what has moved around the league and who is still on the phone
+function deadlineBuzz() {
+  const s = G.season, S = situations(), out = [];
+  for (const x of (G.leagueTrades || []).filter(x => x.s === s && x.when !== 'Offseason').slice(0, 8)) out.push({k: 'deal', t: x.b, text: `${G.teams[x.b].nick} get ${x.aGives[0]} from the ${G.teams[x.a].nick}${x.aGives.length > 1 ? ` and more` : ''}, sending back ${x.bGives.join(', ')}`, when: x.when});
+  const rng = makeRng(hashStr('buzz' + s + G.week + (G.leagueTrades || []).length));
+  const others = teamList().filter(t => t !== G.user);
+  const sellers = others.filter(t => /Seller|Rebuilding/.test(S[t].status)).sort(() => rng() - .5).slice(0, 4);
+  for (const t of sellers) { const b = onBlock(t, 2).map(x => x.p).sort((x, y) => y.ovr - x.ovr)[0]; if (b) out.push({k: 'rumor', t, id: b.id, text: `Sources: the ${G.teams[t].nick} are taking calls on ${b.n} (${b.pos}, ${b.ovr})`}); }
+  const buyers = others.filter(t => S[t].status === 'Contender').sort(() => rng() - .5).slice(0, 3);
+  for (const t of buyers) { const n = teamNeeds(t)[0]; if (n && n.level !== 'Low') out.push({k: 'rumor', t, text: `The ${G.teams[t].nick} are working the phones for ${n.pos === 'EDGE' ? 'a pass rusher' : n.pos === 'OT' || n.pos === 'IOL' ? 'line help' : n.pos === 'CB' || n.pos === 'S' ? 'secondary help' : `a ${n.pos}`}`}); }
+  const ud = userDirection(), st = S[G.user] && S[G.user].status;
+  out.push({k: 'you', t: G.user, text: `Around the league, the ${G.teams[G.user].nick} are seen as ${ud.dir === 'sell' ? 'sellers' : ud.dir === 'buy' ? 'buyers' : st === 'Contender' ? 'buyers' : /Seller|Rebuilding/.test(st) ? 'sellers' : 'a team that could go either way'}`});
+  return out;
 }
 
 // ---------- the owner ----------
@@ -5147,7 +5215,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
+  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, PRIME_SLOTS, primeWeek, primeOf, seasonPreview, deadlineBuzz, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,
