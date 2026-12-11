@@ -894,7 +894,8 @@ function evalTrade(partner, give, get) {
   // they remember how the last deals with you went
   const trust = (G.trust || {})[partner] || 0;
   // teams want a little extra to say yes; the premium scales with the deal, so a late-pick swap is not priced like a blockbuster
-  const need = (vOut * (rival ? 1.12 : 1.04) + Math.min(1, .05 + vOut * .08) + spotCost) * (1 + Math.max(0, -trust) * .06 - Math.max(0, trust) * .02);
+  const rel = relOf(partner).v;
+  const need = (vOut * (rival ? 1.12 : 1.04) + Math.min(1, .05 + vOut * .08) + spotCost) * (1 + Math.max(0, -trust) * .06 - Math.max(0, trust) * .02) * (1 + Math.max(0, -rel) * .003 - Math.max(0, rel) * .0015);
   const ratio0 = need > 0 ? vIn / need : 1;
   // what a neutral observer thinks: is this fair to you?
   const fair = get.reduce((s, id) => s + assetValue(id), 0) / Math.max(1, give.reduce((s, id) => s + assetValue(id), 0));
@@ -904,7 +905,7 @@ function evalTrade(partner, give, get) {
   const standing = !!standingOffer(partner, give, get);
   const fleece = !standing && give.length > 0 && get.length > 0 && fair > (dump ? 1.4 : 1.25);
   const ratio = standing ? Math.max(ratio0, 1) : ratio0;
-  return {rival, spotCost, trust, ext: ext.map(e => ({id: e.p.id, n: e.p.n, apy: e.x.apy, yrs: e.x.yrs})), deadOut: Math.round(deadOut * 10) / 10, vIn, vOut, need, ratio, fair, fleece, standing, ok: ratio >= 1 && !issues.length && !fleece, issues, capGive, capGet, badLook: lookMine.ok ? null : lookMine.star.n};
+  return {rival, spotCost, trust, rel, gm: gmName(partner), relLabel: relLabel(rel), ext: ext.map(e => ({id: e.p.id, n: e.p.n, apy: e.x.apy, yrs: e.x.yrs})), deadOut: Math.round(deadOut * 10) / 10, vIn, vOut, need, ratio, fair, fleece, standing, ok: ratio >= 1 && !issues.length && !fleece, issues, capGive, capGet, badLook: lookMine.ok ? null : lookMine.star.n};
 }
 function doTrade(partner, give, get, how) {
   const ev = evalTrade(partner, give, get);
@@ -927,6 +928,10 @@ function doTrade(partner, give, get, how) {
   const won = rec.vGet / Math.max(.5, rec.vGive);
   if (won > 1.15) G.trust[partner] = Math.max(-3, (G.trust[partner] || 0) - 1);
   else if (won < .9) G.trust[partner] = Math.min(3, (G.trust[partner] || 0) + 1);
+  const big = rec.got && rec.got[0] ? rec.got[0] : 'that deal';
+  if (won > 1.15) { grudge(partner, won > 1.35 ? -16 : -10, `You fleeced them for ${big}`); if (won > 1.3) trashTalk(partner, 'fleeced'); }
+  else if (won < .9) grudge(partner, 7, `You gave them a good deal for ${big}`);
+  else grudge(partner, 3, 'A fair trade');
   G.trades.push(rec);
   G.news.unshift(`Trade with ${G.teams[partner].nick}: you get ${rec.got.join(', ')}.`);
   // the crowd's read of it, and the reporters'
@@ -2276,7 +2281,7 @@ function simWeekRaw(w) {
     // every play is kept for your latest game; older regular-season games keep their drives and box scores
     if (g.pl) for (const x of G.results[G.season]) if (x.pl && !x.po) delete x.pl;
     G.results[G.season].push(g);
-    chemGame(g); fanGame(g); pressAfterGame(g, w);
+    chemGame(g); fanGame(g); gmGame(g); pressAfterGame(g, w);
     out.push(g);
   }
   planWeek(out);
@@ -2338,7 +2343,7 @@ function simPlayoffRound() {
       for (let i = 0; i < al.length / 2; i++) {
         const hi = al[i], lo = al[al.length - 1 - i];
         POSTSEASON = true; let g; try { g = simGame(lo, hi); } finally { POSTSEASON = false; } g.po = ROUND_NAMES[P.round]; g.conf = c;
-        G.results[G.season].push(g); games.push(g); fanGame(g);
+        G.results[G.season].push(g); games.push(g); fanGame(g); gmGame(g);
         const win = g.hs > g.as ? hi : lo, lose = win === hi ? lo : hi;
         if (hi === G.user || lo === G.user) { const me = hi === G.user, us = me ? g.hs : g.as, them = me ? g.as : g.hs, opp = me ? lo : hi; G.news.unshift(`${ROUND_NAMES[P.round]}: ${us > them ? 'beat' : 'lost to'} the ${G.teams[opp].nick}, ${Math.max(us, them)}-${Math.min(us, them)}.${us > them ? '' : ' Season over.'}`); }
         P.elim[lose] = P.round; next.push(win);
@@ -2348,7 +2353,7 @@ function simPlayoffRound() {
   } else {
     const a = P.alive.AFC[0], n = P.alive.NFC[0];
     POSTSEASON = true; let g; try { g = simGame(a, n, {neutral: true}); } finally { POSTSEASON = false; } g.po = 'Super Bowl';
-    G.results[G.season].push(g); games.push(g); fanGame(g);
+    G.results[G.season].push(g); games.push(g); fanGame(g); gmGame(g);
     P.champ = g.hs > g.as ? n : a;
     if (P.champ === G.user && record(G.user, G.season).l === 0) {
       const nick = G.teams[G.user].nick;
@@ -2447,6 +2452,7 @@ function beginOffseason() {
   const prev = G.season, next = prev + 1;
   G.history[prev] = G.history[prev] || {finish: userFinish(prev), champ: G.playoffs[prev].champ, ovr: teamRating(G.user).ovr};
   hofSeason(prev);
+  for (const r of Object.values(G.rel || {})) r.v = Math.round(r.v * .7);
   // where everyone stood when the offseason began, for the review before camp
   { const tm = {}; for (const t of teamList()) tm[t] = teamRating(t).ovr; const S = staffOf(G.user);
     G.offStart = {season: next, ovr: tm[G.user], rank: teamList().filter(t => tm[t] > tm[G.user]).length + 1, ids: roster(G.user).map(p => p.id), tm, staff: {HC: S.HC.id, OC: S.OC.id, DC: S.DC.id}}; }
@@ -2535,10 +2541,12 @@ function beginOffseason() {
   // expiring
   const exp = Object.values(G.players).filter(p => p.end <= prev && G.teams[p.tm]);
   G.resign = {};
+  const tagged = new Set();
   for (const p of exp) {
     if (p.tm === G.user) { G.resign[p.id] = {ask: resignPrice(p), yrs: yearsFor(p), done: null}; continue; }
     const keep = (p.ovr >= 82 ? .8 : p.ovr >= 72 ? .55 : p.ovr >= 62 ? .35 : .15) * (ageAdj(p) >= 32 ? .6 : 1);
     if (rand() < keep) { p.cap = askFor(p); p.end = prev + yearsFor(p); if (p.ovr >= 83) G.news.unshift(`Re-signed: the ${G.teams[p.tm].nick} keep ${p.n} (${p.pos} ${p.ovr}), ${yearsFor(p)} yr at $${p.cap.toFixed(1)}M.`); }
+    else if (p.ovr >= 85 && ageAdj(p) <= 30 && !tagged.has(p.tm) && rand() < .7) { tagged.add(p.tm); p.cap = tagPrice(p, 'franchise'); p.end = prev + 1; p.tagN = (p.tagN || 0) + 1; G.news.unshift(`Franchise tag: the ${G.teams[p.tm].nick} keep ${p.n} (${p.pos} ${p.ovr}) for one year at $${p.cap.toFixed(1)}M.`); }
     else { if (p.ovr >= 83) G.news.unshift(`Free agent: ${p.n} (${p.pos} ${p.ovr}) leaves the ${G.teams[p.tm].nick} and hits the market.`); p.fromTeam = p.tm; p.tm = 'FA'; p.cap = 0; }
   }
   G.news.unshift(`${next} offseason is open. Contracts that ended after ${prev} are up for renewal.`);
@@ -2573,6 +2581,40 @@ function resignPlayer(id, yes, yrs) {
   if (yes) { p.cap = r.ask; p.end = G.season - 1 + r.yrs; r.done = 'signed'; if (p.ovr >= 78) chemShift(1, `Re-signed ${p.n}`); }
   else { p.fromTeam = p.tm; p.tm = 'FA'; p.cap = 0; r.done = 'released'; }
 }
+// ---------- franchise and transition tags ----------
+// one tag a year. Franchise: a one-year deal at the average of the top five salaries at his position, and he cannot leave.
+// Transition: the top-ten average, but another team can sign him to an offer sheet and you get to match it
+function tagPrice(p, kind) {
+  const L = Object.values(G.players).filter(q => q.pos === p.pos && G.teams[q.tm] && q.cap > 0).map(q => q.cap).sort((a, b) => b - a);
+  const n = kind === 'transition' ? 10 : 5, top = L.slice(0, n), avg = top.reduce((a, b) => a + b, 0) / Math.max(1, top.length);
+  return Math.round(Math.max(avg, (p.cap || 0) * 1.2, 1) * 10) / 10;
+}
+const tagUsed = () => (G.tags || {})[G.season] || null;
+function tagPlayer(id, kind) {
+  const p = G.players[id], r = G.resign && G.resign[id];
+  if (!p || !r || r.done || p.tm !== G.user) return {ok: false, msg: 'He is not yours to tag.'};
+  if (tagUsed()) return {ok: false, msg: `You already used your tag on ${tagUsed().n}.`};
+  const price = tagPrice(p, kind);
+  if (price > capSpace(G.user) + .001) return {ok: false, msg: capRoomMsg(price)};
+  p.cap = price; p.end = G.season; r.done = 'tagged'; r.ask = price; r.yrs = 1; r.kind = kind;
+  p.tagN = (p.tagN || 0) + 1;
+  (G.tags = G.tags || {})[G.season] = {id, n: p.n, kind, price};
+  // stars want long deals: a tag is a year of security he did not get
+  const pk = personaOf(p), hit = p.ovr >= 84 && p.pos !== 'K' && p.pos !== 'P' ? (pk === 'Diva' ? 3 : pk === 'Leader' || pk === 'Quiet pro' ? 0 : 1) + (p.tagN >= 2 ? 1 : 0) : 0;
+  if (hit) chemShift(-hit, `${p.n} unhappy about the ${kind} tag`);
+  G.news.unshift(`The ${G.teams[G.user].nick} put the ${kind} tag on ${p.n} (${p.pos} ${p.ovr}): one year, $${price.toFixed(1)}M.`);
+  return {ok: true, price, msg: `${p.n} is tagged: one year at $${price.toFixed(1)}M.${hit ? ' He wanted a long deal and is not thrilled.' : ''}${kind === 'transition' ? ' Another team can still make him an offer you would have to match.' : ''}`};
+}
+// at the start of free agency, a team with room and a need may sign your transition-tagged player to an offer sheet
+function offerSheets() {
+  const T = tagUsed(); if (!T || T.kind !== 'transition') return;
+  const p = G.players[T.id]; if (!p || p.tm !== G.user) return;
+  const yrs = Math.max(3, yearsFor(p)), apy = Math.round(Math.max(T.price * 1.08, askFor(p) * 1.12) * 10) / 10;
+  const bidders = teamList().filter(t => t !== G.user && capSpace(t) > apy + 3 && needBoost(t, p) > 1).sort((a, b) => needBoost(b, p) - needBoost(a, p));
+  if (!bidders.length || rand() > (p.ovr >= 84 ? .75 : p.ovr >= 78 ? .5 : .25)) return;
+  G.fa.decisions.push({id: p.id, t: bidders[0], apy, yrs, mine: {apy: T.price}, match: apy, sheet: true});
+  G.news.unshift(`Offer sheet: the ${G.teams[bidders[0]].nick} sign ${p.n} to ${yrs} years at $${apy}M. The ${G.teams[G.user].nick} can match.`);
+}
 function finishResign() {
   for (const id in G.resign) if (!G.resign[id].done && G.players[id] && G.players[id].tm === G.user) resignPlayer(id, false);
   G.step = 'fa'; startFA();
@@ -2592,45 +2634,77 @@ function cutPlayer(id) {
 
 // ---------- player interest ----------
 // Every player weighs money, winning, his role and loyalty differently. Age sets the base; personality nudges it.
-const PERSONAS = ['Follows the money', 'Ring chaser', 'Wants the ball', 'Hometown guy'];
+const PERSONAS = ['Follows the money', 'Ring chaser', 'Wants the ball', 'Loyal', 'Coach first', 'City matters'];
+// no state income tax: a dollar goes further. Warm weather is an easy sell too
+const TAX_FREE = new Set(['MIA', 'JAX', 'TB', 'DAL', 'HOU', 'TEN', 'LV', 'SEA']);
+const WARM = new Set(['MIA', 'JAX', 'TB', 'LAC', 'LA', 'ARI', 'LV', 'HOU', 'DAL', 'NO', 'ATL', 'CAR']);
+const cityName = t => G.teams[t] ? G.teams[t].name.replace(' ' + G.teams[t].nick, '') : t;
+// about a third of players grew up near a team and would like to play there
+function homeOf(p) { const h = hashStr('home:' + p.id); if (h % 100 >= 32) return null; const L = teamList(); return L[(h >>> 8) % L.length]; }
 function priorities(p) {
-  const h = hashStr('pri:' + p.id), a = p.age, kind = h % 4;
-  const w = {money: .45, win: a >= 30 ? .32 : a >= 27 ? .22 : .12, role: a <= 27 ? .3 : .14, loyal: .08};
+  const h = hashStr('pri:' + p.id), a = p.age, kind = h % 6, home = homeOf(p);
+  const w = {money: .45, win: a >= 30 ? .32 : a >= 27 ? .22 : .12, role: a <= 27 ? .3 : .14, loyal: .08, coach: .07, scheme: a <= 30 ? .07 : .04, city: .06, home: home ? .06 : 0};
   if (kind === 0) w.money += .2; if (kind === 1) w.win += .2; if (kind === 2) w.role += .2; if (kind === 3) w.loyal += .2;
-  const t = w.money + w.win + w.role + w.loyal;
+  if (kind === 4) { w.coach += .12; w.scheme += .08; }
+  if (kind === 5) { if (home) w.home += .16; w.city += home ? .06 : .2; }
+  const t = Object.values(w).reduce((x, y) => x + y, 0);
   for (const k in w) w[k] = w[k] / t;
-  return {w, persona: PERSONAS[kind]};
+  return {w, persona: kind === 5 && home ? 'Wants to go home' : PERSONAS[kind], home};
+}
+// what a player thinks of a team's coaches: the head coach's record and touch, plus the right coordinator for his position
+function coachPull(p, t) {
+  const S = staffOf(t); if (!S) return {v: .5, note: 'An unknown staff'};
+  const side = OFF_L.includes(p.pos) ? 'OC' : 'DC', young = ageAdj(p) <= 25;
+  let v = clamp((S.HC.rat - 64) / 26, 0, 1) * .65 + clamp((S[side].rat - 64) / 26, 0, 1) * .2, why = '';
+  if (p.pos === 'QB' && staffHas(t, 'OC', 'QB whisperer')) { v += .25; why = `${surname(S.OC.n)} is a QB whisperer`; }
+  else if (young && (staffHas(t, 'HC', 'Developer') || staffHas(t, side, 'Teacher'))) { v += .2; why = 'Your staff develops young players'; }
+  else if (staffHas(t, 'HC', 'Motivator') || staffHas(t, 'HC', 'Culture builder')) { v += .12; why = `Players love playing for ${surname(S.HC.n)}`; }
+  v = clamp(v, 0, 1);
+  return {v, note: why || (v >= .65 ? `He respects ${surname(S.HC.n)}` : v >= .4 ? 'Your staff is fine by him' : 'He is not sold on your coaches')};
+}
+function cityPull(t) {
+  const v = clamp(.3 + ((MARKET[t] || 3) - 2.4) / 7 * .35 + (TAX_FREE.has(t) ? .22 : 0) + (WARM.has(t) ? .12 : 0), 0, 1);
+  const bits = [TAX_FREE.has(t) ? 'no state income tax' : '', WARM.has(t) ? 'warm weather' : '', (MARKET[t] || 3) >= 5.5 ? 'a big market' : ''].filter(Boolean);
+  return {v, note: bits.length ? `${cityName(t)}: ${bits.join(', ')}` : `${cityName(t)} is not a draw for him`};
 }
 // How much a player wants to play for team t, from 0 to 100, with the reasons
 function interest(p, t) {
-  const {w, persona} = priorities(p);
+  const {w, persona, home} = priorities(p);
   const sit = situation(t);
   const win = sit.status === 'Contender' ? 1 : sit.status === 'Bubble' ? .65 : .25;
   const L = depth(t)[p.pos] || [], n = STARTERS[p.pos];
   const worst = L[n - 1] ? L[n - 1].ovr : 0, rank = L.filter(q => q.id !== p.id && q.ovr > p.ovr).length;
   const role = rank < n || p.ovr > worst ? 1 : rank < n + 1 ? .55 : .2;
-  const home = p.fromTeam || (p.tm !== 'FA' ? p.tm : null);
-  const loyal = home === t ? 1 : .35;
+  const last = p.fromTeam || (p.tm !== 'FA' ? p.tm : null);
+  const loyal = last === t ? 1 : .35;
+  const C = coachPull(p, t), Y = cityPull(t), fit = schemeFit(p, t), sch = clamp(.5 + fit * .6, 0, 1), hv = home === t ? 1 : .3;
   const meet = t === G.user && G.fa && G.fa.met && G.fa.met[p.id] ? G.fa.met[p.id].boost / 100 : 0;
   // the locker room: players talk, and a room that is tight makes your team an easier sell (every other team counts as average)
   const room = t === G.user ? chemOf() / 100 : .6;
-  const non = clamp(((win * w.win + role * w.role + loyal * w.loyal) / (w.win + w.role + w.loyal)) * .85 + room * .15 + meet, 0, 1);
+  const sum = w.win + w.role + w.loyal + w.coach + w.scheme + w.city + w.home;
+  const non = clamp(((win * w.win + role * w.role + loyal * w.loyal + C.v * w.coach + sch * w.scheme + Y.v * w.city + hv * w.home) / sum) * .85 + room * .15 + meet, 0, 1);
   const parts = [
     {k: 'Winning', v: win, w: w.win, note: win >= 1 ? 'You are a contender' : win >= .6 ? 'You are on the bubble' : 'You are rebuilding'},
     {k: 'Role', v: role, w: w.role, note: role >= 1 ? 'He would start' : role >= .5 ? 'He would rotate in' : 'He would be a backup'},
-    {k: 'Loyalty', v: loyal, w: w.loyal, note: home === t ? 'This is his team' : 'No ties to you'},
+    {k: 'Loyalty', v: loyal, w: w.loyal, note: last === t ? 'This is his team' : 'No ties to you'},
+    {k: 'Coaches', v: C.v, w: w.coach, note: C.note},
+    {k: 'Scheme', v: sch, w: w.scheme, note: `${fitLabel(fit)} for your scheme`},
+    {k: 'City', v: Y.v, w: w.city, note: Y.note},
   ];
-  if (t === G.user) parts.push({k: 'Locker room', v: room, w: .15, note: room >= .75 ? 'Your locker room has a great reputation' : room >= .55 ? 'Your locker room is solid' : room >= .35 ? 'He has heard your locker room is uneasy' : 'He has heard your locker room is fractured'});
+  if (home) parts.push({k: 'Home', v: hv, w: w.home, note: home === t ? `He grew up a ${G.teams[t].nick} fan` : `He grew up near ${cityName(home)}`});
+  if (t === G.user) parts.push({k: 'Locker room', v: room, w: .15, note: room >= .75 ? 'Your locker room has a great reputation' : room >= .55 ? 'Your locker room is solid' : room >= .35 ? 'He has heard your locker room is uneasy' : 'He has heard your locker room is a mess'});
   if (meet) parts.push({k: 'Meeting', v: meet > 0 ? 1 : 0, w: 0, note: meet > 0 ? `Your pitch landed (+${Math.round(meet * 100)})` : `Your pitch missed (${Math.round(meet * 100)})`});
   let mult = 1.15 - .3 * non - (room - .6) * .2;   // a tight room takes up to 8% off what players ask you; a fractured one adds it
   if (w.win >= .3 && win < .3 && p.ovr >= 78) mult += .1; // ring chasers do not join rebuilds cheaply
-  return {score: Math.round(non * 100), mult: Math.round(mult * 100) / 100, parts, persona, w};
+  if (TAX_FREE.has(t) && w.money >= .4) mult -= .03;      // money guys take a little less where the state takes nothing
+  return {score: Math.round(non * 100), mult: Math.round(mult * 100) / 100, parts, persona, w, home};
 }
 
 // Free agency: 3 waves. User offers resolve instantly; AI signs between waves.
 function startFA() {
   G.fa = {wave: 1, log: [], offers: {}, met: {}, meetings: 0, decisions: []};
   for (const p of Object.values(G.players)) if (p.tm === 'FA') { p.ask = askFor(p); p.want = 1 + (p.ovr >= 80 ? rand() * .18 : rand() * .08); }
+  offerSheets();
 }
 function faPool() { return Object.values(G.players).filter(p => p.tm === 'FA').sort((a, b) => b.ovr - a.ovr); }
 // The yearly salary this player takes from you right now, at his preferred length
@@ -2650,7 +2724,7 @@ function offerFA(id, apy, yrs) {
   if (roster(G.user).length >= 90) return {ok: false, msg: 'Your offseason roster is full (90). Release someone first.'};
   const price = faPrice(p, yrs);
   if (apy + .001 >= price) {
-    p.tm = G.user; p.cap = Math.round(apy * 10) / 10; p.end = G.season - 1 + yrs; p.how = 'Free agent'; p.joined = G.season; if (p.ovr >= 84) fanShift(p.ovr >= 88 ? 5 : 3, `Signed ${p.n}`);
+    p.tm = G.user; p.cap = Math.round(apy * 10) / 10; p.end = G.season - 1 + yrs; p.how = 'Free agent'; p.joined = G.season; if (p.ovr >= 84) fanShift(p.ovr >= 88 ? 5 : 3, `Signed ${p.n}`); poached(p);
     (G.signings = G.signings || []).push({id, n: p.n, pos: p.pos, ovr: p.ovr, apy: p.cap, yrs, from: p.fromTeam || ''});
     G.fa.log.unshift(`${p.n} signed with you: ${yrs} yr, $${p.cap}M per year.`);
     return {ok: true, msg: `${p.n} signed: ${yrs} yr at $${p.cap}M per year.`};
@@ -2687,7 +2761,7 @@ function negOffer(id, kind, apy, yrs) {
     n.log.push({you: apy, him: 'Deal'});
     if (kind === 're') { resignPlayer(id, true, n.yrs); p.cap = apy; G.resign[id].ask = apy; }
     else {
-      p.tm = G.user; p.cap = apy; p.end = G.season - 1 + n.yrs; p.how = 'Free agent';
+      p.tm = G.user; p.cap = apy; p.end = G.season - 1 + n.yrs; p.how = 'Free agent'; poached(p);
       (G.signings = G.signings || []).push({id, n: p.n, pos: p.pos, ovr: p.ovr, apy, yrs: n.yrs, from: p.fromTeam || ''});
       G.fa.log.unshift(`${p.n} signed with you: ${n.yrs} yr, $${apy}M per year.`);
     }
@@ -2842,20 +2916,24 @@ function finishFA() {
   G.step = 'draft'; startDraft();
 }
 // ---------- free agency: meetings, offers and waves ----------
-const PITCHES = {win: ['Win now', 'win'], role: ['A starting role', 'role'], money: ['A big payday', 'money'], home: ['Come home', 'loyal']};
+const PITCHES = {win: ['Win now', 'win'], role: ['A starting role', 'role'], money: ['A big payday', 'money'], coach: ['Our coaches', 'coach'], city: ['The city', 'city'], home: ['Come home', 'loyal']};
 function faMeet(id, pitch) {
   const p = G.players[id], F = G.fa;
   if (!p || p.tm !== 'FA') return {ok: false, msg: 'He is no longer available.'};
   if (F.met[id]) return {ok: false, msg: `You already met with ${p.n} this wave.`};
   if (F.meetings >= 3) return {ok: false, msg: 'You have used all 3 meetings this wave.'};
-  const {w} = priorities(p), key = PITCHES[pitch][1];
+  const {w: w0, home} = priorities(p), key = PITCHES[pitch][1];
+  const w = {...w0, loyal: w0.loyal + (home === G.user ? w0.home : 0), coach: w0.coach + w0.scheme}; delete w.home; delete w.scheme;
   const order = Object.keys(w).sort((a, b) => w[b] - w[a]);
   let boost = order[0] === key ? 10 : order[1] === key ? 4 : -3;
   let note = boost >= 10 ? 'That is exactly what he wanted to hear.' : boost > 0 ? 'He liked it, but it is not his top concern.' : 'That is not what he cares about.';
   const it = interest(p, G.user);
   if (key === 'win' && situation(G.user).status === 'Rebuilding') { boost = Math.min(boost, 2); note = 'He does not buy it. Your roster says rebuild.'; }
   if (key === 'role' && it.parts[1].v < .5) { boost = Math.min(boost, -2); note = 'He looked at your depth chart. He would not start.'; }
-  if (key === 'loyal' && p.fromTeam !== G.user) { boost = Math.min(boost, -3); note = 'He has no ties to your team.'; }
+  if (key === 'loyal' && p.fromTeam !== G.user && home !== G.user) { boost = Math.min(boost, -3); note = 'He has no ties to your team.'; }
+  if (key === 'loyal' && home === G.user && p.fromTeam !== G.user && boost > 0) note = `He grew up a ${G.teams[G.user].nick} fan. That landed.`;
+  if (key === 'coach' && coachPull(p, G.user).v < .4) { boost = Math.min(boost, -2); note = 'He has looked at your staff. He is not impressed.'; }
+  if (key === 'city' && cityPull(G.user).v < .4) { boost = Math.min(boost, -2); note = 'He is not sold on the city.'; }
   F.met[id] = {pitch, boost}; F.meetings++;
   return {ok: true, boost, msg: note};
 }
@@ -2868,7 +2946,7 @@ function faUtility(p, t, apy, yrs) {
 function signFA(p, t, apy, yrs) {
   p.tm = t; p.cap = Math.round(apy * 10) / 10; p.end = G.season - 1 + yrs;
   if (t === G.user) {
-    p.how = 'Free agent'; p.joined = G.season; if (p.ovr >= 84) fanShift(p.ovr >= 88 ? 5 : 3, `Signed ${p.n}`);
+    p.how = 'Free agent'; p.joined = G.season; if (p.ovr >= 84) fanShift(p.ovr >= 88 ? 5 : 3, `Signed ${p.n}`); poached(p);
     (G.signings = G.signings || []).push({id: p.id, n: p.n, pos: p.pos, ovr: p.ovr, apy: p.cap, yrs, from: p.fromTeam || '', season: G.season});
     G.fa.log.unshift(`${p.n} signed with you: ${yrs} yr, $${p.cap}M per year.`);
   } else if (p.ovr >= 74) G.fa.log.unshift(`${p.n} (${p.pos} ${p.ovr}) signed with the ${G.teams[t].nick}: $${p.cap}M per year.`);
@@ -2929,6 +3007,8 @@ function faBid(id, apy, yrs) {
 function faEndWave() {
   const F = G.fa;
   if (F.wave > 3) return {you: [], lost: []};
+  // an offer sheet you never answered: he leaves when the wave ends
+  for (const d of (F.decisions || []).filter(x => x.sheet)) faDecide(d.id, false);
   const res = {you: [], lost: [], notable: [], decisions: 0};
   const signedBy = {};
   const pool = faPool().slice(0, 160);
@@ -2979,6 +3059,12 @@ function faDecide(id, match) {
   const d = F.decisions[i], p = G.players[id];
   F.decisions.splice(i, 1);
   let msg;
+  if (d.sheet) {
+    const room = capSpace(G.user) + p.cap;
+    if (match && d.apy <= room + .001) { p.cap = d.apy; p.end = G.season - 1 + d.yrs; msg = `You matched. ${p.n} stays: ${d.yrs} yr at $${d.apy}M per year.`; }
+    else { if (fanFavorite(p)) fanShift(-4, `Let ${p.n} walk`); p.fromTeam = G.user; p.tm = 'FA'; p.cap = 0; signFA(p, d.t, d.apy, d.yrs); msg = match ? `You could not fit $${d.apy}M. ${p.n} leaves for the ${G.teams[d.t].nick}.` : `${p.n} leaves for the ${G.teams[d.t].nick}.`; }
+    return {ok: true, msg};
+  }
   if (match && d.match <= capSpace(G.user) + .001 && roster(G.user).length < 90) { signFA(p, G.user, d.match, d.yrs); msg = `You matched. ${p.n} signed: ${d.yrs} yr at $${d.match}M per year.`; }
   else { signFA(p, d.t, d.apy, d.yrs); msg = match ? `You could not fit $${d.match}M under the cap. ${p.n} signed with the ${G.teams[d.t].nick}.` : `${p.n} signed with the ${G.teams[d.t].nick}.`; }
   if (!F.decisions.length) faNextWave();
@@ -3732,35 +3818,53 @@ function aiTradeOnce() {
   const teams = teamList().filter(t => t !== G.user);
   const S = situations();
   const sellers = shuffle(teams.filter(t => /Seller|Rebuilding/.test(S[t].status) || (G.phase === 'offseason' && rand() < .3)));
+  // a team makes at most two in-season deals (three in an offseason), and nobody flips a player it just traded for
+  const deals = t => (G.leagueTrades || []).filter(x => x.s === G.season && (x.when === 'Offseason') === (G.phase === 'offseason') && (x.a === t || x.b === t)).length;
+  const cap = G.phase === 'offseason' ? 3 : 2;
   for (const seller of sellers) {
-    const shop = onBlock(seller, 4).map(x => x.p).filter(p => !p.inj && p.tm === seller);
+    if (deals(seller) >= cap) continue;
+    const shop = onBlock(seller, 4).map(x => x.p).filter(p => !p.inj && p.tm === seller && p.acqT !== G.season);
     for (const p of shop) {
-      const buyers = shuffle(teams.filter(t => t !== seller && (S[t].status === 'Contender' || S[t].status === 'Bubble' || G.phase === 'offseason') && needBoost(t, p) > 1));
+      const buyers = shuffle(teams.filter(t => t !== seller && deals(t) < cap && (S[t].status === 'Contender' || S[t].status === 'Bubble' || G.phase === 'offseason') && needBoost(t, p) > 1));
       for (const buyer of buyers.slice(0, 4)) {
         const want = playerValue(p, seller) * 1.02, worth = playerValue(p, buyer);
         if (worth < want * .95) continue;
         // the buyer pays mostly in picks, then backups, cheapest first, never a starter it needs
         const d = depth(buyer), starters = new Set(POS_ORDER.flatMap(pos => d[pos].slice(0, STARTERS[pos]).map(q => q.id)));
-        const pool = [...G.picks.filter(k => k.owner === buyer).map(k => k.id), ...roster(buyer).filter(q => !starters.has(q.id) && q.ovr >= 62 && q.pos !== 'K' && q.pos !== 'P').map(q => q.id)]
+        const pool = [...G.picks.filter(k => k.owner === buyer).map(k => k.id), ...roster(buyer).filter(q => !starters.has(q.id) && q.acqT !== G.season && q.ovr >= 62 && q.pos !== 'K' && q.pos !== 'P').map(q => q.id)]
           .map(id => ({id, v: assetValue(id, seller), c: assetValue(id, buyer)})).sort((x, y) => y.v - x.v);
         const pkg = []; let sum = 0, cost = 0;
         for (const x of pool) { if (sum >= want || pkg.length >= 3) break; if (sum + x.v <= want * 1.25 || pkg.length === 2) { pkg.push(x.id); sum += x.v; cost += x.c; } }
         if (sum < want || cost > worth * 1.05 || !looksOk([p.id], pkg).ok) continue;
         const capIn = pkg.reduce((a, id) => a + (G.players[id] ? G.players[id].cap : 0), 0);
         if (capSpace(buyer) + capIn < p.cap || capSpace(seller) + p.cap < capIn) continue;
-        aiSwap(seller, buyer, [p.id], pkg);
+        // the analysts' view: every piece at the average of what the two teams think it is worth, then the fit
+        const nv = id => (assetValue(id, seller) + assetValue(id, buyer)) / 2, pv = nv(p.id), kv = pkg.reduce((x, id) => x + nv(id), 0);
+        const gr = {a: tradeGrade(kv / Math.max(.5, pv) + (/Rebuilding|Seller/.test(S[seller].status) && pkg.some(id => !G.players[id]) ? .05 : 0) - (S[seller].status === 'Contender' ? .06 : 0)),
+          b: tradeGrade(pv / Math.max(.5, kv) + (S[buyer].status === 'Contender' && needBoost(buyer, p) > 1.15 ? .05 : 0) - (ageAdj(p) >= 31 ? .05 : 0) - (p.end <= G.season ? .04 : 0))};
+        aiSwap(seller, buyer, [p.id], pkg, gr);
         return true;
       }
     }
   }
   return false;
 }
-function aiSwap(a, b, aGives, bGives) {
+// a letter grade for one side of a trade, from the value it got back for every unit it sent
+const tradeGrade = r => r >= 1.3 ? 'A+' : r >= 1.18 ? 'A' : r >= 1.1 ? 'A-' : r >= 1.04 ? 'B+' : r >= .99 ? 'B' : r >= .95 ? 'B-' : r >= .91 ? 'C+' : r >= .86 ? 'C' : r >= .8 ? 'D' : 'F';
+function gradeTake(x) {
+  const A = G.teams[x.a].nick, B = G.teams[x.b].nick, ga = x.ga[0], gb = x.gb[0];
+  if (ga === gb) return `Fair for both sides: the ${B} get their man and the ${A} get a fair return.`;
+  return gb < ga ? `The ${B} win this one: ${x.aGives[0]} is worth more to them than what they gave up.` : `The ${A} did well: a strong return for ${x.aGives[0]}.`;
+}
+function aiSwap(a, b, aGives, bGives, gr) {
+  for (const id of [...aGives, ...bGives]) if (G.players[id]) G.players[id].acqT = G.season;
   for (const id of aGives) { if (G.players[id]) { G.players[id].tm = b; G.players[id].joined = G.season; } else { const k = pickById(id); if (k) { k.owner = b; syncDraftSlot(id, b); } } }
   for (const id of bGives) { if (G.players[id]) { G.players[id].tm = a; G.players[id].joined = G.season; } else { const k = pickById(id); if (k) { k.owner = a; syncDraftSlot(id, a); } } }
   const star = G.players[aGives[0]];
   const line = `${G.teams[b].nick} get ${aGives.map(assetName).join(', ')} from the ${G.teams[a].nick} for ${bGives.map(assetName).join(', ')}`;
-  (G.leagueTrades = G.leagueTrades || []).unshift({s: G.season, when: G.phase === 'offseason' ? 'Offseason' : `Week ${G.week}`, a, b, aGives: aGives.map(assetName), bGives: bGives.map(assetName), star: star ? star.n : ''});
+  const rec = {s: G.season, when: G.phase === 'offseason' ? 'Offseason' : `Week ${G.week}`, a, b, aGives: aGives.map(assetName), bGives: bGives.map(assetName), star: star ? star.n : ''};
+  if (gr) { rec.ga = gr.a; rec.gb = gr.b; rec.take = gradeTake(rec); }
+  (G.leagueTrades = G.leagueTrades || []).unshift(rec);
   G.leagueTrades = G.leagueTrades.slice(0, 40);
   G.news.unshift(`Trade: ${line}.`);
   // any offer that used these pieces is gone
@@ -4115,7 +4219,7 @@ function seasonPreview(s) {
 // deadline day: what has moved around the league and who is still on the phone
 function deadlineBuzz() {
   const s = G.season, S = situations(), out = [];
-  for (const x of (G.leagueTrades || []).filter(x => x.s === s && x.when !== 'Offseason').slice(0, 8)) out.push({k: 'deal', t: x.b, text: `${G.teams[x.b].nick} get ${x.aGives[0]} from the ${G.teams[x.a].nick}${x.aGives.length > 1 ? ` and more` : ''}, sending back ${x.bGives.join(', ')}`, when: x.when});
+  for (const x of (G.leagueTrades || []).filter(x => x.s === s && x.when !== 'Offseason').slice(0, 8)) out.push({k: 'deal', t: x.b, text: `${G.teams[x.b].nick} get ${x.aGives[0]} from the ${G.teams[x.a].nick}${x.aGives.length > 1 ? ` and more` : ''}, sending back ${x.bGives.join(', ')}`, when: x.when, ga: x.ga, gb: x.gb, a: x.a});
   const rng = makeRng(hashStr('buzz' + s + G.week + (G.leagueTrades || []).length));
   const others = teamList().filter(t => t !== G.user);
   const sellers = others.filter(t => /Seller|Rebuilding/.test(S[t].status)).sort(() => rng() - .5).slice(0, 4);
@@ -4125,6 +4229,52 @@ function deadlineBuzz() {
   const ud = userDirection(), st = S[G.user] && S[G.user].status;
   out.push({k: 'you', t: G.user, text: `Around the league, the ${G.teams[G.user].nick} are seen as ${ud.dir === 'sell' ? 'sellers' : ud.dir === 'buy' ? 'buyers' : st === 'Contender' ? 'buyers' : /Seller|Rebuilding/.test(st) ? 'sellers' : 'a team that could go either way'}`});
   return out;
+}
+
+// ---------- the other general managers ----------
+// every front office has a GM with a memory: fleece him and he wants more from you next time; deal fairly and he gives a little
+const GM_FIRST = ['Mike', 'Dave', 'Brian', 'Joe', 'Rick', 'Steve', 'Tom', 'Chris', 'Ryan', 'Matt', 'Kevin', 'Brad', 'Andy', 'Jim', 'Scott', 'Pete', 'Ray', 'Dan', 'Terry', 'Ed', 'Ken', 'Ian', 'Marcus', 'Glenn', 'Sam', 'Paul', 'Tony', 'Greg', 'Nate', 'Phil', 'Lou', 'Russ'];
+const GM_LAST = ['Hale', 'Corbin', 'Strand', 'Whitfield', 'Pryor', 'Lassiter', 'Dunmore', 'Kearns', 'Vance', 'Ashby', 'Royce', 'Mercer', 'Tolliver', 'Garrity', 'Lindqvist', 'Rourke', 'Sutter', 'Bramlett', 'Okafor', 'Delgado', 'Fenwick', 'Calloway', 'Sorensen', 'Pike', 'Winslow', 'Abernathy', 'Quarles', 'Bettencourt', 'Cline', 'Draper', 'Haverford', 'Moody'];
+function gmName(t) { const L = teamList(), i = Math.max(0, L.indexOf(t)), h = hashStr('gmname'); return `${GM_FIRST[(i * 7 + h) % GM_FIRST.length]} ${GM_LAST[(i * 11 + (h >>> 5)) % GM_LAST.length]}`; }
+function relOf(t) { G.rel = G.rel || {}; return (G.rel[t] = G.rel[t] || {v: 0, log: []}); }
+function grudge(t, d, why) {
+  if (!G.teams[t] || t === G.user || !d) return;
+  const r = relOf(t); r.v = clamp(r.v + d, -50, 50); r.log.unshift({s: G.season, d, why}); if (r.log.length > 8) r.log.length = 8;
+}
+const relLabel = v => v <= -25 ? 'Holds a grudge' : v <= -10 ? 'Wary of you' : v >= 20 ? 'Loves dealing with you' : v >= 8 ? 'Friendly' : 'Neutral';
+// your rival: the GM who likes you least, if anyone really dislikes you
+function rivalGM() { const L = teamList().filter(t => t !== G.user).map(t => [t, relOf(t).v]).sort((a, b) => a[1] - b[1]); return L[0] && L[0][1] <= -15 ? L[0][0] : null; }
+const GM_TALK = {
+  beat: ['Tell your quarterback we said hi.', 'Same time next year?', 'That one felt good. Safe travels.', 'Your fans left early. Smart people.', 'We had that one circled. Thanks for showing up.'],
+  lost: ['Lucky bounce. See you in the rematch.', 'Enjoy it while it lasts.', 'One game. That is all that was.'],
+  fleeced: ['I will remember that trade.', 'Enjoy it. I will get you back.', 'My owner is still asking me about that deal. Thanks for that.'],
+  poach: ['You can have him. We were moving on anyway.', 'Nice of you to pay him that much. Really.', 'Took our guy. Noted.'],
+  out: ['Congratulations. Do not get used to it.', 'Enjoy the next round. We will be back.'],
+  pre: ['We have had this one circled since the schedule came out.', 'Our guys are tired of hearing about your team.', 'Your offensive line is in for a long day.', 'Hope your team is healthy. It will need to be.'],
+};
+function trashTalk(t, kind) {
+  const w = G.week || 0, key = G.season + '-' + w;
+  if (G.talkAt === key) return;
+  const L = GM_TALK[kind]; if (!L) return;
+  G.talkAt = key;
+  mail(`${gmName(t)}, ${G.teams[t].nick} GM`, L[(hashStr(t + kind + G.season + w) >>> 3) % L.length]);
+}
+const preGameTalk = t => GM_TALK.pre[(hashStr(t + G.season + 'pre') >>> 3) % GM_TALK.pre.length];
+// after each of your games: knocking a team out, or running up the score, is remembered; rivals and grudges talk
+function gmGame(g) {
+  if (g.h !== G.user && g.a !== G.user) return;
+  const opp = g.h === G.user ? g.a : g.h, m = (g.h === G.user ? g.hs - g.as : g.as - g.hs), r = relOf(opp);
+  const div = G.teams[opp].div === G.teams[G.user].div, hot = r.v <= -10 || div || rivalGM() === opp;
+  if (g.po && m > 0) { grudge(opp, -8, 'You knocked them out of the playoffs'); trashTalk(opp, 'out'); return; }
+  if (m >= 24) grudge(opp, -3, 'You ran up the score on them');
+  if (m < 0 && hot && rand() < .45) trashTalk(opp, 'beat');
+  else if (m > 0 && hot && rand() < .25) trashTalk(opp, 'lost');
+}
+// signing a player who just left another team
+function poached(p) {
+  const t = p.fromTeam; if (!t || !G.teams[t] || t === G.user || p.ovr < 80) return;
+  grudge(t, -5, `You signed ${p.n} away from them`);
+  if (p.ovr >= 85 && relOf(t).v <= -10) trashTalk(t, 'poach');
 }
 
 // ---------- the owner ----------
@@ -5215,7 +5365,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, PRIME_SLOTS, primeWeek, primeOf, seasonPreview, deadlineBuzz, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
+  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, gmName, relOf, relLabel, rivalGM, preGameTalk, tagPrice, tagPlayer, tagUsed, homeOf, cityPull, coachPull, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, PRIME_SLOTS, primeWeek, primeOf, seasonPreview, deadlineBuzz, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,

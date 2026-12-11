@@ -902,6 +902,7 @@ function menuGroups() {
       it('owner', 'Owner', esc(shortGoal(E.setExpectations(G.season).goal)), 'data-act="ownerSheet"', 0, G.mandate ? 'bad' : ''),
       it('fans', 'Fans', `${fanNum(E.fansOf().n)} · ${esc(E.fanLabel(E.fansOf().mood))}`, 'data-act="fansSheet"'),
       it('news', 'Around the league', 'Trades and signings', 'data-act="leagueTrades"'),
+      it('trade', 'Other GMs', (r => r ? `Rival: ${esc(E.gmName(r))}` : 'Who likes you, who does not')(E.rivalGM()), 'data-act="gmSheet"'),
       it('award', 'Banner wall', 'Titles and retired numbers', 'data-act="bannerWall"'),
       it('award', 'Hall of Fame', (G.retiredNums || []).length ? `${G.retiredNums.length} number${G.retiredNums.length !== 1 ? 's' : ''} retired` : 'Careers worth remembering', 'data-act="hofSheet"'),
     ]],
@@ -1270,12 +1271,13 @@ function requestSheet(id) {
     <div class="row end"><button class="btn" data-act="closeModal">Later</button></div>`);
 }
 // Every trade around the league this season, newest first
+const gradePill = g => g ? `<span class="grade g${g[0]}">${esc(g)}</span>` : '';
 function leagueTradesSheet() {
   const L = (G.leagueTrades || []).filter(x => x.s === G.season);
   modal(`<div class="sheeth"><div><div class="kicker">${G.season} · ${L.length} trade${L.length === 1 ? '' : 's'}</div><h3>Around the league</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    ${L.map(x => `<div class="ltrade"><div class="ltop">${badge(x.b, 1)}<b>${esc(G.teams[x.b].nick)}</b><span class="small muted">get</span><span class="small muted ltwhen">${esc(x.when)}</span></div>
+    ${L.map(x => `<div class="ltrade"><div class="ltop">${badge(x.b, 1)}<b>${esc(G.teams[x.b].nick)}</b><span class="small muted">get</span>${gradePill(x.gb)}<span class="small muted ltwhen">${esc(x.when)}</span></div>
       <div class="lside"><span>${x.aGives.map(esc).join(', ')}</span></div>
-      <div class="ltop">${badge(x.a, 1)}<b>${esc(G.teams[x.a].nick)}</b><span class="small muted">get</span></div><div class="lside"><span>${x.bGives.map(esc).join(', ')}</span></div></div>`).join('') || '<p class="muted">No trades yet this season.</p>'}
+      <div class="ltop">${badge(x.a, 1)}<b>${esc(G.teams[x.a].nick)}</b><span class="small muted">get</span>${gradePill(x.ga)}</div><div class="lside"><span>${x.bGives.map(esc).join(', ')}</span></div>${x.take ? `<p class="small muted ltake">${esc(x.take)}</p>` : ''}</div>`).join('') || '<p class="muted">No trades yet this season.</p>'}
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
 // A bidding war for one of your players: who dropped out where, and who won
@@ -1351,6 +1353,7 @@ function previewCard(opp, home, title, sub, neutral) {
     <div class="pvhead">${side(G.user, M.me, myStar)}<div class="pvmid"><b class="num ${pc >= 55 ? 'good' : pc <= 45 ? 'bad' : ''}">${pc}%</b><span class="small muted">${neutral ? 'neutral field' : home ? 'at home' : 'on the road'}</span></div>${side(opp, M.them, M.star, true)}</div>
     <div class="pvbar" aria-hidden="true"><i style="width:${pc}%"></i></div>${ir}
     <div class="ngkeys">${M.best.edge > 0 ? key(M.best, 'good', 'Your edge') : ''}${M.worst.edge < 0 ? key(M.worst, 'bad', 'Their edge') : ''}</div>
+    ${(() => { const r = E.relOf(opp).v; return G.phase !== 'playoffs' && (r <= -10 || E.rivalGM() === opp) ? `<p class="small gmquote">“${esc(E.preGameTalk(opp))}” <span class="muted">${esc(E.gmName(opp))}, their GM</span></p>` : ''; })()}
     ${stakesLine(opp)}${facts.length ? `<p class="small muted pvfacts">${facts.map(esc).join(' · ')}</p>` : ''}
     ${planLineFor(opp)}</div>`;
 }
@@ -1603,7 +1606,7 @@ function deadlineTicker() {
   const run = B.map(item).join('');
   return `<div class="card dlday"><div class="cardh"><h3><span class="ptlive">Live</span> Deadline Day</h3><button class="btn sm ghost" data-act="leagueTrades">All trades</button></div>
     <div class="ticker" aria-hidden="true"><div class="tkrun">${run}${run}</div></div>
-    <div class="dllist">${B.map(x => `<div class="dlitem ${x.k}">${badge(x.t, 1)}<span>${esc(x.text)}${x.when ? ` <span class="small muted">· ${esc(x.when)}</span>` : ''}</span>${x.id ? `<button class="btn sm ghost" data-act="player" data-id="${esc(x.id)}">Look</button>` : ''}</div>`).join('')}</div></div>`;
+    <div class="dllist">${B.map(x => `<div class="dlitem ${x.k}">${badge(x.t, 1)}<span>${esc(x.text)}${x.when ? ` <span class="small muted">· ${esc(x.when)}</span>` : ''}${x.gb ? `<span class="dlgr">${esc(G.teams[x.t].nick)} ${gradePill(x.gb)} ${esc(G.teams[x.a].nick)} ${gradePill(x.ga)}</span>` : ''}</span>${x.id ? `<button class="btn sm ghost" data-act="player" data-id="${esc(x.id)}">Look</button>` : ''}</div>`).join('')}</div></div>`;
 }
 // The banner wall: titles won, numbers retired, and the franchise's best years
 const REAL_TITLES = {PIT: [1974, 1975, 1978, 1979, 2005, 2008], NE: [2001, 2003, 2004, 2014, 2016, 2018], SF: [1981, 1984, 1988, 1989, 1994], DAL: [1971, 1977, 1992, 1993, 1995], GB: [1966, 1967, 1996, 2010], NYG: [1986, 1990, 2007, 2011], KC: [1969, 2019, 2022, 2023], DEN: [1997, 1998, 2015], LV: [1976, 1980, 1983], WAS: [1982, 1987, 1991], BAL: [2000, 2012], LAR: [1999, 2021], LA: [1999, 2021], MIA: [1972, 1973], TB: [2002, 2020], PHI: [2017, 2024], IND: [1970, 2006], SEA: [2013, 2025], CHI: [1985], NO: [2009], NYJ: [1968]};
@@ -1829,11 +1832,24 @@ function homeResign() {
     <p class="lead">${money(E.capSpace(G.user))} cap space. Anyone you do not keep becomes a free agent.</p></div>
     <div class="row">${pendingResign().starters.length ? '' : '<button class="btn ghost" data-act="capRoom">Make cap room</button>'}<button class="btn ${pendingResign().starters.length ? '' : 'go lg'}" data-act="toFA">Next: free agency</button><button class="btn ghost" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run the rest</button></div></section>
   ${optionCard()}
+  ${tagCard(list, starter)}
   ${resignBanner(pending)}
   ${staffStrip()}
   ${(() => { UI.rsShown = list.filter(x => UI.rsAll || starter(x.p) || x.p.ovr >= 70 || x.r.done).map(x => x.p.id); return ''; })()}
   <div class="card"><div class="plist">${list.slice().sort((a, b) => (starter(b.p) - starter(a.p)) || b.p.ovr - a.p.ovr).filter(x => UI.rsShown.includes(x.p.id)).map(({p, r}) => `<div class="trow ${r.done === 'signed' ? 'sel' : ''}" ${r.done ? '' : `data-act="negOpen" data-id="${p.id}"`}>${pRow(p, `${starter(p) ? '<b>Starter</b> · ' : ''}${r.done ? money(r.ask) + ' × ' + r.yrs + ' yr' : 'wants ' + E.yearsFor(p) + ' yr'}`)}
-    ${r.done ? `<span class="tag ${r.done === 'signed' ? 'good' : 'bad'}">${r.done === 'signed' ? 'Re-signed' : 'Let go'}</span>` : `<div class="row nowrap"><span class="chev deskonly-inline" aria-hidden="true">›</span><button class="btn sm ${starter(p) ? 'go' : ''}" data-act="resign" data-id="${p.id}">Pay ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}</button></div>`}</div>`).join('') || '<p class="muted">No expiring contracts.</p>'}</div>${list.length > UI.rsShown.length ? `<button class="btn ghost morebtn" data-act="rsAll">Show ${list.length - UI.rsShown.length} more expiring backups</button>` : ''}</div>`;
+    ${r.done ? `<span class="tag ${r.done === 'signed' ? 'good' : r.done === 'tagged' ? 'gold' : 'bad'}">${r.done === 'signed' ? 'Re-signed' : r.done === 'tagged' ? (r.kind === 'transition' ? 'Transition tag' : 'Franchise tag') : 'Let go'}</span>` : `<div class="row nowrap"><span class="chev deskonly-inline" aria-hidden="true">›</span><button class="btn sm ${starter(p) ? 'go' : ''}" data-act="resign" data-id="${p.id}">Pay ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}</button></div>`}</div>`).join('') || '<p class="muted">No expiring contracts.</p>'}</div>${list.length > UI.rsShown.length ? `<button class="btn ghost morebtn" data-act="rsAll">Show ${list.length - UI.rsShown.length} more expiring backups</button>` : ''}</div>`;
+}
+// Franchise and transition tags: one a year, on a player you have not re-signed
+function tagCard(list, starter) {
+  const used = E.tagUsed();
+  if (used) return `<div class="card tagcard"><div class="cardh"><h3>Tag used</h3></div><p class="small">${esc(used.n)} plays ${G.season} on the ${used.kind} tag at <b>${money(used.price)}</b>.${used.kind === 'transition' ? ' Another team may still make him an offer you can match.' : ''}</p></div>`;
+  const C = list.filter(x => !x.r.done && (x.p.ovr >= 80 || (starter(x.p) && x.p.ovr >= 76)) && x.p.pos !== 'K' && x.p.pos !== 'P').slice(0, 3);
+  if (!C.length) return '';
+  const sp = E.capSpace(G.user), cheap = Math.min(...C.map(x => E.tagPrice(x.p, 'transition')));
+  return `<div class="card tagcard"><div class="cardh"><h3>Franchise tag</h3><span class="small muted">One tag a year</span></div>
+    <p class="small muted">Keep a player one more year without a long deal. <b>Franchise</b>: the average of the top 5 salaries at his position, and he cannot leave. <b>Transition</b>: the top 10 average, but another team can make him an offer and you have to match it to keep him. Stars would rather have a long deal.</p>
+    ${cheap > sp ? `<p class="small warn">You have ${money(sp)} of cap room: not enough for a tag yet. Make room first.</p>` : ''}
+    ${C.map(({p}) => { const f = E.tagPrice(p, 'franchise'), t = E.tagPrice(p, 'transition'); return `<div class="trow">${pRow(p, `asks ${money(E.resignPrice(p, E.yearsFor(p)))} × ${E.yearsFor(p)}`)}<div class="row nowrap"><button class="btn sm ghost" data-act="tagIt" data-id="${p.id}" data-k="transition" ${t > sp ? 'disabled' : ''}>Transition ${money(t)}</button><button class="btn sm" data-act="tagIt" data-id="${p.id}" data-k="franchise" ${f > sp ? 'disabled' : ''}>Franchise ${money(f)}</button></div></div>`; }).join('')}</div>`;
 }
 // Fifth-year options: your first-round picks entering the last year of their rookie deals
 function optionCard() {
@@ -2554,6 +2570,20 @@ function upgradeChips() {
   return `<div class="card"><div class="upchips">${(weak.length ? weak : N.slice(0, 4)).map(chip).join('')}</div>
     ${rest.length && weak.length ? `<details class="fold" data-fold="uprest" ${foldOpen('uprest')}><summary>Every other position</summary><div class="upchips">${rest.map(chip).join('')}</div></details>` : ''}</div>`;
 }
+// the other GM: his name, what he thinks of you, and what that does to his price
+function gmLine(t) {
+  const r = E.relOf(t), v = r.v, last = r.log[0];
+  const fx = v <= -10 ? `<span class="bad">wants about ${Math.round(-v * .3)}% more from you</span>` : v >= 8 ? `<span class="good">gives you about ${Math.round(v * .15)}% off</span>` : '';
+  return `<button class="gmline" data-act="gmSheet"><span class="small">GM ${esc(E.gmName(t))}</span> · <span class="small ${v <= -10 ? 'bad' : v >= 8 ? 'good' : 'muted'}">${esc(E.relLabel(v))}</span>${fx ? ` · <span class="small">${fx}</span>` : ''}${last && v <= -10 ? `<span class="small muted gmwhy">${esc(last.why)}</span>` : ''}</button>`;
+}
+function gmSheet() {
+  const L = E.teamList().filter(t => t !== G.user).map(t => [t, E.relOf(t)]).sort((a, b) => a[1].v - b[1].v), riv = E.rivalGM();
+  modal(`<div class="sheeth"><div><div class="kicker">Around the league</div><h3>The other GMs</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <p class="small muted">They remember. Fleece a GM, beat his team badly or sign his players and he asks more from you in trades. Deal fairly and he gives a little back. Grudges fade a bit every offseason.</p>
+    ${riv ? `<div class="vban warn"><div><b>Your rival: ${esc(E.gmName(riv))}, ${esc(G.teams[riv].nick)}</b><span>${esc((E.relOf(riv).log[0] || {}).why || '')}</span></div></div>` : ''}
+    ${L.map(([t, r]) => `<div class="gmrow">${badge(t, 1)}<div><b>${esc(E.gmName(t))}</b> <span class="small muted">${esc(G.teams[t].nick)}</span>${r.log.length ? `<div class="small muted">${r.log.slice(0, 2).map(x => `${esc(x.why)} (${x.s})`).join(' · ')}</div>` : ''}</div><span class="small ${r.v <= -10 ? 'bad' : r.v >= 8 ? 'good' : 'muted'}">${esc(E.relLabel(r.v))}</span></div>`).join('')}
+    <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
+}
 function tradeBuilder(others, S, draftOffers) {
   const head = '';
   const P = UI.partner;
@@ -2576,7 +2606,7 @@ function tradeBuilder(others, S, draftOffers) {
   const pillMood = ready && ev.issues.length ? "Can't happen: tap Review" : ready && !ev.ok && !ev.fleece ? `${ev.ratio >= .85 ? 'Close' : 'Short'} · ${v1(ev.vIn)} of ${v1(ev.need)}` : mood;
   const row = (id, side) => { const w = side === 'give' && want.get(id); return assetRow(id, side, P, w ? '<span class="tag gold">Wanted</span>' : '').replace('class="asset ', `class="asset ${w ? 'wanted ' : ''}`); };
   const side = (key, list, pk, tposKey) => `${seg(key, [['players', 'Players'], ['picks', `Picks · ${pk.length}`]], UI[key] || 'players')}${(UI[key] || 'players') === 'players' ? posChips(tposKey, UI[tposKey]) : ''}<div class="alist">${(UI[key] || 'players') === 'players' ? list.map(p => row(p.id, key === 'tsGive' ? 'give' : 'get')).join('') || '<p class="small muted">Nobody at that position.</p>' : pk.map(x => row(x.id, key === 'tsGive' ? 'give' : 'get')).join('') || '<p class="small muted">No picks left.</p>'}</div>`;
-  return head + `<div class="tradetop"><button class="btn ghost sm" data-act="tradeHome">‹ Trades</button>${badge(P)}<div><b>${esc(G.teams[P].name)}</b><div class="small muted">${rec(P)} · ${S[P].status} · ${money(E.capSpace(P))} cap space</div></div></div>
+  return head + `<div class="tradetop"><button class="btn ghost sm" data-act="tradeHome">‹ Trades</button>${badge(P)}<div><b>${esc(G.teams[P].name)}</b><div class="small muted">${rec(P)} · ${S[P].status} · ${money(E.capSpace(P))} cap space</div>${gmLine(P)}</div></div>
   <div class="mobonly tmobseg">${seg('tmob', [['give', 'Your team' + (UI.give.length ? ' · ' + UI.give.length : '')], ['get', esc(G.teams[P].nick) + (UI.get.length ? ' · ' + UI.get.length : '')], ['panel', 'Needs']], UI.tmob || 'give')}</div>
   <div class="tradecols m-${UI.tmob || 'give'}">
     <div class="card col-give"><div class="cardh"><h3>Your team</h3><span class="row nowrap">${want.size ? `<span class="tag gold">${want.size} they want</span>` : ''}<span class="small muted">Value to them</span></span></div>
@@ -3737,7 +3767,9 @@ function homeFA() {
   pool = pool.slice(0, Math.min(40, UI.faShow || 15));
   const mine = (G.signings || []).filter(x => G.players[x.id] && G.players[x.id].tm === G.user && G.players[x.id].end >= G.season && x.season === G.season).slice(-8).reverse();
   const talks = Object.entries(F.counter || {}).filter(([pid]) => G.players[pid] && G.players[pid].tm === 'FA');
-  const legacy = (F.decisions || []).map(dc => { const p = G.players[dc.id]; return `<div class="outbid">${vban('counter', `The ${tname(dc.t)} outbid you`, `${p.n} has ${money(dc.apy)} × ${dc.yrs} yr from them against your ${money(dc.mine.apy)}. Beat it and he is yours.`)}
+  const sheets = (F.decisions || []).filter(dc => dc.sheet).map(dc => { const p = G.players[dc.id], room = space + p.cap; return `<div class="outbid">${vban('counter', `Offer sheet: the ${tname(dc.t)} want ${p.n}`, `${money(dc.apy)} × ${dc.yrs} yr. Match it and he stays, or let him go. Decide before this wave ends.`)}
+    <div class="trow">${pRow(p)}<div class="row nowrap"><button class="btn ghost" data-act="faPass" data-id="${p.id}">Let him go</button><button class="btn go" data-act="faMatch" data-id="${p.id}" ${dc.apy > room ? 'disabled title="Not enough cap space"' : ''}>Match ${money(dc.apy)}</button></div></div></div>`; }).join('');
+  const legacy = (F.decisions || []).filter(dc => !dc.sheet).map(dc => { const p = G.players[dc.id]; return `<div class="outbid">${vban('counter', `The ${tname(dc.t)} outbid you`, `${p.n} has ${money(dc.apy)} × ${dc.yrs} yr from them against your ${money(dc.mine.apy)}. Beat it and he is yours.`)}
     <div class="trow">${pRow(p)}<div class="row nowrap"><button class="btn ghost" data-act="faPass" data-id="${p.id}">Let him go</button><button class="btn go" data-act="faMatch" data-id="${p.id}" ${dc.match > space ? 'disabled title="Not enough cap space"' : ''}>Outbid: ${money(dc.match)}</button></div></div></div>`; }).join('');
   const oldOffers = Object.entries(F.offers || {});
   const row = p => {
@@ -3752,7 +3784,7 @@ function homeFA() {
     <p class="lead">Every offer gets an answer right away.</p></div>
     <div class="row">${F.wave <= 3 && !F.decisions.length ? `<button class="btn go lg" data-act="faWave">End wave ${F.wave}</button>` : ''}<button class="btn" data-act="toDraft">${F.wave > 3 ? 'Next: the draft' : 'Skip to the draft'}</button></div></section>
   <div class="kpistrip three"><div class="kpi"><span>Cap space</span><b class="num ${space < 5 ? 'warn' : ''}">${money(space)}</b></div><div class="kpi"><span>Signed</span><b class="num">${mine.length}</b></div><div class="kpi"><span>Biggest need</span><b>${N[0] ? N[0].pos : '–'}</b></div></div>
-  ${legacy ? `<div class="card outbidcard"><h3>Outbid</h3>${legacy}</div>` : ''}
+  ${sheets ? `<div class="card outbidcard"><h3>Match or let go</h3>${sheets}</div>` : ""}${legacy ? `<div class="card outbidcard"><h3>Outbid</h3>${legacy}</div>` : ''}
   ${talks.length || oldOffers.length ? `<div class="card negcard"><div class="cardh"><h3>Your offers</h3><span class="small muted">${talks.length ? `${talks.length} waiting on you` : ''}${talks.length && oldOffers.length ? ' · ' : ''}${oldOffers.length ? `${oldOffers.length} decided when wave ${F.wave} ends` : ''}</span></div>
     ${talks.map(([pid, c]) => `<div class="trow">${pRow(G.players[pid], `<span class="gold">will sign for ${money(c.apy)} × ${c.yrs}</span>`)}<div class="row nowrap"><button class="btn sm" data-act="faOpen" data-id="${pid}">Talk</button><button class="btn sm go" data-act="faTake" data-id="${pid}" ${c.apy > space ? 'disabled title="Not enough cap space"' : ''}>Accept ${money(c.apy)}</button></div></div>`).join('')}
     ${oldOffers.map(([pid, o]) => `<div class="trow">${pRow(G.players[pid], `your bid ${money(o.apy)} × ${o.yrs} yr · ${esc(E.faOdds(G.players[pid], o.apy, o.yrs))}`)}<div class="row nowrap"><button class="btn sm" data-act="faOpen" data-id="${pid}">Raise</button><button class="xs" data-act="faCancel" data-id="${pid}" aria-label="Withdraw offer">×</button></div></div>`).join('')}</div>` : ''}
@@ -3770,7 +3802,7 @@ function stepperRow(id, val, min) {
 }
 function playerHead(p, it) {
   const {w} = E.priorities(p);
-  const pri = [['Money', w.money], ['Winning', w.win], ['Role', w.role], ['Loyalty', w.loyal]].sort((a, b) => b[1] - a[1]);
+  const pri = [['Money', w.money], ['Winning', w.win], ['Role', w.role], ['Loyalty', w.loyal], ['Coaches', w.coach + w.scheme], ['The city', w.city], ['Going home', w.home || 0]].sort((a, b) => b[1] - a[1]);
   return `<div class="pchead">${face(p, 'xl')}<div class="pcmid"><div class="kicker">${p.pos} · ${Math.floor(p.age)} · ${p.fromTeam ? 'last ' + esc(tname(p.fromTeam)) : esc(tname(p.tm))}</div><h3>${esc(p.n)}</h3><span class="tag">${esc(it.persona)}</span> <span class="small muted">wants ${plu(E.yearsFor(p), 'year')}</span></div>
     ${inCamp(p) ? `<div class="pcovr proj"><b>${p.proj[0]}–${p.proj[1]}</b><span>Scouts</span></div>` : `<div class="pcovr ${oc(p.ovr)}"><b>${p.ovr}</b><span>OVR</span></div>`}<button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="grid g2 meetgrid"><div><h4 class="sub">What he cares about</h4>${pri.map(([k, v]) => `<div class="prio"><span>${k}</span><div class="ibar"><i style="width:${Math.round(v * 100 / pri[0][1])}%"></i></div><b class="num">${Math.round(v * 100)}%</b></div>`).join('')}</div>
@@ -3784,7 +3816,7 @@ function faModal(id, msg, kind) {
   const it = E.interest(p, G.user), [ic, il] = interestWord(it.score), space = E.capSpace(G.user);
   const yrs = UI.faYrs[id] || E.yearsFor(p), price = E.faPrice(p, yrs), c = (F.counter || {})[id], walked = (F.walked || {})[id];
   const d = E.depth(G.user), st = d[p.pos][E.STARTERS[p.pos] - 1], up = st ? p.ovr - st.ovr : p.ovr;
-  const {w} = E.priorities(p), pri = [['Money', w.money], ['Winning', w.win], ['Role', w.role], ['Loyalty', w.loyal]].sort((a, b) => b[1] - a[1]);
+  const {w} = E.priorities(p), pri = [['Money', w.money], ['Winning', w.win], ['Role', w.role], ['Loyalty', w.loyal], ['Coaches', w.coach + w.scheme], ['The city', w.city], ['Going home', w.home || 0]].sort((a, b) => b[1] - a[1]);
   // the table: his agent's opening ask, then every offer and answer so far
   UI.faChat = UI.faChat || {};
   const chat = UI.faChat[id] = UI.faChat[id] || [{agent: true, t: `He is looking for ${money(E.faPrice(p, E.yearsFor(p)))} a year over ${E.yearsFor(p)} year${E.yearsFor(p) !== 1 ? 's' : ''}. ${it.score >= 65 ? 'He likes your team.' : it.score >= 40 ? 'He is open to you.' : 'You are not his first choice.'} He cares most about ${pri[0][0].toLowerCase()}.`}];
@@ -4094,6 +4126,8 @@ document.addEventListener('click', e => {
     case 'fansSheet': fansSheet(); return;
     case 'hofSheet': hofSheet(); return;
     case 'bannerWall': bannerWall(); return;
+    case 'gmSheet': gmSheet(); return;
+    case 'tagIt': { const r = E.tagPlayer(id, el.dataset.k); toast(r.msg); if (r.ok) { persist(); render(); } return; }
     case 'previewSheet': previewSheet(); return;
     case 'pressSheet': pressSheet(); return;
     case 'pressAns': { const fx = E.answerPress(+el.dataset.k); persist(); closeModal(); render(); if (fx) toast([fx.chem ? `Locker room ${fx.chem > 0 ? '+' : ''}${fx.chem}` : '', fx.conf ? `Owner ${fx.conf > 0 ? '+' : ''}${fx.conf}` : '', fx.fans ? `Fans ${fx.fans > 0 ? '+' : ''}${fx.fans}` : ''].filter(Boolean).join(' · ') || 'Noted.'); return; }
@@ -4288,7 +4322,7 @@ document.addEventListener('click', e => {
     case 'faMatch': case 'faPass': {
       const d = (G.fa.decisions || []).find(x => x.id === id), r = E.faDecide(id, a === 'faMatch'), p = G.players[id];
       persist(); render();
-      if (p && p.tm === G.user) signPopup(id, p.cap, p.end - 2026); else if (p && d) popup('Free agency', `${esc(p.n)} signed with the ${esc(G.teams[p.tm].nick)}`, `<div class="signhero">${face(p, 'xl')}<div><div class="kicker">${p.pos} · ${p.ovr} OVR</div><b class="num">${money(p.cap)} × ${p.end - 2026} yr</b><div class="small muted">${a === 'faMatch' ? esc(r.msg) : 'You let him go.'}</div></div></div>`);
+      if (p && p.tm === G.user) signPopup(id, p.cap, p.end - G.season + 1); else if (p && d) popup('Free agency', `${esc(p.n)} signed with the ${esc(G.teams[p.tm].nick)}`, `<div class="signhero">${face(p, 'xl')}<div><div class="kicker">${p.pos} · ${p.ovr} OVR</div><b class="num">${money(p.cap)} × ${p.end - G.season + 1} yr</b><div class="small muted">${a === 'faMatch' ? esc(r.msg) : 'You let him go.'}</div></div></div>`);
       return;
     }
     case 'faWave': {
