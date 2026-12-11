@@ -149,7 +149,7 @@ function applyPickTrades(moves) {
 // It drives his sim stats and, after the season, his progression.
 function startForm() {
   G.form = {}; G.streak = {};
-  for (const p of Object.values(G.players)) { const sd = p.age <= 24 ? 4 : p.age <= 28 ? 3 : 2.5; G.form[p.id] = Math.round(randn() * sd * 10) / 10; }
+  for (const p of Object.values(G.players)) { const sd = (p.age <= 24 ? 4 : p.age <= 28 ? 3 : 2.5) * (personaOf(p) === 'Quiet pro' ? .6 : 1); G.form[p.id] = Math.round(randn() * sd * 10) / 10; }
 }
 const formOf = p => ((G.form && G.form[p.id]) || 0) + ((G.streak && G.streak[p.id]) || 0);
 function formLabel(p) {
@@ -270,6 +270,71 @@ function depthOf(list) {
 }
 // What a player is on his team, in a word or two: the label a fan would use, not just starter or backup
 const ROTATE = new Set(['RB', 'WR', 'TE', 'DT', 'EDGE', 'LB', 'CB', 'S']);
+// what each tag means in practice: trade value, the contract he asks for, and what else it touches
+const ROLE_FX = {
+  'Superstar': {v: 1.08, ask: 1.06, d: 'Worth a premium in any trade and asks for top money. Trading him shakes the locker room and the fans.'},
+  'Franchise QB': {v: 1, ask: 1.08, d: 'The most valuable job in football: teams pay anything for one and he asks for top-of-market money.'},
+  'Star': {v: 1.04, ask: 1.03, d: 'A difference-maker. Teams pay a little extra, and he expects to be paid like one.'},
+  'Rising star': {v: 1.08, ask: 1, d: 'Young and already good: teams pay extra for the years ahead.'},
+  'Rookie starter': {v: 1.05, ask: 1, d: 'Starting as a rookie on a cheap deal. Plays every snap, so he grows faster.'},
+  'Young starter': {v: 1.04, ask: 1, d: 'Young, starting and still improving. A little extra value for the upside.'},
+  'Aging starter': {v: .86, ask: .9, d: 'Still starting, but the decline is near. Teams pay less and short deals only.'},
+  'Established vet': {v: 1, ask: 1, d: 'A proven veteran. Trading him costs locker-room chemistry; contenders like him most.'},
+  'Stopgap starter': {v: .9, ask: .92, d: 'Starting because nobody better is here. Upgrading this spot is an easy win.'},
+  'Starter': {v: 1, ask: 1, d: 'A regular starter.'},
+  'Platoon role': {v: .97, ask: .96, d: 'Splits snaps with the starter. Good depth, priced like it.'},
+  'Developmental': {v: 1.04, ask: 1, d: 'Not ready yet, but there is room to grow. Snaps through a coach plan speed him up.'},
+  'Rookie, developing': {v: 1.04, ask: 1, d: 'A rookie learning the job. Snaps through a coach plan speed him up.'},
+  'Rotation player': {v: .96, ask: .95, d: 'Part of the rotation. Useful, replaceable.'},
+  'Backup QB': {v: .95, ask: .95, d: 'One snap from starting. Worth more to a team with an injured starter.'},
+  'Top backup': {v: .95, ask: .95, d: 'First one up if a starter goes down.'},
+  'Situational': {v: .9, ask: .9, d: 'Plays in specific packages only.'},
+  'Veteran depth': {v: .85, ask: .88, d: 'An older backup. Little trade value, but steady in the room.'},
+  'Emergency depth': {v: .85, ask: .88, d: 'Last on the depth chart. A roster spot you can free up.'},
+};
+// a player's personality: most are steady pros; a few lead, teach, demand the ball, or keep their head down
+const PERSONALITY = {
+  Leader: {t: 'good', d: 'Keeps the room together: losses cost the locker room less while he is on the team.'},
+  Mentor: {t: 'good', d: 'Young players at his position grow faster with him in the room.'},
+  'Quiet pro': {t: '', d: 'Steady every week: his good and bad stretches are smaller.'},
+  Diva: {t: 'warn', d: 'Wants the ball and the money: asks for more, and losses get louder with him around.'},
+};
+function personaOf(p) {
+  if (!p || !p.id) return null;
+  const h = hashStr('persona' + p.id) % 100, a = p.age || 25, star = p.ovr >= 84, skill = ['WR', 'QB', 'RB', 'TE'].includes(p.pos);
+  if (h < (a >= 28 ? 11 : 5)) return 'Leader';
+  if (h >= 11 && h < (a >= 29 ? 21 : 13)) return 'Mentor';
+  if (h >= 90 && (star || skill) && h < (star && skill ? 99 : 95)) return 'Diva';
+  if (h >= 30 && h < 42) return 'Quiet pro';
+  return null;
+}
+const hasPersona = (t, k, pred) => roster(t).some(p => !p.inj && personaOf(p) === k && (!pred || pred(p)));
+// a career's Hall of Fame case: credit he brought into the game, plus what he has done since
+function hofCase(p) {
+  if (!p) return 0;
+  const a = p.age || 25, pm = p.pos === 'K' || p.pos === 'P' ? .3 : 1, pre = (Math.max(0, (p.ovr - 80) * Math.max(0, a - 26) * .85) + (p.ovr >= 92 ? 12 : 0)) * pm;
+  return Math.round((p.hofPre != null ? p.hofPre : pre) + (p.hofIn || 0) * pm);
+}
+const hofLabel = sc => sc >= 60 ? 'Hall of Fame lock' : sc >= 42 ? 'Strong Hall of Fame case' : sc >= 26 ? 'Building a Hall of Fame case' : null;
+function hofSeason(s) {
+  // each season adds to every good player's case; a title adds more
+  const P = G.playoffs && G.playoffs[s], champ = P && P.champ;
+  for (const p of Object.values(G.players)) {
+    if (!G.teams[p.tm]) continue;
+    if (p.hofPre == null) p.hofPre = hofCase(p) - (p.hofIn || 0);
+    let add = p.ovr >= 85 ? (p.ovr - 84) * 1.4 : 0;
+    if (champ && p.tm === champ && p.ovr >= 80) add += 6;
+    if (add) p.hofIn = Math.round(((p.hofIn || 0) + add) * 10) / 10;
+    if (p.tm === G.user) p.withYou = (p.withYou || 0) + 1;
+  }
+}
+function hofRetire(p) {
+  const sc = hofCase(p); if (sc < 42) return;
+  const tm = p.tm, ours = tm === G.user;
+  (G.hof = G.hof || []).push({n: p.n, pos: p.pos, t: tm, s: G.season, sc, first: sc >= 60, ours});
+  G.news.unshift(`${p.n} retires. ${sc >= 60 ? 'A first-ballot Hall of Famer' : 'Headed for the Hall of Fame'}.`);
+  if (ours && ((p.withYou || 0) >= 2 || sc >= 60)) { (G.retiredNums = G.retiredNums || []).push({n: p.n, pos: p.pos, s: G.season}); G.news.unshift(`The ${G.teams[tm].nick} will retire ${p.n}'s number.`); fanShift(3, `Retired ${p.n}'s number`); }
+}
 function roleOf(p) {
   if (!p || !p.pos) return null;
   const ovr = p.ovr, age = p.age;
@@ -409,6 +474,8 @@ function market(p) {
   let v = top * Math.pow(clamp((trackOvr(p) - 52) / 40, 0, 1.1), 2.3);
   const a = ageAdj(p);
   if (a >= 33) v *= .55; else if (a >= 31) v *= .75; else if (a >= 29) v *= .9;
+  const rl = G.teams[p.tm] ? roleOf(p) : null, fx = rl && ROLE_FX[rl.k]; if (fx) v *= fx.ask;
+  if (personaOf(p) === 'Diva') v *= 1.06;
   return Math.max(1.1, Math.round(v * 10) / 10);
 }
 
@@ -586,6 +653,8 @@ function valueParts(p, forTeam) {
     // a player built for their scheme is worth a little more to them, one who is not a little less
     { const sf = schemeFit(p, forTeam), sm = Math.round((1 + sf * .06) * 100) / 100;
       if (Math.abs(sm - 1) >= .02) { v *= sm; steps.push({k: 'Scheme', note: `${sf > 0 ? 'Fits' : 'Not built for'} the ${G.teams[forTeam].nick}' ${OFF_L.includes(p.pos) ? schemeOf(forTeam, 'off') + ' offense' : schemeOf(forTeam, 'def') + ' defense'}: ×${sm}`, m: sm, v}); } }
+    // what his role says about him: a rising star costs extra, an aging starter or a depth piece less
+    { const rl = roleOf(p), fx = rl && ROLE_FX[rl.k]; if (fx && Math.abs(fx.v - 1) >= .03) { v *= fx.v; steps.push({k: 'Role', note: `${rl.k}: ×${fx.v}`, m: fx.v, v}); } }
     // how much a win is worth to them right now: most for a bubble team, least for one that is tanking
     const lev = 4 * sit.po * (1 - sit.po), nowShare = a >= 29 ? .8 : a >= 26 ? .5 : .25, lm = Math.round((1 + nowShare * (lev - .5) * .36) * 100) / 100;
     if (Math.abs(lm - 1) >= .03) { v *= lm; steps.push({k: 'Win leverage', note: lev > .6 ? `Every win swings their playoff chances (${Math.round(sit.po * 100)}%), and he helps now` : `A few more wins barely move their season (${Math.round(sit.po * 100)}% playoff odds)`, m: lm, v}); }
@@ -1034,7 +1103,7 @@ function talkWhy(partner, give, get) {
   const fmt = v => v < 20 ? v.toFixed(1) : String(Math.round(v)), vin = fmt(ev.vIn * (1 + T.boost)), need = fmt(talkBar(partner, give, get)), vout = fmt(ev.vOut);
   if (ev.standing) out.push(`That is the deal we offered you, and we stand by it.`);
   else out.push(`To us, what we give up is worth ${vout}. Your side is worth ${vin}. We need about ${need} to do it.`);
-  const team = st => ['Scouting', 'GM style', 'Age taste', 'Situation', 'Deadline push', 'Fit', 'Our guy', 'Franchise QB', 'Cap room', 'Rental', 'Control', 'Scarcity', 'Next year cap', 'Injury need', 'Risk', 'Win leverage', 'Timeline', 'Depth glut', 'Deadline clock', 'Scheme'].includes(st.k) && st.m != null && Math.abs(st.m - 1) >= .04;
+  const team = st => ['Role', 'Scouting', 'GM style', 'Age taste', 'Situation', 'Deadline push', 'Fit', 'Our guy', 'Franchise QB', 'Cap room', 'Rental', 'Control', 'Scarcity', 'Next year cap', 'Injury need', 'Risk', 'Win leverage', 'Timeline', 'Depth glut', 'Deadline clock', 'Scheme'].includes(st.k) && st.m != null && Math.abs(st.m - 1) >= .04;
   const top = ids => ids.filter(id => G.players[id]).map(id => G.players[id]).sort((a, b) => playerValue(b, partner) - playerValue(a, partner))[0];
   const key = (p, mine) => {
     if (!p) return;
@@ -1962,7 +2031,8 @@ function simGame(a, h, opts = {}) {
   // play-calling: the coach's lean, then down and distance, the score and the clock
   const callPass = t => {
     const s = S[t], c = s.coach, diff = score[t] - score[opp(t)], left = (4 - Math.min(4, q)) * 900 + clock;
-    let pp = c.pass + (s.acc + s.arm - 150) * .0025 - (s.rblk - 75) * .002 + (PO(t).pass || 0);
+    // even the most pass-happy coach runs it sometimes on early downs
+    let pp = clamp(c.pass + (s.acc + s.arm - 150) * .0025 - (s.rblk - 75) * .002 + (PO(t).pass || 0), .4, .62);
     if (down === 3) pp = togo >= 7 ? .9 : togo <= 2 ? .38 : .7;
     else if (down === 2 && togo >= 8) pp += .1;
     else if (down === 1 && togo <= 10) pp -= .03;
@@ -2376,6 +2446,7 @@ function capRoomMsg(apy) {
 function beginOffseason() {
   const prev = G.season, next = prev + 1;
   G.history[prev] = G.history[prev] || {finish: userFinish(prev), champ: G.playoffs[prev].champ, ovr: teamRating(G.user).ovr};
+  hofSeason(prev);
   // where everyone stood when the offseason began, for the review before camp
   { const tm = {}; for (const t of teamList()) tm[t] = teamRating(t).ovr; const S = staffOf(G.user);
     G.offStart = {season: next, ovr: tm[G.user], rank: teamList().filter(t => tm[t] > tm[G.user]).length + 1, ids: roster(G.user).map(p => p.id), tm, staff: {HC: S.HC.id, OC: S.OC.id, DC: S.DC.id}}; }
@@ -2438,7 +2509,7 @@ function beginOffseason() {
   const drift = rostered.reduce((s, p) => s + progParts(p).d, 0) / Math.max(1, rostered.length);
   for (const p of Object.values(G.players)) {
     const {parts, prior, start} = progParts(p);
-    let d = progParts(p).d - drift * .3 + randn() * (ageAdj(p) >= 25 && ageAdj(p) <= 30 ? .7 : 1);
+    let d = progParts(p).d - drift * .45 + randn() * (ageAdj(p) >= 25 && ageAdj(p) <= 30 ? .7 : 1);
     d = clamp(Math.round(d), -9, 7);
     const why = parts.inj <= -1.5 && d < 0 ? `Not the same after the ${p.injSev}` : parts.back >= 1.5 && d > 0 ? 'Bounced back' : parts.back <= -1.5 && d < 0 ? 'Came back to earth' : parts.move >= 3 && d >= 0 ? 'Proved it was real'
       : d >= 2 && parts.coach >= .6 && G.staff && G.staff[p.tm] ? `Coached up by ${(p.pos === 'QB' && staffHas(p.tm, 'OC', 'QB whisperer') ? G.staff[p.tm].OC : staffHas(p.tm, 'HC', 'Developer') ? G.staff[p.tm].HC : (OFF_L.includes(p.pos) ? G.staff[p.tm].OC : G.staff[p.tm].DC) || G.staff[p.tm].HC).n}`
@@ -2456,6 +2527,7 @@ function beginOffseason() {
     if (rand() < Math.min(.9, rp)) p.retired = true;
   }
   const notable = [];
+  for (const p of Object.values(G.players)) if (p.retired) hofRetire(p);
   for (const p of Object.values(G.players)) if (p.retired) { if (p.tm === G.user) prog.push({id: p.id, n: p.n, pos: p.pos, old: p.ovr, now: 0, ret: true}); if (p.tm === G.user || p.ovr >= 80) notable.push(p); removePlayer(p.id); }
   for (const p of notable.sort((a, b) => b.ovr - a.ovr).slice(0, 6)) G.news.unshift(`Retired: ${p.n} (${p.pos}${G.teams[p.tm] ? ', ' + G.teams[p.tm].nick : ''}) hangs it up at ${Math.floor(p.age)}.`);
   G.prog = prog;
@@ -3252,9 +3324,15 @@ function lateMarket() {
   const ts = teamList().filter(t => t !== G.user);
   for (const p of faPool().filter(q => q.ovr >= 68).sort((a, b) => b.ovr - a.ovr)) {
     const price = Math.max(1.1, Math.round(askOf(p) * 10) / 10);
-    const t = ts.filter(x => capSpace(x) >= price + 1 && roster(x).length < ROSTER_MAX + 2 && !posFull(x, p.pos)).sort((a, b) => needBoost(b, p) - needBoost(a, p) || capSpace(b) - capSpace(a))[0];
+    let t = ts.filter(x => capSpace(x) >= price + 1 && roster(x).length < ROSTER_MAX + 2 && !posFull(x, p.pos)).sort((a, b) => needBoost(b, p) - needBoost(a, p) || capSpace(b) - capSpace(a))[0];
+    // a full room does not stop a clear upgrade: a team whose starter is well short of him signs him and lets the weaker man go
+    if (!t && p.ovr >= 72) {
+      const up = ts.map(x => { const L = depth(x)[p.pos] || [], st = L[(STARTERS[p.pos] || 1) - 1]; return {x, st, gap: st ? p.ovr - st.ovr : 99}; })
+        .filter(o => o.gap >= 4 && capSpace(o.x) + (o.st ? o.st.cap * .5 : 0) >= price + 1).sort((a, b) => b.gap - a.gap)[0];
+      if (up) { t = up.x; if (up.st && posFull(t, p.pos)) { up.st.tm = 'FA'; up.st.ask = Math.max(1.1, askOf(up.st)); if (CACHE) { delete CACHE.d[t]; delete CACHE.tr[t]; } } }
+    }
     if (!t) continue;
-    p.tm = t; p.cap = price; p.end = G.season - 1 + yearsFor(p);
+    p.tm = t; p.cap = price; p.end = G.season - 1 + yearsFor(p); if (CACHE) { delete CACHE.d[t]; delete CACHE.tr[t]; }
   }
   for (const t of ts) {
     aiCapFix(t, true);
@@ -3888,6 +3966,8 @@ function chemTrade(give, get) {
     if (hit && ageAdj(p) >= 29) hit += 2;                         // a veteran leader
     if (hit && p.how === 'Trade' && p.joined === G.season) hit = Math.min(hit, 1);   // he just got here
     if (isCaptain(p.id)) { hit += 4; lost.unshift(p.n + ' (captain)'); }
+    else if (personaOf(p) === 'Leader' && p.ovr >= 72) { hit += 2; lost.unshift(p.n + ' (a leader)'); }
+    if (personaOf(p) === 'Diva') hit = Math.max(0, hit - 3);
     if (hit >= 3) lost.push(p.n);
     d -= hit;
   }
@@ -3937,8 +4017,8 @@ function chemGame(g) {
   const opp = g.h === G.user ? g.a : g.h;
   if (me > op) chemShift(g.po ? 3 : 2, g.po ? 'Playoff win' : `Beat the ${G.teams[opp].nick}`);
   else {
-    const steady = leadership() >= 1.5 ? 1 : 0, mot = staffHas(G.user, 'HC', 'Motivator') ? 1 : 0, hot = staffHas(G.user, 'HC', 'Hothead') ? 1 : 0, hc = surname(staffOf(G.user).HC.n);
-    chemShift(-Math.max(0, (op - me >= 17 ? 3 : 2) - steady - mot + hot), op - me >= 17 ? `Blown out by the ${G.teams[opp].nick}${hot ? `, ${hc} lost his temper` : ''}` : `Lost to the ${G.teams[opp].nick}${steady ? ', the captains kept the room together' : mot ? `, ${hc} kept them together` : hot ? `, ${hc} lost his temper` : ''}`);
+    const steady = leadership() >= 1.5 || hasPersona(G.user, 'Leader', p => p.ovr >= 74) ? 1 : 0, diva = hasPersona(G.user, 'Diva', p => p.ovr >= 80 && formOf(p) < 0) ? 1 : 0, mot = staffHas(G.user, 'HC', 'Motivator') ? 1 : 0, hot = staffHas(G.user, 'HC', 'Hothead') ? 1 : 0, hc = surname(staffOf(G.user).HC.n);
+    chemShift(-Math.max(0, (op - me >= 17 ? 3 : 2) - steady - mot + hot + diva), op - me >= 17 ? `Blown out by the ${G.teams[opp].nick}${hot ? `, ${hc} lost his temper` : ''}` : `Lost to the ${G.teams[opp].nick}${steady ? ', the captains kept the room together' : mot ? `, ${hc} kept them together` : hot ? `, ${hc} lost his temper` : ''}`);
   }
 }
 
@@ -4460,6 +4540,7 @@ function coachDev(p, S) {
     if (side) m += (side.rat - 74) * .008;
   }
   if (p.pos === 'QB' && a <= 30 && S.OC && S.OC.tr === 'QB whisperer') m += .4;
+  if (young && p.tm && G.teams[p.tm] && (depth(p.tm)[p.pos] || []).some(q => q !== p && personaOf(q) === 'Mentor' && q.age >= 28)) m += .18;
   return Math.max(.6, m);
 }
 const injMult = t => staffHas(t, 'HC', 'Player health') ? .8 : staffHas(t, 'HC', 'Hard camps') ? 1.22 : 1;
@@ -5066,7 +5147,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, injuryReport, fansOf, fanLabel, attendance, fanFavorite, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
+  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,

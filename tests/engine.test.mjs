@@ -397,7 +397,7 @@ test('season stats land in real NFL ranges and every game keeps a box score', ()
   const S = E.G.stats[E.G.season], rows = Object.entries(S).map(([id, s]) => ({p: E.G.players[id], s})).filter(x => x.p);
   const top = (pos, k) => Math.max(...rows.filter(x => pos.includes(x.p.pos)).map(x => x.s[k] || 0));
   const per = k => rows.reduce((a, x) => a + (x.s[k] || 0), 0) / 32;
-  assert.ok(top(['QB'], 'py') > 4000 && top(['QB'], 'py') < 5800, 'top passer');
+  assert.ok(top(['QB'], 'py') > 4000 && top(['QB'], 'py') < 5600, 'top passer');
   assert.ok(top(['RB'], 'ry') > 1100 && top(['RB'], 'ry') < 2200, 'top rusher');
   assert.ok(top(['WR', 'TE'], 'recy') > 1300 && top(['WR', 'TE'], 'recy') < 2400, 'top receiver');
   assert.ok(top(['EDGE', 'DT', 'LB'], 'sk') >= 12 && top(['EDGE', 'DT', 'LB'], 'sk') <= 27, 'top pass rusher');

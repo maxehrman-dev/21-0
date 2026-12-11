@@ -902,6 +902,7 @@ function menuGroups() {
       it('owner', 'Owner', esc(shortGoal(E.setExpectations(G.season).goal)), 'data-act="ownerSheet"', 0, G.mandate ? 'bad' : ''),
       it('fans', 'Fans', `${fanNum(E.fansOf().n)} · ${esc(E.fanLabel(E.fansOf().mood))}`, 'data-act="fansSheet"'),
       it('news', 'Around the league', 'Trades and signings', 'data-act="leagueTrades"'),
+      it('award', 'Hall of Fame', (G.retiredNums || []).length ? `${G.retiredNums.length} number${G.retiredNums.length !== 1 ? 's' : ''} retired` : 'Careers worth remembering', 'data-act="hofSheet"'),
     ]],
     ['League', [
       it('stand', 'Standings', place ? `${ordinalJ(place)} in the ${esc(dk)}` : '', seg('league', 'standings', 'league')),
@@ -1169,6 +1170,17 @@ function bestFreeAgent() {
     .filter(x => x.up >= 2 && x.price <= space && (NS.has(x.p.pos) || x.up >= 5)).sort((a, b) => b.up - a.up)[0] || null;
 }
 const fanNum = n => n >= 1e6 ? (n / 1e6).toFixed(n >= 1e7 ? 0 : 1) + 'M' : n >= 1e3 ? Math.round(n / 1e3) + 'K' : String(n);
+function hofSheet() {
+  const H = (G.hof || []).slice().reverse(), R = G.retiredNums || [];
+  const act = Object.values(G.players).filter(p => G.teams[p.tm]).map(p => [p, E.hofCase(p)]).filter(x => x[1] >= 26).sort((a, b) => b[1] - a[1]).slice(0, 12);
+  modal(`<div class="sheeth"><div><div class="kicker">The league</div><h3>Hall of Fame</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <h4 class="sub">${esc(G.teams[G.user].nick)} retired numbers</h4>
+    ${R.length ? `<div>${R.map(x => `<span class="retnum"><b>${esc(lastName(x.n))}</b><span class="small muted">${x.pos} · ${x.s}</span></span>`).join('')}</div>` : '<p class="small muted">None yet. A player with a strong case who retires after two or more seasons with you gets his number retired.</p>'}
+    <h4 class="sub">Active players on the way</h4>
+    ${act.map(([p, sc]) => `<div class="hofrow" data-act="player" data-id="${p.id}"><span>${esc(p.n)} <span class="small muted">${p.pos} · ${esc(G.teams[p.tm].abbr || p.tm)} · ${Math.floor(p.age)}</span></span><span class="small ${sc >= 60 ? 'gold' : sc >= 42 ? 'good' : 'muted'}">${esc(E.hofLabel(sc))}</span></div>`).join('') || '<p class="small muted">Nobody has a case yet.</p>'}
+    ${H.length ? `<h4 class="sub">Inducted</h4>${H.map(x => `<div class="hofrow"><span>${esc(x.n)} <span class="small muted">${x.pos} · ${esc(x.t)}</span></span><span class="small ${x.first ? 'gold' : 'muted'}">${x.first ? 'First ballot' : 'Retired'} ${x.s}</span></div>`).join('')}` : ''}
+    <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
+}
 function fansSheet() {
   const F = E.fansOf(), log = (F.log || []).slice(-12).reverse(), att = E.attendance(), gain = (F.log || []).filter(x => x.s === G.season).reduce((t, x) => t + x.dn, 0);
   modal(`<div class="sheeth"><div><div class="kicker">${esc(G.teams[G.user].name)}</div><h3>The fans</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
@@ -2131,6 +2143,21 @@ const WANTS = [['any', 'Either'], ['picks', 'Picks'], ['players', 'Players']];
 function wantPicker(act, want) {
   return `<div class="wantrow"><span class="small muted">What you want back</span><div class="seg" role="group">${WANTS.map(([k, l]) => `<button class="${k === want ? 'on' : ''}" data-act="${act}" data-k="${k}" aria-pressed="${k === want}">${l}</button>`).join('')}</div></div>`;
 }
+// what a player's tags mean: role, personality, fan standing, Hall of Fame case
+function tagInfo(p) {
+  const out = [], r = p.tm && !p.lo ? E.roleOf(p) : null, fx = r && E.ROLE_FX[r.k];
+  if (r && fx && r.k !== 'Starter') out.push({k: r.k, t: r.t, d: fx.d, v: fx.v});
+  const pk = E.personaOf(p), pd = pk && E.PERSONALITY[pk];
+  if (pd) out.push({k: pk, t: pd.t, d: pd.d});
+  if (E.fanFavorite(p)) out.push({k: 'Fan favorite', t: 'gold', d: p.tm === G.user ? 'The crowd loves him. Trading or cutting him costs you fans.' : `A ${G.teams[p.tm].nick} fan favorite: their fans will not like losing him.`});
+  const hl = E.hofLabel(E.hofCase(p));
+  if (hl) out.push({k: hl, t: 'gold', d: 'His career so far. Retiring with your team can put his number on your wall.'});
+  return out;
+}
+function tagNotes(p) {
+  const L = tagInfo(p); if (!L.length) return '';
+  return `<div class="tagfx">${L.map(x => `<div class="tfx"><span class="role ${x.t}">${esc(x.k)}</span><span class="small muted">${esc(x.d)}${x.v != null && x.v !== 1 ? ` <b class="${x.v > 1 ? 'good' : 'warn'}">Trade value ${x.v > 1 ? '+' : ''}${Math.round((x.v - 1) * 100)}%</b>` : ''}</span></div>`).join('')}</div>`;
+}
 function playerCard(id) {
   const p = G.players[id];
   if (!p) return '<p class="muted">This player is no longer in the league.</p>';
@@ -2145,7 +2172,7 @@ function playerCard(id) {
       ${(() => { if (!G.teams[G.user] || !p.at || ['K', 'P'].includes(p.pos)) return ''; const f = E.schemeFit(p, G.user), side = ['QB', 'RB', 'WR', 'TE', 'OT', 'IOL'].includes(p.pos) ? 'off' : 'def', sch = E.staffOf(G.user)[side === 'off' ? 'OC' : 'DC'].sch; return `<div class="small pcfit"><span class="${fitTone(f)}">${E.fitLabel(f)}</span> <span class="muted">for your ${esc(sch)} ${side === 'off' ? 'offense' : 'defense'}</span></div>`; })()}
       <div class="small muted">Age ${Math.floor(p.age)} · ${p.tm === 'FA' ? `asks ${money(p.ask || E.market(p))}` : `${money(p.cap)} per year through ${p.end} (${yrsLeft} yr left)`}${p.draft ? ` · drafted #${p.draft}` : ''}</div></div>
       ${inCamp(p) ? `<div class="pcovr proj"><b>${p.proj[0]}–${p.proj[1]}</b><span>Scouts</span></div>` : `<div class="pcovr ${oc(p.ovr)}"><b>${p.ovr}</b><span>OVR</span></div>`}<button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <div class="ratingrow">
+    ${tagNotes(p)}<div class="ratingrow">
       ${inCamp(p) ? `<div class="rh"><span class="kicker" style="color:var(--muted)">Scouts' range</span><b>${p.proj[0]}–${p.proj[1]}</b><span class="small muted">Real rating after training camp, at final cuts</span></div>` : `${(p.hist || []).map((h, i) => [h, i]).filter(([h, i], _, L) => i === 0 || i >= L.length - 3).map(([h, i]) => `<div class="rh"><span class="kicker" style="color:var(--muted)">${h[0]}${i === 0 ? ' start' : h[2] === 'End of season' ? ' end' : ''}</span><b class="${oc(h[1])}">${h[1]}</b><span class="small muted">${esc(i ? (h[2] === 'End of season' ? 'How he finished' : h[2]) : 'Week 1')}</span></div>`).join('<span class="rarrow">→</span>')}
       ${winsBlock(p)}<div class="rh"><span class="kicker" style="color:var(--muted)">Track record</span><b class="${oc(p.prior || p.ovr)}">${p.prior || p.ovr}</b><span class="small muted">Last 4 seasons</span></div>`}
       ${p.age <= 27 ? `<div class="rh"><span class="kicker" style="color:var(--muted)">Potential</span><b class="${(p.pot || p.ovr) - p.ovr >= 8 ? 'good' : (p.pot || p.ovr) - p.ovr >= 4 ? 'gold' : ''}">${(p.pot || p.ovr) - p.ovr >= 8 ? 'High' : (p.pot || p.ovr) - p.ovr >= 4 ? 'Medium' : 'Low'}</b><span class="small muted">${esc(p.potWhy || "Scouts' read")}</span></div>` : ''}
@@ -3996,6 +4023,7 @@ document.addEventListener('click', e => {
     case 'flexMove': { const p = G.players[id], back = !el.dataset.k, from = back ? (G.flex || {})[id] : p.pos; E.setFlex(id, el.dataset.k || null); persist(); render(); depthModal(back ? from : el.dataset.k); toast(back ? `${p.n} is back at ${p.pos}.` : `${p.n} now plays ${el.dataset.k}.`); return; }
     case 'ownerSheet': ownerSheet(); return;
     case 'fansSheet': fansSheet(); return;
+    case 'hofSheet': hofSheet(); return;
     case 'pressSheet': pressSheet(); return;
     case 'pressAns': { const fx = E.answerPress(+el.dataset.k); persist(); closeModal(); render(); if (fx) toast([fx.chem ? `Locker room ${fx.chem > 0 ? '+' : ''}${fx.chem}` : '', fx.conf ? `Owner ${fx.conf > 0 ? '+' : ''}${fx.conf}` : '', fx.fans ? `Fans ${fx.fans > 0 ? '+' : ''}${fx.fans}` : ''].filter(Boolean).join(' · ') || 'Noted.'); return; }
     case 'goalsSheet': goalsSheet(); return;
