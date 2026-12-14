@@ -2054,6 +2054,15 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .vsmini { padding: 12px 14px; }
 .vsline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 4px; }
 .vsline b { font-size: 20px; }
+@media (max-width: 600px) {
+  .ngkeys { gap: 6px; margin-top: 10px; }
+  .ngkey { grid-template-columns: 1fr auto; padding: 8px 10px; align-items: baseline; }
+  .ngkey .kicker { display: none; }
+  .ngkey > b { font-size: 13px; }
+  .ngkey.good > b::before { content: "▲ "; color: var(--good); }
+  .ngkey.bad > b::before { content: "▼ "; color: var(--bad); }
+  .mtile .msub { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+}
 </style>
 </head>
 <body>

@@ -1327,7 +1327,6 @@ function homeRows(season) {
   { const N = (G.inbox || []).filter(m => !m.read).length; if ((G.inbox || []).length) rows.unshift(srow('list', 'Inbox', N ? `${N} new from your coach` : 'All read', 'data-act="inboxSheet"', N ? 'hot' : '')); }
   { const pr = E.pressNow(); if (pr) rows.unshift(srow('mic', 'Press conference', 'Reporters are waiting', 'data-act="pressSheet"', 'hot')); }
   { const rq = E.activeRequest(); if (rq) rows.unshift(srow('trade', 'Trade request', `${esc(G.players[rq[0]].n)} wants out`, `data-act="requestSheet" data-id="${rq[0]}"`, 'bad')); }
-  rows.push(srow('swap', 'New team', 'Run a different franchise', 'data-act="switchTeam"'));
   return `<div class="card slist">${rows.join('')}</div>`;
 }
 // In season: the best unsigned player who would start for you at a position you need, if you can afford him
@@ -1596,7 +1595,7 @@ function divisionCard() {
 // Your biggest holes: the grade, who starts there now, who is behind him, and one tap to find an upgrade
 function needsCard() {
   if (!G.teams[G.user]) return '';
-  const all = E.teamNeeds(), N = all.filter(n => n.level !== 'Low').slice(0, 4), d = E.depth(G.user);
+  const all = E.teamNeeds(), N = all.filter(n => n.level !== 'Low').slice(0, 3), d = E.depth(G.user);
   const L = N.length ? N : all.slice(0, 2);
   return `<div class="card needscard"><div class="cardh"><h3>Team needs</h3><button class="linkbtn" data-act="rview" data-k="needs">All positions</button></div>
     ${L.map(n => { const back = d[n.pos][E.STARTERS[n.pos]]; return `<button class="needrow" data-act="needPos" data-pos="${n.pos}"><span class="ng sm g${RANK_LETTER(n.rank)}">${RANK_LETTER(n.rank)}</span>
@@ -1956,7 +1955,8 @@ function resignBanner(pending) {
   const short = R.fits.length < R.starters.length, capBtn = short ? `<button class="btn${R.fits.length ? '' : ' go'}" data-act="capRoom">Make cap room</button>` : '';
   if (R.starters.length === 1) {
     const p = R.starters[0], yrs = E.yearsFor(p), c = E.resignPrice(p, yrs);
-    return `<div class="card resignwarn">${face(p, 'sm')}<div class="rwtxt"><b>${esc(p.n)} is your only unsigned starter</b><span class="small muted">${p.pos} ${ovrNum(p)} · about ${R.wins.toFixed(1)} wins if he walks${short ? ' · his ask is over your cap space' : ''}</span></div>${short ? capBtn : `<button class="btn go" data-act="resign" data-id="${esc(p.id)}">Re-sign · ${money(c)} × ${yrs} yr</button>`}</div>`;
+    const capB = R.wins < .3 ? capBtn.replace(' go"', '"') : capBtn;
+    return `<div class="card resignwarn">${face(p, 'sm')}<div class="rwtxt"><b>${esc(p.n)} is your only unsigned starter</b><span class="small muted">${p.pos} ${ovrNum(p)} · ${R.wins < .3 ? 'his backup is about as good, so letting him go is fine' : `about ${R.wins.toFixed(1)} wins if he walks`}${short ? ' · his ask is over your cap space' : ''}</span></div>${short ? capB : `<button class="btn go" data-act="resign" data-id="${esc(p.id)}">Re-sign · ${money(c)} × ${yrs} yr</button>`}</div>`;
   }
   return `<div class="card resignwarn"><div class="rwtxt"><b>${R.starters.length} unsigned starters</b><span class="small muted">${R.starters.slice(0, 4).map(p => esc(lastName(p.n))).join(', ')}${R.starters.length > 4 ? '…' : ''} · about ${R.wins.toFixed(1)} wins if they all walk</span></div>${R.fits.length ? `<button class="btn go" data-act="resignStarters">${short ? `Keep the ${R.fits.length} I can afford` : `Keep all ${R.starters.length}`} · ${money(R.fitCost)}</button>` : ''}${capBtn}</div>`;
 }
@@ -3955,7 +3955,7 @@ function homeFA() {
   ${talks.length || oldOffers.length ? `<div class="card negcard"><div class="cardh"><h3>Your offers</h3><span class="small muted">${talks.length ? `${talks.length} waiting on you` : ''}${talks.length && oldOffers.length ? ' · ' : ''}${oldOffers.length ? `${oldOffers.length} decided when wave ${F.wave} ends` : ''}</span></div>
     ${talks.map(([pid, c]) => `<div class="trow">${pRow(G.players[pid], `<span class="gold">will sign for ${money(c.apy)} × ${c.yrs}</span>`)}<div class="row nowrap"><button class="btn sm" data-act="faOpen" data-id="${pid}">Talk</button><button class="btn sm go" data-act="faTake" data-id="${pid}" ${c.apy > space ? 'disabled title="Not enough cap space"' : ''}>Accept ${money(c.apy)}</button></div></div>`).join('')}
     ${oldOffers.map(([pid, o]) => `<div class="trow">${pRow(G.players[pid], `your bid ${money(o.apy)} × ${o.yrs} yr · ${esc(E.faOdds(G.players[pid], o.apy, o.yrs))}`)}<div class="row nowrap"><button class="btn sm" data-act="faOpen" data-id="${pid}">Raise</button><button class="xs" data-act="faCancel" data-id="${pid}" aria-label="Withdraw offer">×</button></div></div>`).join('')}</div>` : ''}
-  <div class="toolbar fatool"><label class="search fasearch"><span class="sr">Search free agents</span><input id="faQ" type="search" placeholder="Search a name or position" value="${esc(UI.faQ || '')}" autocomplete="off"></label>
+  <div class="toolbar fatool"><label class="search fasearch"><span class="sr">Search free agents</span><input id="faQ" type="search" placeholder="Name or position" value="${esc(UI.faQ || '')}" autocomplete="off"></label>
     <button class="chip ${UI.faAfford ? 'on' : ''}" data-act="faAfford">Upgrades I can afford</button></div>
   ${posChips('faPos', UI.faPos || 'ALL')}
   <div class="grid fa-grid"><div class="card falist">${pool.map(row).join('')}${faMore && pool.length < 40 ? `<button class="btn ghost morebtn" data-act="faMore">Show more free agents</button>` : ''}${pool.length ? '' : (q ? `<p class="muted">Nobody matches "${esc(UI.faQ)}". He may have signed already.</p>` : UI.faAfford ? '<p class="muted">No upgrade fits your cap space. Turn off the filter to see everyone, or make cap room.</p>' : '<p class="muted">Nobody left at that position.</p>')}</div>
@@ -4002,7 +4002,7 @@ function faModal(id, msg, kind) {
       <div class="lbl">Per year · his ask is ${money(price)} · you have ${money(space)}</div>
       ${stepperRow(id, val, 1)}
       ${negMeter(p, yrs, val)}
-      <div class="row quickrow"><button class="chip" data-act="faQuick" data-id="${id}" data-k="1">His ask</button><button class="chip" data-act="faQuick" data-id="${id}" data-k=".93">7% under</button><button class="chip" data-act="faQuick" data-id="${id}" data-k=".85">15% under</button><span id="faodds-${id}" class="small ${odds === 'Long shot' ? 'bad' : odds === 'He may counter' ? 'warn' : 'good'}">${val > space ? 'Over your cap' : odds}</span></div>
+      <div class="row quickrow"><button class="chip" data-act="faQuick" data-id="${id}" data-k="1">His ask</button><button class="chip" data-act="faQuick" data-id="${id}" data-k=".93">7% under</button><button class="chip" data-act="faQuick" data-id="${id}" data-k=".85">15% under</button><span id="faodds-${id}" class="small ${val > space || odds === 'Long shot' ? 'bad' : odds === 'He may counter' ? 'warn' : 'good'}">${val > space ? 'Over your cap' : odds}</span></div>
       <div class="row end">${val > space + .001 ? `<span class="small bad">That is more than your ${money(space)} of room.</span>` : ''}<button class="btn go" data-act="faSubmit" data-id="${id}" ${walked || val > space + .001 ? 'disabled' : ''}>${val + .001 >= price ? 'Sign him now' : 'Make offer'}</button></div></div>`}
     <details class="fold" data-fold="fawait" ${foldOpen('fawait')}><summary>Bid and wait for the end of wave ${F.wave}</summary>
       <p class="small muted">He weighs every team's offer when the wave ends. If someone beats you, you get a chance to outbid them.</p>

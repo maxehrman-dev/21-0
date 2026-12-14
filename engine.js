@@ -2268,7 +2268,7 @@ function gameTimeCalls(w) {
   }
 }
 function injuryReport(t) {
-  return roster(t).filter(p => p.inj).map(p => ({id: p.id, n: p.n, pos: p.pos, ovr: p.ovr, s: p.injS || injStatus(p.injW) || 'Out', type: p.injT || 'injury', wk: p.injW}))
+  return roster(t).filter(p => p.inj).map(p => ({id: p.id, n: p.n, pos: p.pos, ovr: p.ovr, s: p.injS || injStatus(p.injW) || 'Out', type: p.injT || '', wk: p.injW}))
     .sort((a, b) => b.ovr - a.ovr);
 }
 const simWeek = w => cached(simWeekRaw)(w);
