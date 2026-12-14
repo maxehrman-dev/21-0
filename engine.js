@@ -5201,7 +5201,7 @@ function goalStatus(season) {
     if (x.k === 'wins') { done = r.w >= x.n; fail = !done && r.w + left < x.n; line = `${r.w} of ${x.n}`; }
     else if (x.k === 'divw') { done = r.dw >= x.n; fail = !done && r.dw + Math.max(0, 6 - r.dw - r.dl) < x.n; line = `${r.dw} of ${x.n}`; }
     else if (x.k === 'div') { const rk = teamList().filter(t => t !== G.user && G.teams[t].div === G.teams[G.user].div && record(t, season).w > r.w).length + 1; done = over && rk === 1; fail = over && rk > 1; line = played ? `${ordinal(rk)} in the division` : 'Not started'; }
-    else if (x.k === 'off' || x.k === 'def') { const rk = played ? rankOf(x.k === 'off' ? 'pf' : 'pa') : null; done = over && rk <= x.n; fail = over && rk > x.n; line = rk ? `${ordinal(rk)} so far` : 'Not started'; }
+    else if (x.k === 'off' || x.k === 'def') { const rk = played ? rankOf(x.k === 'off' ? 'pf' : 'pa') : null; done = over && rk <= x.n; fail = over && rk > x.n; line = rk ? `${ordinal(rk)}${over ? '' : ' so far'}` : 'Not started'; }
     else if (x.k === 'rival') { const vs = mine.filter(g => g.h === x.opp || g.a === x.opp); const w = vs.filter(won).length; fail = vs.length > w; done = !fail && w >= 2; line = `${w} of 2`; }
     else if (x.k === 'streak') { let best = 0, cur = 0; for (const g of mine.sort((a, b) => a.wk - b.wk)) { cur = won(g) ? cur + 1 : 0; best = Math.max(best, cur); } done = best >= x.n; fail = !done && over; line = `Best ${best} straight`; }
     return {...x, done, fail, line};
@@ -5263,6 +5263,39 @@ function seasonScore(season) {
   // beating what the roster was expected to do counts: a 6-win team that goes 10-7 did its job
   const ex = G.expect && G.expect[season], beat = ex && ex.wins != null ? clamp((f.rw - ex.wins) * 3, -6, 15) : 0;
   return clamp(f.rw / 17 * 60 + STAGE_BONUS[stage] + beat, 0, 100);
+}
+// ---------- the season score ----------
+// Achievements add up: every win, every playoff round, titles, goals, awards and beating expectations.
+// A .500 season is worth about 100, a title run 350 or more, a perfect 21-0 season well over 600.
+const PTS = {win: 10, playoffs: 25, division: 20, poWin: 25, conference: 30, title: 75, unbeaten: 100, perfect: 150, owner: 20, goal: 10, award: 15};
+function seasonPoints(season) {
+  const f = finishOf(season); if (!f) return null;
+  const P = G.playoffs[season], u = G.user, L = [];
+  const add = (k, label, pts) => { if (pts) L.push({k, label, pts: Math.round(pts)}); };
+  add('wins', `${f.rw} wins`, f.rw * PTS.win);
+  const conf = G.teams[u].conf, seed = P && P.seeds && P.seeds[conf] ? P.seeds[conf].indexOf(u) : -1;
+  if (seed > -1) add('po', 'Made the playoffs', PTS.playoffs);
+  if (seed > -1 && seed < 4) add('div', 'Won the division', PTS.division);
+  const poW = f.w - f.rw; if (poW) add('poW', `${poW} playoff win${poW !== 1 ? 's' : ''}`, poW * PTS.poWin);
+  const sb = (G.results[season] || []).filter(g => g.po).pop();
+  if (sb && (sb.a === u || sb.h === u) && P.champ) add('conf', `${conf} champions`, PTS.conference);
+  if (P && P.champ === u) add('title', 'Won the Super Bowl', PTS.title);
+  if (f.rl === 0 && f.rw >= 17) add('unbeaten', 'Unbeaten regular season', PTS.unbeaten);
+  if (f.perfect) add('perfect', '21-0: a perfect season', PTS.perfect);
+  const ex = G.expect && G.expect[season];
+  if (ex && ex.wins != null && f.rw > ex.wins) add('beat', `Beat the projection by ${Math.round(f.rw - ex.wins)}`, Math.min(40, (f.rw - ex.wins) * 5));
+  const gm = goalMet(season); if (gm && gm.met) add('owner', "Met the owner's goal", PTS.owner);
+  const gs = goalStatus(season).filter(x => x.done).length; if (gs) add('goals', `${gs} season goal${gs !== 1 ? 's' : ''}`, gs * PTS.goal);
+  const aw = awards(season).filter(a => a.tm === u && a.award !== 'Your team MVP'); for (const a of aw) add('award', `${a.award}: ${a.n}`, PTS.award);
+  const mine = (G.results[season] || []).filter(g => !g.po && (g.a === u || g.h === u)), diff = mine.reduce((t, g) => t + (g.h === u ? g.hs - g.as : g.as - g.hs), 0);
+  if (diff > 0) add('diff', `+${diff} point differential`, diff / 10);
+  return {season, total: L.reduce((t, x) => t + x.pts, 0), parts: L, rec: `${f.w}-${f.l}`, label: f.label};
+}
+// the run's score: every finished season added up, from the first one
+function runPoints(from, to) {
+  const ys = Object.keys(G.playoffs || {}).map(Number).filter(y => (!from || y >= from) && (!to || y <= to) && finishOf(y)).sort((a, b) => a - b);
+  const seasons = ys.map(seasonPoints).filter(Boolean);
+  return {total: seasons.reduce((t, x) => t + x.total, 0), seasons, n: seasons.length, avg: seasons.length ? Math.round(seasons.reduce((t, x) => t + x.total, 0) / seasons.length) : 0};
 }
 function picksWeight(yr, t) { return G.picks.filter(x => x.yr === yr && x.owner === t).reduce((s, x) => s + PICK_W[x.rd], 0); }
 
@@ -5367,7 +5400,7 @@ const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC
 function refreshOffersC() { if (G.rules && G.rules.noTrades) { G.offers = []; return markOffers(); } G.offers = [...blockOffers(), ...genOffersC(3, 1)]; return markOffers(); }
 const api = {
   POS_ORDER, STARTERS, ROSTER_MAX, ROUND_NAMES, DEADLINE_WEEK,
-  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, gmName, relOf, relLabel, rivalGM, preGameTalk, tagPrice, tagPlayer, tagUsed, homeOf, cityPull, coachPull, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, PRIME_SLOTS, primeWeek, primeOf, seasonPreview, deadlineBuzz, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
+  newGame, simGame, injuryReport, ROLE_FX, PERSONALITY, personaOf, seasonPoints, runPoints, PTS, gmName, relOf, relLabel, rivalGM, preGameTalk, tagPrice, tagPlayer, tagUsed, homeOf, cityPull, coachPull, hofCase, hofLabel, fansOf, fanLabel, attendance, fanFavorite, PRIME_SLOTS, primeWeek, primeOf, seasonPreview, deadlineBuzz, ownerOf, OWNER_TYPES, pressNow, pressFx, answerPress, faFloor, roleOf, valueWords, askOptions, offerOptions, gameStakes, superBowlInfo, get G() { return G; }, staffOf, schemeFit, fitFor, coachWins, fitLabel, rosterFit, OFF_SCHEMES, DEF_SCHEMES, HC_TRAITS, CROLE, coachCandidates, hireCoach, hireOpen, coachInterest, coachImpact, COACH_TR, COACH_WK, COACH_BG,
   GAME_PLANS, planAdvice, setGamePlan, planOddsShift, awards, streak, draftVerdict, fillRoster, scoutProspect, faMeet, faOffer, faCancel, faEndWave, faDecide, faUtility, PITCHES, interest: cached(interest), priorities, negStart, negOffer, counterTrade: cached(counterTrade), formOf, formLabel, perfTrend, setCoachDepth, lineupSpot, talkBar, cutReason, cutRestr, applyCuts, stanceOf, setStance, stanceAdvice: cached(stanceAdvice), sellCandidates: cached(sellCandidates), seasonGames, nflMatchups, updateConfidence, confLabel, lenFactor, resignPrice, setDepth, faPrice, faSuitors, cutCost, cutPlan: cutPlanC, teamNeeds: teamNeedsC, upgradeTargets, project: projectC, setExpectations: setExpectationsC, goalMet, winProbR,
   interestIn: interestInC, onBlock: onBlockC, marketBoard: marketBoardC, situations: cached(situations), valueRange: valueRangeC, gmOf, cached, findPackages: findPackagesC, whyNoMarket, talkWhy: cached(talkWhy), temperament, unpackBox, setFlex, canFlex, flexPen, FLEX, faBid, faOdds, faFloor, midseasonPrice, signMidseason, blockOf, toggleBlock, setBlockWant, blockOffers: cached(blockOffers), blockOffersFor: cached(blockOffersFor), proposeTrade: cached(proposeTrade), talkWith, talkMove: cached(talkMove), talkAssets: cached(talkAssets), talkEval, TALK_MOVES, winsDelta: cached(winsDelta), shopPlayer: shopPlayerC, buildPackage, genOffers: genOffersC, refreshOffers: refreshOffersC, acceptOffer, acceptPlan: cached(acceptPlan), applyCond, applyProt, condLabel, hasNTC, restructureInfo, restructure, salaryBack: cached(salaryBack), tradeDead, aiTradeWindow: n => cached(aiTradeWindow)(n), biddingWar: cached(biddingWar), attr, attrList, timelineFactor, captains, captainCandidates, setCaptain, isCaptain, leadership, optionList, optionPrice, decideOption, offerSense, moveUpPrice: cached(moveUpPrice), moveDownOffers: cached(moveDownOffers), draftDeal, pickTag, chartValue, draftSlotOf, matchup: cached(matchup), whyNoDeal: cached(whyNoDeal), unitRating, chemOf, chemLabel, chemEdge, chemTrade, seasonGoals, goalStatus, draftOffers: draftOffersC, assetValue, assetName, pickSlot, rosterLimit, stacked, teamList, roster, payroll, capSpace, depth, teamRating, market, playerValue, valueParts, needBoost, pickValue, pickLabel, nextDraftYear,
   evalTrade, doTrade, balanceTrade: balanceTradeC, record, simWeek, simTo, divisions, seeds, startPlayoffs, simPlayoffRound, inPlayoffs, userFinish,

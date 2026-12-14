@@ -2034,6 +2034,26 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
 .dailymeta { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 6px 0 10px; font-size: 13px; color: var(--muted); }
 .dailymeta b { color: var(--text, #fff); }
 .dailyscore { font-size: 30px; color: var(--gold, #f5c542); }
+.ptscard h3 { display: flex; flex-direction: column; gap: 2px; }
+.ptsbig { font-size: 34px; color: var(--gold, #f5c542); line-height: 1; }
+.ptslist { display: grid; gap: 2px; margin-bottom: 10px; }
+.ptslist > div { display: flex; justify-content: space-between; gap: 10px; padding: 5px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.ptslist > div:last-child { border-bottom: 0; }
+.ptslist b { color: var(--good, #3ddc84); }
+.runpts { display: flex; flex-direction: column; align-items: center; gap: 2px; margin-top: 14px; }
+.runpts b { font-size: 46px; line-height: 1; color: var(--gold, #f5c542); }
+.vscard { border-color: rgba(154,212,255,.45); }
+.vscard.won { border-color: rgba(61,220,132,.6); }
+.vscard.lost { border-color: rgba(255,107,107,.5); }
+.vscard h3, .vshero > div { display: flex; flex-direction: column; gap: 2px; }
+.vsgrid { display: grid; grid-template-columns: auto 1fr 1fr; gap: 6px 12px; align-items: baseline; margin-bottom: 10px; font-size: 14px; }
+.vshero { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; margin-bottom: 12px; }
+.vsres { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
+.vsres > div { display: flex; flex-direction: column; gap: 2px; padding: 10px; border-radius: 10px; background: var(--panel2); border: 1px solid var(--line); }
+.leadlinks { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 4px 0 2px; }
+.vsmini { padding: 12px 14px; }
+.vsline { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin-top: 4px; }
+.vsline b { font-size: 20px; }
 </style>
 </head>
 <body>

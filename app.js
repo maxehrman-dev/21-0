@@ -24,7 +24,7 @@ const oc = o => o >= 90 ? 'o90' : o >= 80 ? 'o80' : o >= 68 ? 'o70' : 'o0';
 const SAVE_KEY = '21-0-save-v1';
 const MODES = {standard: ['Standard', 'Any team.'], worst: ['Worst to first', 'Only the 8 worst rosters. Take one to 21-0.']};
 const MODE_TAGS = {daily: 'Daily challenge'};
-const modeTag = m => m === 'daily' && G && G.daily ? `<span class="tag gold">Daily · ${esc(G.daily.goalT)}</span>` : m && m !== 'standard' ? `<span class="tag warn">${(MODES[m] || [])[0] || MODE_TAGS[m] || m}</span>` : '';
+const modeTag = m => m === 'weekly' && G && G.weekly ? `<span class="tag gold">Weekly · ${esc(G.weekly.goalT)}</span>` : m === 'vs' && G && G.vs ? `<span class="tag gold">vs ${esc(G.vs.nm || 'a friend')} · beat ${G.vs.s}</span>` : m && m !== 'standard' && m !== 'daily' ? `<span class="tag warn">${(MODES[m] || [])[0] || MODE_TAGS[m] || m}</span>` : '';
 const RANK_LETTER = r => r <= 4 ? 'A' : r <= 12 ? 'B' : r <= 20 ? 'C' : r <= 26 ? 'D' : 'F';
 
 // Saving never happens on the tap. A change marks the game dirty; once you pause, the save is compressed and
@@ -622,9 +622,9 @@ function recordRun(final) {
     const P = G.playoffs[s];
     if (!P || !P.champ) continue;
     const f = E.userFinish(s), gm = E.goalMet(s);
-    seasons[s] = {w: f.w, l: f.l, rw: f.rw, rl: f.rl, label: f.label, champ: P.champ === G.user, perfect: !!f.perfect, po: f.label !== 'Missed playoffs', sb: P.champ === G.user || f.label === 'Lost in the Super Bowl', goal: gm ? gm.goal : '', met: gm ? !!gm.met : null};
+    seasons[s] = {pts: (E.seasonPoints(s) || {}).total || 0, w: f.w, l: f.l, rw: f.rw, rl: f.rl, label: f.label, champ: P.champ === G.user, perfect: !!f.perfect, po: f.label !== 'Missed playoffs', sb: P.champ === G.user || f.label === 'Lost in the Super Bowl', goal: gm ? gm.goal : '', met: gm ? !!gm.met : null};
   }
-  const run = Object.assign({}, prev, {team: G.user, startedAt: G.startedAt, updatedAt: Date.now(), startOvr: G.start ? G.start.ovr : G.startOvr, startRank: G.startRank || prev.startRank || null, seasons, trades: G.trades.length, goals: Object.values(G.goalsHit || {}).reduce((a, b) => a + b, 0), mode: G.mode || 'standard', fired: G.fired || null, extended: (G.extended || []).length});
+  const run = Object.assign({}, prev, {pts: Object.values(seasons).reduce((t, x) => t + (x.pts || 0), 0), tries: G.tryN || null, team: G.user, startedAt: G.startedAt, updatedAt: Date.now(), startOvr: G.start ? G.start.ovr : G.startOvr, startRank: G.startRank || prev.startRank || null, seasons, trades: G.trades.length, goals: Object.values(G.goalsHit || {}).reduce((a, b) => a + b, 0), mode: G.mode || 'standard', fired: G.fired || null, extended: (G.extended || []).length});
   if (final) {
     const R = E.rebuildReport();
     Object.assign(run, {done: true, score: R.score, grade: R.grade, style: R.style.name, endOvr: R.now.ovr});
@@ -643,8 +643,8 @@ function postLeaderboard() {
   if (!done.length) return;
   const T = careerTotals();
   const runs = done.slice(0, 5).map(r => ({team: r.team, score: r.score, grade: r.grade, mode: r.mode || 'standard', s26: r.seasons && r.seasons[2026] ? `${r.seasons[2026].w}-${r.seasons[2026].l}` : '', s27: r.seasons && r.seasons[2027] ? `${r.seasons[2027].w}-${r.seasons[2027].l}` : '', titles: Object.values(r.seasons || {}).filter(x => x.champ).length, perfect: Object.values(r.seasons || {}).some(x => x.perfect)}));
-  const dly = ((C.lb || []).find(x => x.id === C.uid) || {}).daily;
-  cloudWrite(`leaderboard/${C.uid}`, Object.assign({gmName: (C.gmName || '').slice(0, 40), best: done[0].score, titles: T.titles.length, perfect: T.perfect.length, runs, updatedAt: Date.now()}, dly ? {daily: dly} : {}));
+  const dly = ((C.lb || []).find(x => x.id === C.uid) || {}).weekly;
+  cloudWrite(`leaderboard/${C.uid}`, Object.assign({gmName: (C.gmName || '').slice(0, 40), best: done[0].score, titles: T.titles.length, perfect: T.perfect.length, runs, updatedAt: Date.now()}, dly ? {weekly: dly} : {}));
 }
 function subscribeLeaderboard() {
   if (!C.db || C.lbUnsub) return;
@@ -989,8 +989,10 @@ function renderOnboarding() {
       <span class="row nowrap">${i ? '<button class="btn ghost" data-act="onbBack">Back</button>' : '<button class="btn ghost" data-act="onbDone">Skip</button>'}<button class="btn go lg" data-act="${last ? 'onbDone' : 'onbNext'}">${last ? 'Pick a team' : 'Next'}</button></span></div>
   </div></section>`;
 }
-// ---------- the daily challenge ----------
-// one scenario a day, the same for everyone: a team, a twist and a goal, scored over a single season
+// ---------- the weekly challenge ----------
+// one scenario a week, the same for everyone: a team, a twist and a goal, played over two seasons (a trade deadline,
+// a full offseason and a second season). Score is the run score of those two seasons. Play it as often as you like:
+// your best counts, and fewer tries wins a tie.
 const CHALLENGES = [
   {id: 'leap', n: 'Make the leap', d: 'A team stuck in the middle. Get it into the playoffs.', band: [13, 20], goal: 'po', goalT: 'Make the playoffs'},
   {id: 'cap', n: 'Cap hell', d: 'Dead money leaves you $5M over the cap: every trade has to shed salary. Win anyway.', band: [5, 14], goal: 9, goalT: 'Win 9 games', setup: () => { G.dead[G.user] = (G.dead[G.user] || 0) + Math.max(0, E.capSpace(G.user) + 5); }},
@@ -1000,70 +1002,153 @@ const CHALLENGES = [
   {id: 'seat', n: 'Hot seat', d: 'The owner is out of patience. Make the playoffs or you are fired.', band: [15, 22], goal: 'po', goalT: 'Make the playoffs', setup: () => { G.conf = 22; G.mandate = {season: G.season, goal: 'Make the playoffs'}; }},
   {id: 'crown', n: 'Defend the crown', d: 'The best roster in football. Anything less than a title is a failure.', band: [1, 2], goal: 'sb', goalT: 'Win the Super Bowl'},
 ];
-const dayKey = (d = new Date()) => d.toISOString().slice(0, 10);
-const dailyHash = day => (str => { let x = 2166136261; for (const c of str) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; })('daily' + day);
-const dailyMeta = day => CHALLENGES[dailyHash(day) % CHALLENGES.length];
+// Monday of this week (UTC): the key every player shares
+const weekKey = (d = new Date()) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+const weekLabel = k => `Week of ${new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})}`;
+const WEEKLY_SEASONS = 2;
+const hashS = str => { let x = 2166136261; for (const c of str) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
+const weeklyMeta = wk => CHALLENGES[hashS('weekly' + wk) % CHALLENGES.length];
 // the opening rosters ranked best to worst; only worked out on the team picker, where no game is loaded in the engine
 let DAILY_RANK = null;
-function dailyFor(day) {
-  const h = dailyHash(day), C0 = dailyMeta(day);
+function weeklyFor(wk) {
+  const h = hashS('weekly' + wk), C0 = weeklyMeta(wk);
   if (!DAILY_RANK) { E.newGame(DATA, 'KC', 1); DAILY_RANK = Object.keys(DATA.teams).map(t => [t, E.teamRating(t).ovr]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]); }
   const band = DAILY_RANK.slice(C0.band[0] - 1, C0.band[1]);
-  return {day, ...C0, t: band[(h >>> 8) % band.length], seed: h || 1};
+  return {wk, ...C0, t: band[(h >>> 8) % band.length], seed: (h % 2000000000) || 1};
 }
-const dailyScore = (s, met) => { const f = E.userFinish(s), P = G.playoffs[s]; return f.rw * 10 + (f.w - f.rw) * 25 + (P && P.champ === G.user ? 40 : 0) + (met ? 60 : 0); };
+function weeklyCard() {
+  const W = weeklyFor(weekKey()), T = DATA.teams[W.t], me = triesAll()[`${W.t}:${W.seed}`];
+  return `<div class="card dailycard"><div class="cardh"><h3><span class="kicker">Weekly challenge · ${esc(weekLabel(W.wk))}</span>${esc(W.n)}</h3>${badge(W.t)}</div>
+    <p class="small">${esc(W.d)}</p>
+    <div class="dailymeta"><span>Team <b>${esc(T.name)}</b></span><span>Goal <b>${esc(W.goalT)}</b></span><span>Scored over <b>${WEEKLY_SEASONS} seasons</b></span></div>
+    <p class="small muted">Wins, playoff runs, titles and awards add up to points. Play as often as you like: your best run counts, and fewer tries wins a tie.</p>
+    ${me && me.best ? `<p class="small">Your best: <b class="gold num">${me.best.score}</b> on try ${me.best.tries} of ${me.n}</p>` : me ? `<p class="small muted">${me.n} tr${me.n === 1 ? 'y' : 'ies'} so far, no finished run yet.</p>` : ''}
+    <div class="row"><button class="btn ghost" data-act="weeklyBoard">Leaderboard</button><button class="btn go" data-act="weeklyStart">${me ? 'Try again' : 'Play this week'}</button></div></div>`;
+}
+// ---------- tries and situations ----------
+// a situation is a team and a starting seed: run it back and you get the same league, the same Week 1. Every start is a try.
+const TRY_KEY = '21-0-tries';
+function triesAll() { try { return JSON.parse(localStorage.getItem(TRY_KEY) || '{}'); } catch (e) { return {}; } }
+function triesSave(A) { try { localStorage.setItem(TRY_KEY, JSON.stringify(A)); } catch (e) { /* private mode */ } }
+function bumpTry(key) { const A = triesAll(), x = A[key] = A[key] || {n: 0, best: null}; x.n++; triesSave(A); return x.n; }
+function noteBest(key, score, tries, rec) {
+  const A = triesAll(), x = A[key] = A[key] || {n: tries, best: null};
+  const better = !x.best || score > x.best.score || (score === x.best.score && tries < x.best.tries);
+  if (better) { x.best = {score, tries, rec, at: Date.now()}; triesSave(A); }
+  return better;
+}
+// the run's score over its first n seasons
+const firstSeasons = n => E.runPoints(2026, 2026 + n - 1);
+const finishedN = () => E.runPoints(2026).n;
+// ---------- challenge a friend ----------
+// a link with your team, your starting seed, how many seasons you played, your score, your résumé and how many tries it took
+const b64 = o => btoa(unescape(encodeURIComponent(JSON.stringify(o)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+const unb64 = c => JSON.parse(decodeURIComponent(escape(atob(c.replace(/-/g, '+').replace(/_/g, '/')))));
+function vsPayload() {
+  const n = Math.min((G.vs && G.vs.n) || (G.weekly ? WEEKLY_SEASONS : 99), finishedN()), R = firstSeasons(n);
+  return {v: 1, t: G.user, sd: G.seed, n, s: R.total, per: R.seasons.map(x => x.total), rec: R.seasons.map(x => x.rec), lab: R.seasons.map(x => x.label), tr: G.tryN || 1, nm: (C.gmName || '').slice(0, 30), tw: G.twist || null, wk: G.weekly ? G.weekly.wk : null};
+}
+async function shareVs() {
+  if (!G.seed) { toast('This run started before challenges existed. Run it back once to make it shareable.'); return; }
+  const P = vsPayload(); if (!P.n) { toast('Finish a season first.'); return; }
+  const url = `https://${CARD_URL}/?c=${b64(P)}`;
+  const text = `I scored ${P.s} with the ${DATA.teams[P.t].nick} over ${P.n} season${P.n !== 1 ? 's' : ''} (${P.rec.join(', ')}) on try ${P.tr}. Same team, same start. Beat it in fewer tries.`;
+  try { if (navigator.share) { await navigator.share({title: '21-0 challenge', text, url}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  UI.share = `${text}\n${url}`;
+  const btn = document.createElement('button'); btn.dataset.act = 'copy'; btn.hidden = true; document.body.appendChild(btn); btn.click(); btn.remove();
+}
+// a challenge arriving in the link
+function readVsLink() {
+  try { const q = new URLSearchParams(location.search).get('c'); if (!q) return; const P = unb64(q); if (P && P.t && DATA.teams[P.t] && P.sd) UI.vsIn = P; history.replaceState(null, '', location.pathname); } catch (e) { /* a broken link: ignore it */ }
+}
+function vsInvite() {
+  const P = UI.vsIn; if (!P) return;
+  const T = DATA.teams[P.t], who = P.nm || 'A friend';
+  modal(`<div class="sheeth"><div><div class="kicker">Challenge</div><h3>${esc(who)} dares you</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="vshero">${badge(P.t)}<div><b>${esc(T.name)}</b><span class="small muted">Same league, same Week 1${P.tw ? `, ${esc((CHALLENGES.find(c => c.id === P.tw) || {}).n || '')}` : ''}. ${P.n} season${P.n !== 1 ? 's' : ''}.</span></div><b class="num dailyscore">${P.s}</b></div>
+    <div class="vsres">${P.rec.map((r, i) => `<div><span class="kicker">${2026 + i}</span><b class="num">${esc(r)}</b><span class="small muted">${esc(P.lab[i] || '')}</span><span class="small gold num">${P.per[i]} pts</span></div>`).join('')}</div>
+    <p class="small">It took ${esc(who)} <b>${P.tr} tr${P.tr === 1 ? 'y' : 'ies'}</b>. Beat ${P.s} in fewer. Run it back as often as you like: every restart is a try.</p>
+    ${hasSave() ? '<p class="small warn">Starting replaces your saved game.</p>' : ''}
+    <div class="row end"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn go" data-act="vsStart">Take the challenge</button></div>`, true);
+}
+// start a situation: a team, a seed and maybe a twist. Every start is a try.
+function startSituation(t, seed, twist) {
+  startGame(t, seed);
+  if (twist) { const C0 = CHALLENGES.find(c => c.id === twist); if (C0 && C0.setup) C0.setup(); G.twist = twist; E.refreshOffers(); }
+}
+function startVs(P) {
+  startSituation(P.t, P.sd, P.tw);
+  G.vs = P; G.mode = 'vs';
+}
+function startWeekly() {
+  const W = weeklyFor(weekKey());
+  startSituation(W.t, W.seed, W.id);
+  G.mode = 'weekly'; G.weekly = {wk: W.wk, id: W.id, n: W.n, goal: W.goal, goalT: W.goalT};
+}
+// run it back: same situation, same challenge, one more try
+function runBack() {
+  const t = G.user, seed = G.seed, tw = G.twist, vs = G.vs, wk = G.weekly, mode = G.mode;
+  startSituation(t, seed, tw);
+  if (vs) G.vs = vs; if (wk) G.weekly = wk; if (mode === 'vs' || mode === 'weekly') G.mode = mode;
+}
+// how you stack up: season by season against a friend, or your weekly score
+function vsRows(mine, P) {
+  return `<div class="vsgrid"><span></span><b>You</b><b>${esc(P.nm || 'Them')}</b>${Array.from({length: P.n}, (_, i) => { const m = mine.seasons[i]; return `<span class="kicker">${2026 + i}</span><span>${m ? `<b class="num">${m.total}</b> <span class="small muted">${esc(m.rec)}</span>` : '<span class="muted">-</span>'}</span><span><b class="num">${P.per[i]}</b> <span class="small muted">${esc(P.rec[i])}</span></span>`; }).join('')}
+    <span class="kicker">Total</span><b class="num gold">${mine.total}</b><b class="num">${P.s}</b><span class="kicker">Tries</span><b class="num">${G.tryN || 1}</b><b class="num">${P.tr}</b></div>`;
+}
+function challengeCard() {
+  if (!G) return '';
+  if (G.vs) {
+    const P = G.vs, mine = firstSeasons(P.n), done = mine.n >= P.n, who = esc(P.nm || 'your friend');
+    const win = mine.total > P.s || (mine.total === P.s && (G.tryN || 1) < P.tr);
+    const head = !done ? `vs ${who}: ${mine.n} of ${P.n} season${P.n !== 1 ? 's' : ''} played` : win ? `You beat ${who}` : `${who} still leads`;
+    if (!done && G.phase !== 'seasondone') return `<div class="card vscard vsmini"><span class="kicker">Challenge · try ${G.tryN || 1}</span><div class="vsline"><span>You <b class="num gold">${mine.total}</b></span><span>${who} <b class="num">${P.s}</b></span><span class="small muted">${mine.n} of ${P.n} seasons · ${who} took ${P.tr} tr${P.tr === 1 ? 'y' : 'ies'}</span></div></div>`;
+    return `<div class="card vscard ${done ? (win ? 'won' : 'lost') : ''}"><div class="cardh"><h3><span class="kicker">Challenge · try ${G.tryN || 1}</span>${head}</h3></div>${vsRows(mine, P)}
+      ${done ? `<p class="small">${win ? `${mine.total} to ${P.s}${G.tryN < P.tr ? `, in fewer tries (${G.tryN} vs ${P.tr})` : ''}. Send it back.` : `You need ${P.s - mine.total + 1} more. Run it back: same Week 1.`}</p>` : ''}
+      <div class="row">${done ? `<button class="btn ${win ? 'go' : ''}" data-act="vsShare">${win ? 'Send it back' : 'Share your score'}</button><button class="btn ${win ? '' : 'go'}" data-act="runback">Try again</button>` : ''}</div></div>`;
+  }
+  if (G.weekly) {
+    const W = G.weekly, R = firstSeasons(WEEKLY_SEASONS), done = R.n >= WEEKLY_SEASONS, key = G.sit;
+    let best = false;
+    if (done && !W.posted) {
+      W.posted = true; const last = R.seasons[R.n - 1];
+      best = noteBest(key, R.total, G.tryN || 1, R.seasons.map(x => x.rec).join(', '));
+      W.best = best;
+      if (best && C.db && C.uid) { const {id: _i, ...prev} = (C.lb || []).find(x => x.id === C.uid) || {}; cloudWrite(`leaderboard/${C.uid}`, Object.assign({}, prev, {gmName: (C.gmName || prev.gmName || '').slice(0, 40), weekly: {wk: W.wk, score: R.total, tries: G.tryN || 1, rec: R.seasons.map(x => x.rec).join(', '), t: G.user, goal: dailyMet(W, last.season)}, updatedAt: Date.now()})); }
+      persist();
+    }
+    const B = (triesAll()[key] || {}).best;
+    return `<div class="card dailycard"><div class="cardh"><h3><span class="kicker">Weekly challenge · ${esc(weekLabel(W.wk))} · try ${G.tryN || 1}</span>${esc(W.n)}</h3><b class="num dailyscore">${R.total}</b></div>
+      <p class="small">${done ? `Final: ${R.seasons.map(x => `${x.rec} (${x.total})`).join(', ')}.${W.best ? ' <b class="gold">Your best this week.</b>' : B ? ` Your best is ${B.score} (try ${B.tries}).` : ''}` : `${G.phase === 'seasondone' ? `Season ${R.n} of ${WEEKLY_SEASONS} done.` : `Season ${R.n + 1} of ${WEEKLY_SEASONS}.`} Goal: ${esc(W.goalT.toLowerCase())}.${R.n ? ` ${R.total} points so far.` : ''}`}</p>
+      <div class="row"><button class="btn ghost" data-act="weeklyBoard">Leaderboard</button>${done ? '<button class="btn" data-act="vsShare">Challenge a friend</button><button class="btn go" data-act="runback">Try again</button>' : ''}</div></div>`;
+  }
+  return '';
+}
 function dailyMet(D, s) {
   const f = E.userFinish(s), P = G.playoffs[s];
   if (D.goal === 'po') return f.label !== 'Missed playoffs';
   if (D.goal === 'sb') return !!(P && P.champ === G.user);
   return f.rw >= D.goal;
 }
-function dailyLocal() { try { return JSON.parse(localStorage.getItem('21-0-daily') || '{}'); } catch (e) { return {}; } }
-function dailyCard() {
-  const D = dailyFor(dayKey()), mine = dailyLocal()[D.day];
-  const T = DATA.teams[D.t];
-  return `<div class="card dailycard"><div class="cardh"><h3><span class="kicker">Daily challenge · ${esc(D.day)}</span>${esc(D.n)}</h3>${badge(D.t)}</div>
-    <p class="small">${esc(D.d)}</p>
-    <div class="dailymeta"><span>Team <b>${esc(T.name)}</b></span><span>Goal <b>${esc(D.goalT)}</b></span><span>One season</span></div>
-    ${mine ? `<p class="small">Your official score today: <b class="gold">${mine.score}</b> · ${esc(mine.rec)} · goal ${mine.met ? '<span class="good">met</span>' : '<span class="bad">missed</span>'}</p>` : ''}
-    <div class="row"><button class="btn ghost" data-act="dailyBoard">Today's leaderboard</button><button class="btn go" data-act="dailyStart">${mine ? 'Play again (unofficial)' : 'Play today'}</button></div></div>`;
+// the season's points, with what earned them
+function seasonScoreCard(s) {
+  const S = E.seasonPoints(s); if (!S) return '';
+  const R = E.runPoints(2026);
+  return `<div class="card ptscard"><div class="cardh"><h3><span class="kicker">${s} season score</span><b class="num ptsbig">${S.total}</b></h3>${R.n > 1 ? `<span class="small muted">Run total <b class="num">${R.total}</b> over ${R.n} seasons</span>` : ''}</div>
+    <div class="ptslist">${S.parts.map(x => `<div><span>${esc(x.label)}</span><b class="num">+${x.pts}</b></div>`).join('')}</div>
+    ${G.vs || G.weekly ? '' : '<div class="row"><button class="btn sm ghost" data-act="vsShare">Challenge a friend</button></div>'}</div>`;
 }
-function startDaily() {
-  const D = dailyFor(dayKey());
-  G = E.newGame(DATA, D.t, D.seed);
-  G.startedAt = Date.now(); G.mode = 'daily';
-  const o = E.teamRating(D.t).ovr; G.startRank = E.teamList().filter(x => E.teamRating(x).ovr > o).length + 1;
-  G.daily = {day: D.day, id: D.id, n: D.n, goal: D.goal, goalT: D.goalT, official: !dailyLocal()[D.day]};
-  if (D.setup) D.setup();
-  UI.give = []; UI.get = []; UI.cutSel = null; UI.found = null; UI.proj = null; UI.tab = 'home'; UI.tview = null;
-  E.refreshOffers();
-}
-// when the season ends: score it, keep the first try as the official one, and post it
-function dailyResult() {
-  const D = G.daily; if (!D || G.phase !== 'seasondone') return '';
-  const met = dailyMet(D, G.season), score = dailyScore(G.season, met), f = E.userFinish(G.season);
-  if (!D.done) {
-    D.done = {score, met};
-    if (D.official) {
-      const L = dailyLocal(); L[D.day] = {score, met, rec: `${f.w}-${f.l}`, t: G.user, id: D.id};
-      try { localStorage.setItem('21-0-daily', JSON.stringify(L)); } catch (e) { /* private mode */ }
-      if (C.db && C.uid) { const {id: _i, ...prev} = (C.lb || []).find(x => x.id === C.uid) || {}; cloudWrite(`leaderboard/${C.uid}`, Object.assign({}, prev, {gmName: (C.gmName || prev.gmName || '').slice(0, 40), daily: {day: D.day, score, met, rec: `${f.w}-${f.l}`, t: G.user}, updatedAt: Date.now()})); }
-    }
-    persist();
-  }
-  return `<div class="card dailycard"><div class="cardh"><h3><span class="kicker">Daily challenge · ${esc(D.day)}</span>${esc(D.n)}</h3><b class="num dailyscore">${score}</b></div>
-    <p class="small">${f.w}-${f.l}, ${esc(f.label.toLowerCase())}. Goal (${esc(D.goalT.toLowerCase())}): ${met ? '<b class="good">met</b>' : '<b class="bad">missed</b>'}.</p>
-    <p class="small muted">10 a regular-season win, 25 a playoff win, 40 for the title, 60 for the goal.${D.official ? ' This is your official score for today.' : ' A replay: your first try today is the one that counts.'}</p>
-    <div class="row"><button class="btn ghost" data-act="dailyBoard">Today's leaderboard</button></div></div>`;
-}
-function dailyBoard() {
-  const day = dayKey(), L = dailyLocal(), mine = L[day];
-  const rows = (C.lb || []).filter(x => x.daily && x.daily.day === day).sort((a, b) => b.daily.score - a.daily.score).slice(0, 25);
-  const hist = Object.entries(L).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 7);
-  modal(`<div class="sheeth"><div><div class="kicker">${esc(day)} · ${esc(dailyMeta(day).n)}</div><h3>Today's leaderboard</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    ${C.cloud === 'on' ? (rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Record</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num">${esc(x.daily.rec)}${x.daily.met ? ' <span class="good">✓</span>' : ''}</td><td class="num"><b>${x.daily.score}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet today. Be the first.</p>')
-      : '<p class="small muted">The shared leaderboard needs you signed in to claude.ai. Your own scores are kept on this device.</p>'}
-    <h4 class="sub">Your last week</h4>${hist.length ? hist.map(([d, r]) => `<div class="hofrow"><span>${esc(d)} <span class="small muted">${esc((CHALLENGES.find(c => c.id === r.id) || {}).n || '')} · ${esc(DATA.teams[r.t] ? DATA.teams[r.t].nick : r.t)} · ${esc(r.rec)}</span></span><b class="num ${r.met ? 'gold' : ''}">${r.score}</b></div>`).join('') : '<p class="small muted">No challenges played yet.</p>'}
+function weeklyBoard() {
+  // in a weekly run, use that run's week and situation; never work out the week's team mid-game (that reloads the engine)
+  const inRun = G && G.weekly, wk = inRun ? G.weekly.wk : weekKey();
+  const key = inRun ? G.sit : (DAILY_RANK || !G) ? (W => `${W.t}:${W.seed}`)(weeklyFor(wk)) : null;
+  const mine = (key && triesAll()[key]) || {};
+  const rows = (C.lb || []).filter(x => x.weekly && x.weekly.wk === wk).sort((a, b) => b.weekly.score - a.weekly.score || a.weekly.tries - b.weekly.tries).slice(0, 25);
+  modal(`<div class="sheeth"><div><div class="kicker">${esc(weekLabel(wk))} · ${esc(weeklyMeta(wk).n)}</div><h3>Weekly leaderboard</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <p class="small muted">Score over ${WEEKLY_SEASONS} seasons: 10 a win, 25 for the playoffs, 20 for the division, 25 a playoff win, 30 for the conference, 75 for the title, plus goals, awards and beating the projection. Best score counts; fewer tries breaks a tie.</p>
+    ${C.cloud === 'on' ? (rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Seasons</th><th>Tries</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num small">${esc(x.weekly.rec)}</td><td class="num">${x.weekly.tries}</td><td class="num"><b>${x.weekly.score}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet this week. Be the first.</p>')
+      : '<p class="small muted">The shared leaderboard needs you signed in to claude.ai. Your own best is kept on this device.</p>'}
+    ${mine.best ? `<p class="small">Your best: <b class="gold num">${mine.best.score}</b> (${esc(mine.best.rec)}) on try ${mine.best.tries} of ${mine.n}.</p>` : ''}
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
 function renderPicker() {
@@ -1082,10 +1167,10 @@ function renderPicker() {
   $('#app').innerHTML = `
   <section class="hero picker-hero"><div>
     <h1 class="display">Go 21-0.</h1>
-    <p class="lead">17-0, then four playoff wins. Pick a team. <button class="linkbtn" data-act="onbAgain">How it works</button> · <button class="linkbtn" data-act="modeSheet">${(UI.mode || 'standard') === 'standard' ? 'Try Worst to first' : 'Worst to first is on'}</button></p>
+    <p class="lead">17-0, then four playoff wins. Pick a team.</p><div class="leadlinks"><button class="linkbtn" data-act="onbAgain">How it works</button><button class="linkbtn" data-act="modeSheet">${(UI.mode || 'standard') === 'standard' ? 'Try Worst to first' : 'Worst to first is on'}</button></div>
     ${IN_APP ? '<p class="small muted inapp">Playing inside Instagram or TikTok? Your save stays in this app. To keep playing elsewhere, open this page in Safari or Chrome from the ··· menu first.</p>' : ''}
   </div>${hasSave() ? `<button class="btn go lg" data-act="resume">Resume saved game</button>` : ''}</section>
-  ${dailyCard()}
+  ${weeklyCard()}
   <div class="mobonly confseg">${seg('pconf', [['AFC', 'AFC'], ['NFC', 'NFC']], UI.pconf || 'AFC')}</div>
   <div class="pickwrap show-${UI.pconf || 'AFC'}">${order.map(d => `<div class="div-${d.slice(0, 3)}"><h2 class="divh">${d}</h2><div class="teams">${(divs[d] || []).sort((a, b) => b.ovr - a.ovr).map(r => { const c = coached[r.t]; return `
     <button class="tcard ${UI.mode === 'worst' && !worst8.has(r.t) ? 'locked' : ''}" data-act="pick" data-t="${r.t}" ${UI.mode === 'worst' && !worst8.has(r.t) ? 'disabled title="Worst to first: bottom 8 rosters only"' : ''}>${badge(r.t)}<div class="tmid"><div class="tn">${esc(DATA.teams[r.t].name)}</div>
@@ -1536,7 +1621,7 @@ function wireSheet() {
     <ul class="news">${(G.news || []).slice(0, 80).map(n => `<li>${esc(n)}</li>`).join('')}</ul><div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`);
 }
 const goalsCard = season => { const gs = E.goalStatus(season); return gs.length ? `<div class="card goalscard o2"><div class="cardh"><h3>Season goals</h3><span class="small muted">${gs.filter(x => x.done).length} of ${gs.length} done</span></div>${goalsList(season)}</div>` : ''; };
-const homeMain = (season, extra) => `<div class="homemain">${(nextGameCard() || '').replace('class="card nextgame"', 'class="card nextgame o1"')}${homeRows(season).replace('class="card slist"', 'class="card slist o2"')}${goalsCard(season)}${extra || ''}${(resultsStrip(season) || '').replace(/^<div class="card/, '<div class="card o4')}</div>`;
+const homeMain = (season, extra) => `<div class="homemain">${(G.vs || G.weekly) && G.phase !== 'seasondone' ? challengeCard() : ''}${(nextGameCard() || '').replace('class="card nextgame"', 'class="card nextgame o1"')}${homeRows(season).replace('class="card slist"', 'class="card slist o2"')}${goalsCard(season)}${extra || ''}${(resultsStrip(season) || '').replace(/^<div class="card/, '<div class="card o4')}</div>`;
 const userGameIn = (s, w) => (G.results[s] || []).find(g => !g.po && g.wk === w && (g.a === G.user || g.h === G.user));
 function playWeek() {
   const s = G.season, w = G.week + 1, mark = (G.injLog || []).length, wasDeadline = G.phase === 'deadline';
@@ -1748,13 +1833,13 @@ function sbHero(m) {
 function homeSeasonDone() {
   const f = E.userFinish(G.season), P = G.playoffs[G.season], gm = E.goalMet(G.season);
   const two = G.season === 2026;
-  return `${dailyResult()}<section class="hero"><div><div class="kicker">${G.season} final</div>
+  return `${challengeCard()}<section class="hero"><div><div class="kicker">${G.season} final</div>
     <h2>${f.w}-${f.l}. ${esc(f.label)}.</h2>
     <p class="lead">${f.perfect ? 'You did it. 21-0.' : `${esc(G.teams[P.champ].nick)} won it all.`}${gm ? ` Goal <b class="${gm.met ? 'gold' : 'bad'}">${gm.met ? 'met' : 'missed'}</b>.` : ''}</p>${verdictLine(G.season)}</div>
     <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button>${!needsReport() && !G.fired ? '<button class="btn" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run it</button>' : ''}</section>
   ${f.perfect ? `<div class="perfbanner"><b>21-0</b><span>The perfect season. Nobody has ever done it.</span><button class="btn go" data-act="relivePerfect">Relive it</button></div>` : ''}
   ${P.champ === G.user ? `<div class="champbanner"><span class="kicker">${esc(E.superBowlInfo(G.season).name)} champions · ${esc(E.superBowlInfo(G.season).city)}</span><b>${esc(G.teams[G.user].name)}</b><span class="small muted">${f.perfect ? 'And nobody beat them. 21-0.' : `${f.w}-${f.l}, ${G.season}`}</span></div>` : ''}
-  ${resultsStrip(G.season)}${E.goalStatus(G.season).length ? `<div class="card"><div class="cardh"><h3>Season goals</h3><span class="small muted">${E.goalStatus(G.season).filter(x => x.done).length} of 3</span></div>${goalsList(G.season)}</div>` : ''}${awardsCard(G.season)}
+  ${seasonScoreCard(G.season)}${resultsStrip(G.season)}${E.goalStatus(G.season).length ? `<div class="card"><div class="cardh"><h3>Season goals</h3><span class="small muted">${E.goalStatus(G.season).filter(x => x.done).length} of 3</span></div>${goalsList(G.season)}</div>` : ''}${awardsCard(G.season)}
   <details class="fold card" style="margin-top:14px" data-fold="bracket" ${foldOpen('bracket')}><summary>Playoff bracket</summary>${bracket()}</details>`;
 }
 function verdictLine(s) {
@@ -2992,7 +3077,7 @@ function homeFinal() {
     `2026: ${f26.w}-${f26.l}, ${f26.label}`,
     `2027: ${f27.w}-${f27.l}, ${f27.label}`,
     perfect ? 'PERFECT SEASON. 21-0.' : '',
-    `GM grade: ${R.grade} (${R.score}/100) · ${R.style.name}`,
+    `Run score: ${E.runPoints(2026).total}${G.tryN ? ` (try ${G.tryN})` : ''} · GM grade ${R.grade} · ${R.style.name}`,
     `Report card: ${R.cats.map(c => `${c.label} ${c.g}`).join(' · ')}`,
     'Can you do better?',
   ].filter(Boolean).join('\n');
@@ -3022,7 +3107,7 @@ function homeFinal() {
        : `<div class="move"><div class="kicker">Best draft pick</div><div class="muted">No draft picks on the roster.</div></div>`,
   ].join('');
 
-  return `<section style="padding:24px 0 14px"><div class="final">
+  return `${challengeCard()}<section style="padding:24px 0 14px"><div class="final">
     <div class="fgm"><button class="gmav${GM_PHOTO ? ' photo' : ''}" data-act="gmPhoto" aria-label="${GM_PHOTO ? 'Change your photo' : 'Add your photo'}"${gmPhotoCss()}>${GM_PHOTO ? '' : esc((C.gmName || 'GM').split(/\s+/).map(x => x[0]).join('').slice(0, 2).toUpperCase())}<span class="gmavcam">${GM_PHOTO ? 'Change' : '+ Photo'}</span></button>
       <div><div class="kicker">General manager</div><b class="fgmname">${esc(C.gmName || 'Your name here')}</b><span class="small muted">${esc(team.name)} · ${esc(R.style.name)}</span>${C.gmName ? '' : '<button class="linkbtn small" data-act="hiredCard">Add your name and photo</button>'}</div></div>
     <div class="kicker">${esc(team.name)} · Week 1 2026 to the end of 2027</div>
@@ -3032,6 +3117,7 @@ function homeFinal() {
       <div class="fside"><div class="small muted">You built</div><div class="fovr num ${oc(R.now.ovr)}">${R.now.ovr}</div><div class="small muted">#${R.rank} of 32</div></div>
       ${ring}
     </div>
+    ${(() => { const RP = E.runPoints(2026); return `<div class="runpts"><span class="kicker">Run score</span><b class="num">${RP.total}</b><span class="small muted">${RP.seasons.map(x => `${x.season}: ${x.total}`).join(' · ')}${G.tryN ? ` · try ${G.tryN}` : ''}</span></div>`; })()}
     <h2 style="margin-top:12px">${esc(headline)}</h2>
     <p class="lead" style="margin:6px auto 0">${perfect ? 'Twenty-one games, zero losses. ' : ''}<b style="color:var(--chalk)">${esc(R.style.name)}.</b> ${esc(R.style.line)}</p>
     <div class="row" style="justify-content:center;gap:34px;margin-top:16px">
@@ -3040,8 +3126,8 @@ function homeFinal() {
     </div>
     ${finalHighlights()}
     ${prev ? `<p class="small" style="margin:14px 0 0;color:${beat ? 'var(--good)' : 'var(--muted)'}">${beat ? `New personal best with the ${esc(team.nick)}. Your old best was ${prev.grade} (${prev.score}).` : `Your best with the ${esc(team.nick)} is still ${prev.grade} (${prev.score}), ${esc(prev.rec)} in 2027.`}</p>` : ''}
-    <div class="dare">Can you do better? Run it back with the same Week 1 roster, or take over a worse team.</div>
-    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn go" data-act="share" data-k="final">Share my card</button>${G.fired ? '<span class="tag bad">Fired</span>' : `<button class="btn" data-act="keepGoing">Keep going: ${G.season + 1}</button>`}<button class="btn" data-act="runback">Run it back</button><button class="btn ghost" data-act="newgame">New team</button></div>
+    <div class="dare">Can you do better? Run it back from the same Week 1, or dare a friend to beat your score in fewer tries.</div>
+    <div class="row" style="justify-content:center;margin-top:12px"><button class="btn go" data-act="vsShare">Challenge a friend</button><button class="btn" data-act="share" data-k="final">Share my card</button>${G.fired ? '<span class="tag bad">Fired</span>' : `<button class="btn" data-act="keepGoing">Keep going: ${G.season + 1}</button>`}<button class="btn" data-act="runback">Run it back</button><button class="btn ghost" data-act="newgame">New team</button></div>
   </div></section>
 
   ${[2026, 2027].map(s => E.goalMet(s)).some(Boolean) ? `<div class="grid g2" style="margin-bottom:14px">${[2026, 2027].map(s => { const g = E.goalMet(s); return g ? `<div class="card goalcard"><div class="kicker">${s} front office goal</div><b>${esc(g.goal)}</b><div class="row"><span class="tag ${g.met ? 'good' : 'bad'}">${g.met ? 'Met' : 'Missed'}</span><span class="small muted">${plu(g.wins, 'win')} vs ${g.proj} projected</span></div></div>` : ''; }).join('')}</div>` : ''}
@@ -4116,9 +4202,10 @@ function autoOffseason() {
   UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0);
   toast('Your staff ran the offseason. Here is how it went.');
 }
-function startGame(t) {
-  G = E.newGame(DATA, t);
-  G.startedAt = Date.now();
+function startGame(t, seed) {
+  seed = seed || (Date.now() % 2000000000) || 1;
+  G = E.newGame(DATA, t, seed);
+  G.startedAt = Date.now(); G.seed = seed; G.sit = `${t}:${seed}`; G.tryN = bumpTry(G.sit);
   const o = E.teamRating(t).ovr;
   G.startRank = E.teamList().filter(x => E.teamRating(x).ovr > o).length + 1;
   G.mode = UI.mode === 'worst' ? 'worst' : 'standard';
@@ -4194,7 +4281,7 @@ document.addEventListener('click', e => {
       return;
     }
     case 'confirmPick': { startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } persist(); render(); hiredSheet(!seen); return; }
-    case 'runback': { const t = G.user; startGame(t); toast(`Back to Week 1 with the ${DATA.teams[t].nick}.`); window.scrollTo(0, 0); break; }
+    case 'runback': { const t = G.user; runBack(); toast(`Back to Week 1 with the ${DATA.teams[t].nick}. Try ${G.tryN}.`); window.scrollTo(0, 0); break; }
     case 'resume': readSave().then(str => {
         if (!str) { toast('Could not load the save.'); return; }
         try { G = E.load(str); E.attachData(DATA); if (!G.start) G.start = E.snapshotFromData(DATA, G.user); G.offers = G.offers || []; if (!G.startedAt) G.startedAt = Date.now(); if (G.playoffs[2026] && G.playoffs[2026].champ) recordRun(G.phase === 'final'); } catch (err) { toast('Could not load the save.'); return; }
@@ -4208,8 +4295,10 @@ document.addEventListener('click', e => {
     case 'hofSheet': hofSheet(); return;
     case 'bannerWall': bannerWall(); return;
     case 'gmSheet': gmSheet(); return;
-    case 'dailyBoard': dailyBoard(); return;
-    case 'dailyStart': { if (hasSave() && G && !G.daily && !confirm('Start today\'s challenge? Your saved game will be replaced.')) return; startDaily(); persist(); render(); window.scrollTo(0, 0); toast(`${G.daily.n}: ${G.daily.goalT.toLowerCase()}.`); return; }
+    case 'weeklyBoard': weeklyBoard(); return;
+    case 'weeklyStart': { if (hasSave() && G && !G.weekly && !confirm('Start this week\'s challenge? Your saved game will be replaced.')) return; closeModal(); startWeekly(); persist(); render(); window.scrollTo(0, 0); toast(`${G.weekly.n}: try ${G.tryN}.`); return; }
+    case 'vsShare': shareVs(); return;
+    case 'vsStart': { const P = UI.vsIn; if (!P) return; UI.vsIn = null; closeModal(); startVs(P); persist(); render(); window.scrollTo(0, 0); toast(`Beat ${P.s}. Try ${G.tryN}.`); return; }
     case 'tagIt': { const r = E.tagPlayer(id, el.dataset.k); toast(r.msg); if (r.ok) { persist(); render(); } return; }
     case 'previewSheet': previewSheet(); return;
     case 'pressSheet': pressSheet(); return;
@@ -4632,9 +4721,11 @@ loadLocalCareer();
 Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
   .then(([d, h]) => {
     DATA = d; HEADS = h;
+    readVsLink();
     if (hasSave()) { const b = document.createElement('button'); b.dataset.act = 'resume'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }
     else render();
     connectCareer();
+    if (UI.vsIn) setTimeout(vsInvite, 400);
   })
   .catch(() => { $('#app').innerHTML = '<p>Could not load the rosters. Reload the page to try again.</p>'; });
 })();
