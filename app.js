@@ -2244,10 +2244,10 @@ function slotChip(d, pos, i, needs) {
   const n = needs.find(x => x.pos === pos);
   const lab = E.STARTERS[pos] > 1 ? pos + (i + 1) : pos;
   if (!p) return `<button class="slot empty" data-act="depthPos" data-pos="${pos}"><span class="slab">${lab}</span><span class="sname">Empty</span></button>`;
-  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span><span class="sname">${esc(lastName(p.n))}${cPatch(p)}${trendOf(p, 1)}</span>${(() => { const r = E.roleOf(p); return r && r.k !== 'Starter' ? `<span class="role srole ${r.t}">${esc(r.k)}</span>` : ''; })()}<span class="slab">${lab}</span></button>`;
+  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span><span class="sname">${esc(lastName(p.n))}${cPatch(p)}${trendOf(p, 1)}</span>${(() => { const r = E.roleOf(p); return r ? `<span class="role srole ${r.t}">${esc(r.k)}</span>` : ''; })()}<span class="slab">${lab}</span></button>`;
 }
 // a role chip only when it says more than 'starter'
-const roleChip = p => { const r = E.roleOf(p); return r && r.k !== 'Starter' ? `<span class="role ${r.t}">${esc(r.k)}</span>` : ''; };
+const roleChip = p => { const r = E.roleOf(p); return r ? `<span class="role ${r.t}">${esc(r.k)}</span>` : ''; };
 function lineupView() {
   const d = E.depth(G.user), needs = E.teamNeeds(), tr = E.teamRating(G.user);
   const field = (title, rows, sub) => `<div class="card fieldcard"><div class="cardh"><h3>${title}</h3><span class="tag">${sub}</span></div>
@@ -2397,7 +2397,7 @@ function wantPicker(act, want) {
 // what a player's tags mean: role, personality, fan standing, Hall of Fame case
 function tagInfo(p) {
   const out = [], r = p.tm && !p.lo ? E.roleOf(p) : null, fx = r && E.ROLE_FX[r.k];
-  if (r && fx && r.k !== 'Starter') out.push({k: r.k, t: r.t, d: fx.d, v: fx.v});
+  if (r && fx) out.push({k: r.k, t: r.t, d: fx.d, v: fx.v});
   const pk = E.personaOf(p), pd = pk && E.PERSONALITY[pk];
   if (pd) out.push({k: pk, t: pd.t, d: pd.d});
   if (E.fanFavorite(p)) out.push({k: 'Fan favorite', t: 'gold', d: p.tm === G.user ? 'The crowd loves him. Trading or cutting him costs you fans.' : `A ${G.teams[p.tm].nick} fan favorite: their fans will not like losing him.`});
@@ -2568,7 +2568,7 @@ function talkSheet(P, typing) {
   let body = '';
   const d = T.deal || {give: [], get: []};
   const xs = (ids, k) => assetGroupX(ids, id => ids.length > 1 && !over ? `data-act="talkMove" data-k="${k}" data-id="${id}"` : '');
-  const table = d.get.length ? `<div class="calldeal"><div class="bubt">On the table</div><div class="cdcols"><div><div class="lbl">You send</div>${xs(d.give, 'remove')}</div><div><div class="lbl">You get</div>${xs(d.get, 'drop')}</div></div></div>` : '';
+  const table = d.get.length ? `<div class="calldeal"><div class="bubt">On the table</div><div class="cdcols${d.give.length + d.get.length > 4 ? ' many' : ''}"><div><div class="lbl">You send</div>${xs(d.give, 'remove')}</div><div><div class="lbl">You get</div>${xs(d.get, 'drop')}</div></div></div>` : '';
   if (!typing && !over && last && !last.me) {
     const M = E.TALK_MOVES;
     const chip = k => `<button class="talkchip3" data-act="talkMove" data-k="${k}"><b>${esc(M[k])}</b>${TALK_HINT[k] ? `<span>${esc(TALK_HINT[k])}</span>` : ''}</button>`;
@@ -2788,16 +2788,16 @@ function tradeBuilder(others, S, draftOffers) {
   <div class="dealdock card deskonly-grid"><div class="dock-sides"><div><div class="lbl">You send${UI.give.length ? ' <button class="linkbtn small" data-act="clearGive">Clear</button>' : ''}</div>${dockSide(UI.give, 'give')}</div><div><div class="lbl">You get${UI.get.length ? ' <button class="linkbtn small" data-act="clearGet">Clear</button>' : ''}</div>${dockSide(UI.get, 'get')}</div></div>
     <div class="dock-right"><b class="dmood ${dState} ${UI.lastMood !== mood ? 'flash' : ''}">${esc(mood)}</b>${(() => { UI.lastMood = mood; return ''; })()}${ready ? `<span class="small muted">For your team: <b class="${E.winsDelta(G.user, UI.get, UI.give) >= .05 ? 'good' : E.winsDelta(G.user, UI.get, UI.give) <= -.05 ? 'bad' : ''}">${winsTxt(E.winsDelta(G.user, UI.get, UI.give))}</b> a season${(() => { const ch = E.chemTrade(UI.give, UI.get).d; return ch ? ` · locker room <b class="${ch > 0 ? 'good' : 'bad'}">${ch > 0 ? '+' : ''}${ch}</b>` : ''; })()}</span>` : ''}${ready ? `<div class="meter ${ev.ok ? 'yes' : ev.ratio >= .85 ? 'close' : ''}" role="meter" aria-valuemin="0" aria-valuemax="125" aria-valuenow="${Math.round(Math.min(1.25, ev.ratio) * 100)}" aria-label="How they feel"><i style="width:${Math.min(100, ev.ratio * 80)}%"></i></div>` : ''}
       ${ready ? contractLines(ev) : ''}${ready ? coachLine(E.coachTake(UI.give, UI.get)) : ''}
-      <div class="row nowrap">${ready && E.salaryBack(P, UI.give, UI.get) ? `<button class="btn" data-act="takeSalary">Take back salary</button>` : ''}${UI.give.length && !UI.get.length ? '<button class="btn" data-act="theirOffer">What would you give?</button>' : `<button class="btn" data-act="balance" ${UI.get.length ? '' : 'disabled'}>Ask what they want</button>`}<button class="btn go" data-act="callTeam" ${ready ? '' : 'disabled'}>Make the call</button></div></div></div>`;
+      <div class="row nowrap">${ready && E.salaryBackSet(P, UI.give, UI.get) ? `<button class="btn" data-act="takeSalary">Take back salary</button>` : ''}${UI.give.length && !UI.get.length ? '<button class="btn" data-act="theirOffer">What would you give?</button>' : `<button class="btn" data-act="balance" ${UI.get.length ? '' : 'disabled'}>Ask what they want</button>`}<button class="btn go" data-act="callTeam" ${ready ? '' : 'disabled'}>Make the call</button></div></div></div>`;
 }
 // Build a trade starts here: every team, with how much they want your players, so you can pick a partner that fits
 function teamGrid(others, S) {
-  const rows = others.map(t => ({t, wants: E.interestIn(t, 8).length, s: S[t]})).filter(x => !UI.tgFilter || UI.tgFilter === 'all' || (UI.tgFilter === 'sell' ? /Seller|Rebuilding/.test(x.s.status) : /Contender|Bubble/.test(x.s.status)))
+  const rows = others.map(t => { const I = E.interestIn(t, 40); return {t, wants: I.length, top: I[0] && I[0].p, s: S[t]}; }).filter(x => !UI.tgFilter || UI.tgFilter === 'all' || (UI.tgFilter === 'sell' ? /Seller|Rebuilding/.test(x.s.status) : /Contender|Bubble/.test(x.s.status)))
     .sort((a, b) => b.wants - a.wants || a.t.localeCompare(b.t));
   const me = (E.situations() || {})[G.user], meant = {Contender: 'Teams expect you to buy: they ask more for veterans and value your picks less.', Bubble: 'You could go either way. Teams will deal on both sides.', Seller: 'Teams expect you to sell: contenders will call about your veterans.', Rebuilding: 'Teams expect you to sell: they offer picks and young players, and veteran free agents are harder to sell on winning.'};
   const dirLine = me ? `<div class="mydir"><span class="tag ${/Seller|Rebuilding/.test(me.status) ? 'warn' : me.status === 'Contender' ? 'good' : ''}">League sees you as: ${esc(me.status)}</span><span class="small muted">${me.why ? esc(me.why) + ' ' : ''}${esc(meant[me.status] || '')}</span></div>` : '';
   return `<div class="card"><div class="cardh"><h3>Call a team</h3>${seg('tgFilter', [['all', 'All'], ['buy', 'Buying'], ['sell', 'Selling']], UI.tgFilter || 'all')}</div>${dirLine}
-    <div class="teamgrid">${rows.map(({t, wants, s}) => `<button class="tgtile" data-act="tPartner" data-t="${t}">${badge(t)}<span class="tgmain"><b>${esc(G.teams[t].nick)}</b><span class="small muted">${rec(t)} · ${s.status}</span></span><span class="tgright">${wants ? `<span class="tag gold">Wants ${wants}</span>` : ''}<span class="small muted">${money(E.capSpace(t))} room</span></span></button>`).join('')}</div></div>`;
+    <div class="teamgrid">${rows.map(({t, wants, top, s}) => `<button class="tgtile" data-act="tPartner" data-t="${t}">${badge(t)}<span class="tgmain"><b>${esc(G.teams[t].nick)}</b><span class="small muted">${rec(t)} · ${s.status}</span></span><span class="tgright">${top ? `<span class="tag gold">Wants ${esc(lastName(top.n))}${wants > 1 ? ` +${wants - 1}` : ''}</span>` : ''}<span class="small muted">${money(E.capSpace(t))} room</span></span></button>`).join('')}</div></div>`;
 }
 // The contract side of a deal, in plain lines
 function contractLines(ev) {
@@ -4304,7 +4304,7 @@ document.addEventListener('click', e => {
     case 'pressSheet': pressSheet(); return;
     case 'pressAns': { const fx = E.answerPress(+el.dataset.k); persist(); closeModal(); render(); if (fx) toast([fx.chem ? `Locker room ${fx.chem > 0 ? '+' : ''}${fx.chem}` : '', fx.conf ? `Owner ${fx.conf > 0 ? '+' : ''}${fx.conf}` : '', fx.fans ? `Fans ${fx.fans > 0 ? '+' : ''}${fx.fans}` : ''].filter(Boolean).join(' · ') || 'Noted.'); return; }
     case 'goalsSheet': goalsSheet(); return;
-    case 'takeSalary': { const sid = E.salaryBack(UI.partner, UI.give, UI.get); if (sid) { UI.get.push(sid); toast(`Added ${G.players[sid].n}: his salary fixes their cap.`); } break; }
+    case 'takeSalary': { const L = E.salaryBackSet(UI.partner, UI.give, UI.get); if (L) { UI.get.push(...L); toast(`Added ${L.map(id => G.players[id].n).join(' and ')}: ${L.length > 1 ? 'their salaries fix' : 'his salary fixes'} their cap.`); } break; }
     case 'coachPlan': coachSheet(id); return;
     case 'setPlan': setPlanDone(id, el.dataset.k); return;
     case 'restructure': { const r = E.restructure(id); if (r) { persist(); render(); openPlayer(id); toast(`${money(r.save)} of cap room now.`); } return; }
