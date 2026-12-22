@@ -141,11 +141,22 @@ function vban(kind, title, sub) {
   return `<div class="vban ${kind}" role="status" aria-live="assertive"><span class="vbico" aria-hidden="true"><svg viewBox="0 0 24 24">${VB_ICON[kind] || VB_ICON.info}</svg></span><div><b>${esc(title)}</b>${sub ? `<span>${esc(sub)}</span>` : ''}</div></div>`;
 }
 const cPatch = p => p && p.tm === G.user && E.isCaptain(p.id) ? '<span class="cpatch" title="Captain">C</span>' : '';
+// The styles that fit a player, best first, from his real numbers and the seasons finished in this save (rules in tags.js)
+const stylesOf = p => TAGS.styles(p, Object.keys(G.stats || {}).map(Number).filter(y => y < G.season || (y === G.season && !['preseason', 'season', 'deadline'].includes(G.phase))).sort((a, b) => b - a).map(y => (G.stats[y] || {})[p.id]));
+// his standing on the team; an unrevealed rookie only gets the word, so nothing leaks before camp
+const standing = p => !p.tm || p.lo ? null : inCamp(p) ? {k: 'Rookie', t: ''} : E.roleOf(p);
+// orange is kept for a real weakness, so an aging starter's strength is not painted as a warning
+const styleTone = (s, r, p) => s.bad ? 'warn' : r.t === 'warn' ? (p.ovr >= 76 ? 'good' : '') : r.t;
+// What he is as a player comes first, colored by how good he is. Where he stands on the team follows when there is room.
+function tagChips(p, cls) {
+  const r = standing(p); if (!r) return '';
+  const s = stylesOf(p)[0], c = cls ? ' ' + cls : '';
+  return s ? `<span class="role ${styleTone(s, r, p)}${c}" title="${esc(s.d)}">${esc(s.k)}</span>${cls ? '' : `<span class="role stand">${esc(r.k)}</span>`}` : `<span class="role ${r.t}${c}">${esc(r.k)}</span>`;
+}
 function pRow(p, extra) {
   const deal = p.tm === 'FA' ? '' : ` · ${money(p.cap)} thru ${p.end}`;
   const plan = p.tm === G.user && G.plans ? planLabel(p) : '';
-  const ro = p.tm && !p.lo ? E.roleOf(p) : null;
-  return `<div class="prow">${face(p, 'sm')}<div class="pmain"><div class="pn">${pname(p)}${cPatch(p)}${ro ? `<span class="role ${ro.t}">${esc(ro.k)}</span>` : ''}${p.tm !== G.user ? fitTag(p) : ''}</div><div class="psub">${p.pos} · ${Math.floor(p.age)}${deal}${extra ? ' · ' + extra : ''}${plan ? ` · <span class="gold">${esc(plan)}</span>` : ''}</div></div>${ovrBadge(p)}</div>`;
+  return `<div class="prow">${face(p, 'sm')}<div class="pmain"><div class="pn">${pname(p)}${cPatch(p)}${tagChips(p)}${p.tm !== G.user ? fitTag(p) : ''}</div><div class="psub">${p.pos} · ${Math.floor(p.age)}${deal}${extra ? ' · ' + extra : ''}${plan ? ` · <span class="gold">${esc(plan)}</span>` : ''}</div></div>${ovrBadge(p)}</div>`;
 }
 // One side of a counter, compared with what you offered: what they kept, added, and took out
 function diffSide(ids, base) {
@@ -2866,10 +2877,10 @@ function slotChip(d, pos, i, needs) {
   const n = needs.find(x => x.pos === pos);
   const lab = E.STARTERS[pos] > 1 ? pos + (i + 1) : pos;
   if (!p) return `<button class="slot empty" data-act="depthPos" data-pos="${pos}"><span class="slab">${lab}</span><span class="sname">Empty</span></button>`;
-  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span><span class="sname">${esc(lastName(p.n))}${cPatch(p)}${trendOf(p, 1)}</span>${(() => { const r = E.roleOf(p); return r ? `<span class="role srole ${r.t}">${esc(r.k)}</span>` : ''; })()}<span class="slab">${lab}</span></button>`;
+  return `<button class="slot ${n && n.level === 'High' ? 'weak' : ''}" data-act="depthPos" data-pos="${pos}" aria-label="${lab}: ${esc(p.n)}, ${ovrNum(p)} overall">${face(p)}<span class="sovr ${inCamp(p) ? 'proj' : oc(p.ovr)}">${inCamp(p) ? '?' : p.ovr}</span><span class="sname">${esc(lastName(p.n))}${cPatch(p)}${trendOf(p, 1)}</span>${tagChips(p, 'srole')}<span class="slab">${lab}</span></button>`;
 }
 // a role chip only when it says more than 'starter'
-const roleChip = p => { const r = E.roleOf(p); return r ? `<span class="role ${r.t}">${esc(r.k)}</span>` : ''; };
+const roleChip = p => tagChips(p);
 function lineupView() {
   const d = E.depth(G.user), needs = E.teamNeeds(), tr = E.teamRating(G.user);
   const field = (title, rows, sub) => `<div class="card fieldcard"><div class="cardh"><h3>${title}</h3><span class="tag">${sub}</span></div>
@@ -3016,9 +3027,10 @@ const WANTS = [['any', 'Either'], ['picks', 'Picks'], ['players', 'Players']];
 function wantPicker(act, want) {
   return `<div class="wantrow"><span class="small muted">What you want back</span><div class="seg" role="group">${WANTS.map(([k, l]) => `<button class="${k === want ? 'on' : ''}" data-act="${act}" data-k="${k}" aria-pressed="${k === want}">${l}</button>`).join('')}</div></div>`;
 }
-// what a player's tags mean: role, personality, fan standing, Hall of Fame case
+// what a player's tags mean: playing style with the numbers behind it, role, personality, fan standing, Hall of Fame case
 function tagInfo(p) {
-  const out = [], r = p.tm && !p.lo ? E.roleOf(p) : null, fx = r && E.ROLE_FX[r.k];
+  const out = [], r = standing(p), fx = r && E.ROLE_FX[r.k];
+  if (r) stylesOf(p).slice(0, 2).forEach(x => out.push({k: x.k, t: styleTone(x, r, p), d: x.d}));
   if (r && fx) out.push({k: r.k, t: r.t, d: fx.d, v: fx.v});
   const pk = E.personaOf(p), pd = pk && E.PERSONALITY[pk];
   if (pd) out.push({k: pk, t: pd.t, d: pd.d});

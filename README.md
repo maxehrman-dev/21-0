@@ -66,6 +66,7 @@
 - **Game plans that matter.** Before every game pick how to attack (balanced, air it out, quick game, pound the rock) and how to defend (balanced, bring pressure, drop into coverage, stack the box). Your coach suggests one from the matchup and shows the odds of each; the other coach picks his own. Plans counter each other, coaches adjust at halftime, and the next week starts from a fresh suggestion unless you lock yours.
 - **Coaches.** Every team has a head coach and two coordinators. The offensive and defensive schemes decide which players fit, shown as Great, Good or Poor fit on player cards and free agents. Hiring is one tap in the offseason, with the expected wins each candidate adds. AI teams fire coaches midseason and on Black Monday, promote hot coordinators and bring their own schemes.
 - **Offseason review.** After the draft, before camp: your grade, how the roster moved, your draft class against the board, who came and went, your coaches and what changed around the league.
+- **Tags that fit the player.** Every tag comes from his own numbers: a sack artist, a road grader, a gunslinger. Open his card to see the stats behind it, a second strength if he has one, and where he stands on the team. Tags follow what he does in your seasons.
 - **Trend chips.** A player who is heating up or cooling off shows ▲ or ▼ with the change next to his name everywhere, so you never have to open his card to see it.
 - **Your GM photo.** Add any selfie and it becomes a studio-style headshot for the HIRED card you get when you take a job, your résumé and its share card. It stays on your device.
 - **Worst to first:** an optional mode limited to the 8 worst rosters.
@@ -123,6 +124,7 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `app.js` | Interface |
 | `challenges.js` | Daily and weekly challenges: scenarios, the rotation, stars and scoring |
 | `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
+| `tags.js` | Player style tags (Deep threat, Run stuffer...) picked from each player's real numbers. Display only |
 | `daily-worker.js` | Plays the daily hands-off in the background for the score to beat |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |

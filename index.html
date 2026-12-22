@@ -2165,6 +2165,9 @@ button.linkrow { flex: 1; min-width: 0; padding: 0; border: 0; background: none;
 .planwhy { flex-basis: 100%; margin: 0; }
 @media (max-width: 480px) { body.ingame .hteam .hmeta .tnick { display: none; } .revk .kpi { padding: 10px 8px; } .revk .kpi > b { font-size: 19px; white-space: nowrap; overflow: visible; } }
 @media (max-width: 760px) { .keeprow > .prow { flex: 1 1 100%; } .keeprow > .togbtn, .keeprow > .tag { margin-left: auto; } }
+.role.stand { background: none; box-shadow: inset 0 0 0 1px var(--line2); color: var(--muted); }
+@media (max-width: 760px) { .role.stand { display: none; } }
+.slot .srole { max-width: 100%; box-sizing: border-box; padding: 1px 4px; font-size: 9.5px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; }
 </style>
 </head>
 <body>
@@ -2176,6 +2179,7 @@ button.linkrow { flex: 1; min-width: 0; padding: 0; border: 0; background: none;
 <script src="engine.js"></script>
 <script src="challenges.js"></script>
 <script src="fun.js"></script>
+<script src="tags.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
