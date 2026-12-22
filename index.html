@@ -2141,6 +2141,30 @@ body.ingame header#hdr nav.tabs > button.sidenext { height: auto !important; min
 @media (max-width: 480px) { body.ingame .hswitch { font-size: 0; gap: 0; padding: 0 5px; min-width: 30px; justify-content: center; } }
 .calm .hm, .calm .tm-g, .calm .flipcard, .calm .pips i, .calm .prow.flipin, .calm .boom { animation: none; }
 @media (prefers-reduced-motion: reduce) { .hm, .tm-g, .flipcard, .pips i.nx, .prow.flipin, .boom, .reel-combo { animation: none !important; } }
+
+button.linkrow { flex: 1; min-width: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+/* playing on, and the plans your staff fills in */
+.speeds { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: flex-end; }
+.speeds p { flex-basis: 100%; margin: 0; text-align: right; }
+.tog { display: inline-block; position: relative; flex: none; width: 40px; height: 24px; border-radius: 12px; background: var(--line2); transition: background .16s; }
+.tog::after { content: ''; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; transition: transform .16s; }
+.tog.on { background: var(--good); } .tog.on::after { transform: translateX(16px); }
+.togbtn { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 8px 4px 12px; border: 1px solid var(--line2); border-radius: 12px; background: var(--panel2); color: var(--muted); font: inherit; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; cursor: pointer; }
+.togbtn.on { color: var(--chalk); border-color: rgba(63,192,127,.5); }
+.stoprow { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--line); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.stoprow > span { display: flex; flex-direction: column; gap: 2px; }
+.planbar { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 14px; border-color: rgba(63,192,127,.4); }
+.planbar.over { border-color: rgba(239,91,81,.55); }
+.planbar .rwtxt { flex: 1 1 220px; display: flex; flex-direction: column; gap: 3px; }
+.faplan, .fares { margin-bottom: 14px; }
+.planrow .linkrow { flex: 1; min-width: 0; } .planrow .pmain { display: flex; flex-direction: column; text-align: left; }
+.mkth { margin: 18px 0 8px; }
+.cpres { margin: 10px 0; } .cpfix { flex-wrap: wrap; } .cpstops { display: block; margin: 12px auto 0; }
+.sharebtn { width: 100%; margin-bottom: 14px; }
+@media (max-width: 760px) { .speeds { justify-content: stretch; } .speeds .btn { flex: 1 1 calc(50% - 5px); } .speeds .playbtn { display: none; } .speeds p { text-align: left; } .planrow { flex-wrap: wrap; } .planrow > .row { width: 100%; justify-content: flex-end; } }
+.planwhy { flex-basis: 100%; margin: 0; }
+@media (max-width: 480px) { body.ingame .hteam .hmeta .tnick { display: none; } .revk .kpi { padding: 10px 8px; } .revk .kpi > b { font-size: 19px; white-space: nowrap; overflow: visible; } }
+@media (max-width: 760px) { .keeprow > .prow { flex: 1 1 100%; } .keeprow > .togbtn, .keeprow > .tag { margin-left: auto; } }
 </style>
 </head>
 <body>

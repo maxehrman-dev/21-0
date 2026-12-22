@@ -74,9 +74,11 @@
 - **Scout ahead.** The next draft class is in League › More, well before draft day.
 - **Box scores for every game.** Tap any result for passing, rushing, receiving, defense and kicking lines and a player of the game. Season stats (completions, carries, targets, tackles, pass breakups, field goals) are built play by play and land in real NFL ranges.
 - **A draft you can follow.** The draft shows who is on the clock, a ticker of the picks around now, the big board, and the full order round by round.
-- **A daily challenge.** One team, one twist, one season, the same for everyone and new at midnight. Eleven scenarios rotate (cap hell, a hurt quarterback, a war chest of first-round picks, taking over on deadline day...), each with three stars to chase. The house plays the same team without making a move, and its score is the one to beat. Your first finished season counts and keeps your streak; the result shares as a grid of wins and losses. Your franchise is set aside while you play and is one tap away after.
+- **A daily challenge.** One team, one twist, one season, the same for everyone and new at midnight. Eleven scenarios rotate (cap hell, a hurt quarterback, a war chest of first-round picks, taking over on deadline day...), each with three stars to chase. The house plays the same team without making a move, and its score is the one to beat. Your first finished season counts and keeps your streak; the result shares as a picture card or as a text grid of wins and losses. Your franchise is set aside while you play and is one tap away after.
 - **A weekly challenge.** One scenario over two seasons, with as many tries as you like.
 - **Watch any game live.** Every regular-season game can be watched play by play, not only the playoffs, and an unbeaten start puts the count to 21 on screen.
+- **Fast without giving anything up.** Play on runs the season week after week and stops only when something needs you: a starter hurt, two straight losses, a national TV game next, or the trade deadline. You choose what stops it, and one week at a time is always one tap away. In the offseason your staff fills in a plan on each screen (who to keep, one free-agent upgrade per need, who to release); change anything, then confirm it all in one tap.
+- **Season cards.** Every season ends with a card to share: your record, each game as a square, the finish and your best player.
 - **Levels and medals.** Wins, streaks, upsets, shutouts, trades, draft steals and dailies earn XP and 35 medals. Levels bring new titles and new celebrations. They are for show and never change a rating, a game or a challenge score.
 - **Call your shot.** Before each game, predict one thing (win by 10, three sacks, no interceptions) for bonus XP. A miss costs nothing.
 - **A live broadcast.** Win odds that move with every play, touchdowns across the screen, a red zone alert and your called shot tracked as it happens. Effects and sound each turn off with one tap.
@@ -88,7 +90,7 @@
 
 | Key | Action |
 |---|---|
-| `N` | Do the next step (sim, play the next round, end the wave...) |
+| `N` | Do the next step (play on, play the next round, sign your shortlist...) |
 | `1`–`5` | Home, Roster, Trade, League, Résumé |
 | `Esc` | Close a pop-up or menu |
 
