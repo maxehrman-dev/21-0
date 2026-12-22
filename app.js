@@ -33,7 +33,7 @@ const SAVE = {t: null, dirty: false, busy: false, seq: 0, wrote: 0, warned: fals
 function persist() { if (!G) return; SAVE.dirty = true; clearTimeout(SAVE.t); SAVE.t = setTimeout(flushSave, 600); }
 function writeLocal(str, seq, quiet) {
   if (seq < SAVE.wrote) return true;
-  try { localStorage.setItem(SAVE_KEY, str); localStorage.setItem(SAVE_KEY + '-ver', String(Date.now())); SAVE.wrote = seq; return true; }
+  try { localStorage.setItem(SAVE_KEY, str); localStorage.setItem(SAVE_KEY + '-ver', String(Date.now())); SAVE.wrote = seq; if (G) localStorage.setItem('21-0-last', JSON.stringify({n: G.teams[G.user].nick, r: rec(G.user), s: G.season})); return true; }
   catch (e) {
     if (!SAVE.warned && !quiet) { SAVE.warned = true; toast('Could not save on this device: its storage is full. Free some space in your browser and keep playing; the game saves again on your next move.'); }
     return false;
@@ -4732,6 +4732,7 @@ function renderInner() {
   if (a && hero && UI.tab !== 'home') hero.insertAdjacentHTML('beforeend', `<button class="btn go pagenext" data-act="${a.act}" ${a.k ? `data-k="${a.k}"` : ''}><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>${esc(a.label)}</button>`);
 }
 function render() {
+  if (window.BOOT) setTimeout(window.BOOT.done, 0);   // the loading screen leaves as soon as there is something to see
   NEEDSET = null; TREND = null; buildAmbig();
   if (!G) {
     renderHeader();
@@ -5426,7 +5427,9 @@ loadLocalCareer(); xpLoad(); document.body.classList.toggle('calm', !FX.on);
   document.addEventListener('dragleave', e => { const z = zone(); if (z && !e.relatedTarget) z.classList.remove('over'); });
   document.addEventListener('drop', e => { const z = zone(); if (!z) return; e.preventDefault(); z.classList.remove('over'); const f = img(e.dataTransfer && e.dataTransfer.files); if (f) pickGmPhoto(f); else toast('Drop a photo file.'); });
   document.addEventListener('paste', e => { if (!zone()) return; const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => /^image\//.test(i.type)); if (it) { e.preventDefault(); pickGmPhoto(it.getAsFile()); } }); }
-Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
+// the page starts these downloads before this file arrives (see the top of index.html)
+const BT = window.BOOT;
+Promise.all(BT ? [BT.data, BT.heads] : [fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
   .then(([d, h]) => {
     DATA = d; HEADS = h;
     DAILY_RANK = CH.rankTeams(E, DATA);
@@ -5438,5 +5441,5 @@ Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r 
     if (UI.vsIn) setTimeout(vsInvite, 400);
     setInterval(tickClock, 1000);
   })
-  .catch(() => { $('#app').innerHTML = '<p>Could not load the rosters. Reload the page to try again.</p>'; });
+  .catch(e => { console.error(e); if (BT) BT.fail(); $('#app').innerHTML = '<p>Could not load the rosters. Reload the page to try again.</p>'; });
 })();
