@@ -8,21 +8,19 @@
 <script>
 // Start the big downloads right away, next to the code instead of after it, and keep count of what has really arrived.
 (function () {
-  var SIZE = 670000, need = {data: 0, 'engine.js': 0, 'app.js': 0}, W = {data: .4, 'engine.js': .2, 'app.js': .25}, started = Date.now(), over = false, bad = false;
-  function grab(url, count, tries) {
-    return fetch(url).then(function (r) {
-      if (!r.ok) throw new Error(url + ' ' + r.status);
-      if (!count || !r.body || !r.body.getReader) return r.json();
-      var rd = r.body.getReader(), parts = [], got = 0;
-      return (function next() { return rd.read().then(function (x) {
-        if (x.done) return new Response(new Blob(parts)).json();
-        parts.push(x.value); got += x.value.length; need.data = Math.max(need.data, Math.min(.97, got / SIZE)); draw(); return next();
-      }); })();
-    }).catch(function (e) { if (tries > 0) return new Promise(function (ok) { setTimeout(ok, 700); }).then(function () { return grab(url, count, tries - 1); }); throw e; });
+  var need = {data: 0, 'engine.js': 0, 'app.js': 0}, W = {data: .4, 'engine.js': .2, 'app.js': .25}, started = Date.now(), over = false, bad = false;
+  function get(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(url + ' ' + r.status); return r.json(); }); }
+  // a download that fails or stalls gets a second try next to it; whichever lands first wins
+  function sure(url) {
+    return new Promise(function (ok, no) {
+      var fails = 0, second = false, lost = function (e) { fails++; if (!second) again(); else if (fails > 1) no(e); };
+      function again() { if (second) return; second = true; get(url + '?again').then(ok, lost); }
+      get(url).then(ok, lost); setTimeout(again, 8000);
+    });
   }
   var el = function (id) { return document.getElementById(id); }, wins = 0, shown = 0;
   // quick at the start, steady near the end; it only reaches 21 when the game is on screen
-  function real() { var t = .15; for (var k in W) t += W[k] * need[k]; return Math.min(1, t); }
+  function real() { var t = .15; for (var k in W) t += W[k] * need[k]; if (!need.data) t += .24 * Math.min(1, (Date.now() - started) / 4000); return Math.min(1, t); }
   function part() { return 1 - Math.pow(1 - real(), 1.6); }
   function draw() {
     if (over || bad || !el('bootagain')) return;   // the page may still be arriving
@@ -31,19 +29,19 @@
     el('bootfill').style.transform = 'scaleX(' + shown + ')'; el('bootball').style.transform = 'translateX(' + shown * 100 + '%)';
     var w = Math.min(20, Math.floor(shown * 21)); if (w > wins) { wins = w; el('bootw').textContent = w; }
     var slow = Date.now() - started > 7000;
-    el('bootmsg').textContent = !left ? 'Kickoff' : left === 1 ? 'Almost there' : slow ? 'Slow connection, but it is still coming' : real() >= .5 ? 'Getting close' : need.data > .3 ? 'Players are reporting in' : 'Opening your front office';
+    el('bootmsg').textContent = !left ? 'Kickoff' : left === 1 ? 'Almost there' : slow ? 'Slow connection, but it is still coming' : real() >= .6 ? 'Getting close' : real() >= .4 ? 'Players are reporting in' : 'Opening your front office';
   }
   window.BOOT = {
-    data: grab('data.json', true, 1).then(function (d) { need.data = 1; draw(); return d; }),
-    heads: grab('heads.json', false, 0).catch(function () { return null; }),
+    data: sure('data.json').then(function (d) { need.data = 1; draw(); return d; }),
+    heads: get('heads.json').catch(function () { return null; }),
     got: function (k) { need[k] = 1; draw(); },
     // the game is on screen: get out of the way at once, never hold it back
     done: function () { if (over) return; over = true; var b = el('boot'); if (!b) return; el('bootfill').style.transform = 'none'; el('bootball').style.transform = 'translateX(100%)'; el('bootw').textContent = 21; b.classList.add('off'); setTimeout(function () { b.remove(); }, 320); },
-    fail: function () { if (over || bad || !el('bootagain')) return; bad = true; el('boot').classList.add('stuck'); el('bootmsg').textContent = 'The connection dropped. Your saved game is safe.'; el('bootagain').hidden = false; },
+    fail: function (why) { if (over || bad || !el('bootagain')) return; bad = true; el('boot').classList.add('stuck'); el('bootmsg').textContent = why === 'broke' ? 'Something went wrong opening the game. Your saved game is safe.' : 'The connection dropped. Your saved game is safe.'; el('bootagain').hidden = false; },
     draw: draw
   };
-  setInterval(function () { if (!over) draw(); }, 1000);
-  setTimeout(function () { window.BOOT.fail(); }, 45000);
+  var tick = setInterval(function () { if (over) clearInterval(tick); else draw(); }, 400);
+  setTimeout(function () { var a = el('bootagain'); if (!over && a) a.hidden = false; }, 12000);   // never leave anyone without a way out
 })();
 </script>
 <meta name="theme-color" content="#16203d">
@@ -2226,7 +2224,7 @@ button.linkrow { flex: 1; min-width: 0; padding: 0; border: 0; background: none;
 <script>
 // someone with a team already knows what is waiting for them
 try { var L = JSON.parse(localStorage.getItem('21-0-last') || 'null'); if (L && L.n && localStorage.getItem('21-0-save-v1')) document.getElementById('booty').textContent = 'Welcome back. Your ' + L.n + (/^0-0/.test(L.r) ? ' are waiting for ' + L.s + '.' : ' are ' + L.r + '.'); } catch (e) { /* storage unavailable */ }
-BOOT.draw(); BOOT.data.catch(BOOT.fail);
+BOOT.draw(); BOOT.data.catch(function () { BOOT.fail(); });
 </script>
 <main class="wrap" id="app"></main>
 <div id="abar" hidden></div>
