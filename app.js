@@ -23,8 +23,7 @@ const pct = v => Math.round(v * 100) + '%';
 const oc = o => o >= 90 ? 'o90' : o >= 80 ? 'o80' : o >= 68 ? 'o70' : 'o0';
 const SAVE_KEY = '21-0-save-v1';
 const MODES = {standard: ['Standard', 'Any team.'], worst: ['Worst to first', 'Only the 8 worst rosters. Take one to 21-0.']};
-const MODE_TAGS = {daily: 'Daily challenge'};
-const modeTag = m => m === 'weekly' && G && G.weekly ? `<span class="tag gold">Weekly · ${esc(G.weekly.goalT)}</span>` : m === 'vs' && G && G.vs ? `<span class="tag gold">vs ${esc(G.vs.nm || 'a friend')} · beat ${G.vs.s}</span>` : m && m !== 'standard' && m !== 'daily' ? `<span class="tag warn">${(MODES[m] || [])[0] || MODE_TAGS[m] || m}</span>` : '';
+const modeTag = m => m === 'daily' && G && G.daily ? `<span class="tag gold">Daily #${G.daily.no}</span>` : m === 'weekly' && G && G.weekly ? `<span class="tag gold">Weekly · ${esc(G.weekly.goalT)}</span>` : m === 'vs' && G && G.vs ? `<span class="tag gold">vs ${esc(G.vs.nm || 'a friend')} · beat ${G.vs.s}</span>` : m && m !== 'standard' && m !== 'daily' ? `<span class="tag warn">${(MODES[m] || [])[0] || m}</span>` : '';
 const RANK_LETTER = r => r <= 4 ? 'A' : r <= 12 ? 'B' : r <= 20 ? 'C' : r <= 26 ? 'D' : 'F';
 
 // Saving never happens on the tap. A change marks the game dirty; once you pause, the save is compressed and
@@ -211,7 +210,7 @@ function perfectShow(season) {
   el.addEventListener('click', ev => {
     const b = ev.target.closest('[data-pf]'); if (!b) return;
     if (b.dataset.pf === 'share') { openShare('final'); return; }
-    el.classList.add('out'); setTimeout(() => el.remove(), 260);
+    el.classList.add('out'); setTimeout(() => { el.remove(); if (dailyDue()) render(); }, 260);
   });
 }
 function confetti() {
@@ -486,7 +485,7 @@ function watchGame(g, title, done) {
     $c('#cs-a').textContent = g.as; $c('#cs-h').textContent = g.hs;
     const won = (g.h === G.user) === (g.hs > g.as);
     $c('#cs-q').textContent = g.ot ? 'Final · OT' : 'Final'; $c('#cs-sit').textContent = `${tn(g.a)} ${g.as}, ${tn(g.h)} ${g.hs}`;
-    $c('.cast-ctl').innerHTML = `<div class="cast-final ${won ? 'w' : 'l'}"><b>${won ? 'You win' : 'Season over'}</b><span class="small">${tn(g.a)} ${g.as}, ${tn(g.h)} ${g.hs}</span></div><button class="btn go" data-cast="close">Continue</button>`;
+    $c('.cast-ctl').innerHTML = `<div class="cast-final ${won ? 'w' : 'l'}"><b>${won ? 'You win' : g.po ? 'Season over' : 'You lose'}</b><span class="small">${tn(g.a)} ${g.as}, ${tn(g.h)} ${g.hs}</span></div><button class="btn go" data-cast="close">Continue</button>`;
     sfx(won ? 'win' : 'loss'); if (won) buzz([30, 40, 30]);
   };
   el.addEventListener('click', e => {
@@ -522,7 +521,8 @@ function simWithReel(kicker, sim) {
   simReel(games, kicker, start, () => {
     UI.reel = false;
     if (UI.celebrate) { UI.celebrate = false; setTimeout(() => { confetti(); buzz([40, 60, 40, 60, 120]); }, 100); }
-    if (UI.perfect) { const s = UI.perfect; UI.perfect = null; setTimeout(() => perfectShow(s), 300); }
+    if (UI.perfect) { const s = UI.perfect; UI.perfect = null; setTimeout(() => perfectShow(s), 300); return; }
+    if (dailyDue()) { if (!UI.perfect && !$('.pfshow')) render(); return; }
     injuryPopup(mark);
     // your own breakouts, the moment they happen
     const nb = (G.brkLog || []).slice(bmark).filter(x => G.players[x.id] && G.players[x.id].tm === G.user);
@@ -557,7 +557,7 @@ async function unpackSave(b64) {
   return new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
 function cloudSave(packed) {
-  if (!C.db || !G || typeof CompressionStream === 'undefined') return;
+  if (!C.db || !G || isSide(G) || typeof CompressionStream === 'undefined') return;
   clearTimeout(CLOUD.t);
   CLOUD.t = setTimeout(async () => {
     try {
@@ -643,8 +643,8 @@ function postLeaderboard() {
   if (!done.length) return;
   const T = careerTotals();
   const runs = done.slice(0, 5).map(r => ({team: r.team, score: r.score, grade: r.grade, mode: r.mode || 'standard', s26: r.seasons && r.seasons[2026] ? `${r.seasons[2026].w}-${r.seasons[2026].l}` : '', s27: r.seasons && r.seasons[2027] ? `${r.seasons[2027].w}-${r.seasons[2027].l}` : '', titles: Object.values(r.seasons || {}).filter(x => x.champ).length, perfect: Object.values(r.seasons || {}).some(x => x.perfect)}));
-  const dly = ((C.lb || []).find(x => x.id === C.uid) || {}).weekly;
-  cloudWrite(`leaderboard/${C.uid}`, Object.assign({gmName: (C.gmName || '').slice(0, 40), best: done[0].score, titles: T.titles.length, perfect: T.perfect.length, runs, updatedAt: Date.now()}, dly ? {weekly: dly} : {}));
+  const mineLb = (C.lb || []).find(x => x.id === C.uid) || {};
+  cloudWrite(`leaderboard/${C.uid}`, Object.assign({gmName: (C.gmName || '').slice(0, 40), best: done[0].score, titles: T.titles.length, perfect: T.perfect.length, runs, updatedAt: Date.now()}, mineLb.weekly ? {weekly: mineLb.weekly} : {}, mineLb.daily ? {daily: mineLb.daily} : {}));
 }
 function subscribeLeaderboard() {
   if (!C.db || C.lbUnsub) return;
@@ -805,16 +805,17 @@ function phaseLabel() {
   return '';
 }
 // Trades are open before Week 1, at the Week 9 deadline and all offseason
-function tradeOpen() { return G && (G.phase === 'deadline' || G.phase === 'offseason' || ((G.phase === 'preseason' || G.phase === 'season') && G.week < E.DEADLINE_WEEK)); }
+const noTrades = () => !!(G && G.rules && G.rules.noTrades);
+function tradeOpen() { return G && !noTrades() && (G.phase === 'deadline' || G.phase === 'offseason' || ((G.phase === 'preseason' || G.phase === 'season') && G.week < E.DEADLINE_WEEK)); }
 // Weeks until the deadline, in words: "3 weeks left", "Deadline is now", or null once it has passed
 function deadlineLine() {
-  if (!G || G.phase === 'offseason') return null;
+  if (!G || noTrades() || G.phase === 'offseason') return null;
   if (G.phase === 'deadline') return 'Deadline day: last chance to trade until the offseason';
   if ((G.phase === 'preseason' || G.phase === 'season') && G.week < E.DEADLINE_WEEK) { const n = E.DEADLINE_WEEK - G.week; return `Trade deadline after Week ${E.DEADLINE_WEEK} · ${n} week${n !== 1 ? 's' : ''} left`; }
   return null;
 }
 function deadlineBanner() {
-  if (!G || G.phase !== 'deadline') return '';
+  if (!G || noTrades() || G.phase !== 'deadline') return '';
   const n = (G.offers || []).length;
   return `<button class="dlbanner" data-act="openInbox"><span class="dlclock" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5M9 2.5h6"/></svg></span>
     <span class="dlmain"><span class="kicker">Trade deadline</span><b>Last chance to trade this season</b><span class="small">Trades close when you play Week ${E.DEADLINE_WEEK + 1}. They reopen in the offseason. Free agents can still be signed.</span></span>
@@ -829,10 +830,12 @@ function nextAction() {
   const P = G.phase, S = G.step;
   // In season the big button always does the same thing: play the next game. Bigger jumps sit next to it, labeled.
   if (P === 'preseason' || P === 'season') { const left = E.DEADLINE_WEEK - G.week;
-    return {label: `Play Week ${G.week + 1}`, act: 'playWeek', sub: G.week === 0 ? `${G.season} season preview` : left > 0 ? `Trade deadline in ${left} week${left !== 1 ? 's' : ''}` : `${G.season} · ${plu(18 - G.week, 'game')} left`,
-      alt: left > 1 ? {label: 'Sim to deadline', act: 'toDeadline'} : {label: 'Sim rest of season', act: 'simRest'}}; }
-  if (P === 'deadline') { const n = offerCount(); return {label: `Play Week ${G.week + 1}`, act: 'playWeek', sub: `Trade deadline${n ? ` · ${n} offer${n !== 1 ? 's' : ''} waiting` : ': trades close after this game'}`, alt: {label: 'Sim rest of season', act: 'simRest'}}; }
+    return {label: `Play Week ${G.week + 1}`, act: 'playWeek', sub: G.week === 0 ? `${G.season} season preview` : left > 0 && !noTrades() ? `Trade deadline in ${left} week${left !== 1 ? 's' : ''}` : `${G.season} · ${plu(18 - G.week, 'game')} left`,
+      alt: left > 1 ? {label: noTrades() ? 'Sim to midseason' : 'Sim to deadline', act: 'toDeadline'} : {label: 'Sim rest of season', act: 'simRest'}}; }
+  if (P === 'deadline') { const n = offerCount(); return {label: `Play Week ${G.week + 1}`, act: 'playWeek', sub: noTrades() ? `${G.season} · ${plu(18 - G.week, 'game')} left` : `Trade deadline${n ? ` · ${n} offer${n !== 1 ? 's' : ''} waiting` : ': trades close after this game'}`, alt: {label: 'Sim rest of season', act: 'simRest'}}; }
   if (P === 'playoffs') { const R = G.playoffs[G.season]; return {label: `Play the ${E.ROUND_NAMES[R.round]}`, act: 'poNext', sub: `${G.season} playoffs`, alt: {label: 'Skip', act: 'poSkip'}}; }
+  if (P === 'seasondone' && G.daily && !G.kept) return Object.assign({label: 'See your daily result', act: 'dayShow', sub: `Daily #${G.daily.no} is over`}, slotMeta('main') ? {alt: {label: `Back to your ${DATA.teams[slotMeta('main').t].nick}`, act: 'backMain'}} : G.fired ? {alt: {label: 'Pick a team', act: 'newgame'}} : {alt: {label: `Keep the ${G.teams[G.user].nick}`, act: 'keepDaily'}});
+  if (P === 'seasondone' && G.fired && isSide(G) && slotMeta('main')) return {label: `Back to your ${DATA.teams[slotMeta('main').t].nick}`, act: 'backMain', sub: 'You were fired'};
   if (P === 'seasondone' && G.fired && !needsReport()) return {label: 'Pick a new team', act: 'newgame', sub: 'You were fired'};
   if (P === 'seasondone') return needsReport() ? {label: 'See your report card', act: 'final', sub: `${G.season} is over`} : {label: `Start the ${G.season + 1} offseason`, act: 'offseason', sub: `${G.season} is over`, alt: {label: 'Let my staff run it', act: 'autoOff'}};
   if (P === 'offseason') {
@@ -865,7 +868,7 @@ function renderBottomNav() {
   const tab = ([k, l]) => `<button data-tab="${k}" class="${UI.tab === k || (k === 'league' && UI.tab === 'resume') ? 'on' : ''}" aria-current="${UI.tab === k ? 'page' : 'false'}"><svg viewBox="0 0 24 24" aria-hidden="true">${TAB_ICON[k]}</svg><span>${l}</span>${k === 'trade' && n ? `<i class="bcount">${n}</i>` : ''}</button>`;
   const a = nextAction();
   const SHORT = {playWeek: 'Week 1', toDeadline: 'Deadline', simRest: 'Sim rest', poNext: 'Play', offseason: 'Offseason', final: 'Results', toResign: 'Re-sign', toFA: 'Free agency', faWave: 'End wave', toDraft: 'Draft', toCutdown: 'Final roster',
-    toMyPick: 'My pick', pickSheet: 'Pick', finishDraft: 'Finish', fillRoster: 'Fill roster', fixRoster: 'Fix roster', startS2: 'Start season', runback: 'Run back', keepGoing: 'Keep going', tabHome: 'Go'};
+    toMyPick: 'My pick', pickSheet: 'Pick', finishDraft: 'Finish', fillRoster: 'Fill roster', fixRoster: 'Fix roster', startS2: 'Start season', runback: 'Run back', keepGoing: 'Keep going', tabHome: 'Go', dayShow: 'Result', backMain: 'Go back', newgame: 'New team'};
   const short = a ? (a.act === 'tabHome' && G.step === 'draft' ? 'Pick' : a.act === 'faWave' ? `Wave ${G.fa.wave}` : a.act === 'playWeek' ? `Week ${G.week + 1}` : a.act === 'poNext' ? 'Play' : SHORT[a.act] || 'Next') : '';
   const center = a ? `<button class="bnext" data-act="${a.act}" aria-label="${esc(a.label)}" title="${esc(a.label)}"><span class="bnext-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span><span>${esc(short)}</span></button>` : '<span class="bnext off"></span>';
   const inb = (G.inbox || []).filter(m => !m.read).length;
@@ -918,6 +921,7 @@ function menuGroups() {
       it('moves', 'Your moves', 'Every trade and signing', seg('league', 'moves', 'league')),
     ]],
     ['You', [
+      it('award', 'Daily challenge', dailyLog()[dayKey()] ? 'Played today' : `#${todayD().no} · ${esc(todayD().n)}`, 'data-act="dailySheet"', dailyLog()[dayKey()] ? 0 : 1),
       it('me', 'Your GM profile', 'Name, photo and share card', 'data-act="hiredCard"'),
       it('resume', 'Résumé', 'Career record and trophies', 'data-tab="resume"'),
       it('help', 'How to play', 'The quick tour', 'data-act="guide"'),
@@ -968,62 +972,243 @@ function renderHeader() {
 }
 
 // ---------- team picker ----------
-// First visit: what the game is, how you win, how you build, then pick a team. Skippable, replayable from the picker.
-const ONB = [
-  {k: 'Welcome', t: 'You run the front office', b: 'Pick an NFL team with its real 2026 roster, contracts and cap. You do not call plays. You build the team, and the games play out.', ico: '<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>'},
-  {k: 'The goal', t: 'Go 21-0', b: '17-0 in the regular season, then four playoff wins. You get two seasons, 2026 and 2027. The owner sets a goal each year, and if you keep missing it you can be fired.', ico: '<path d="M7 4h10v5a5 5 0 0 1-10 0z"/><path d="M7 6H4.5a2.5 2.5 0 0 0 2.6 4M17 6h2.5a2.5 2.5 0 0 1-2.6 4M12 14v3M8.5 20h7"/>'},
-  {k: 'How you build', t: 'Trade, sign, draft', list: [['Trade', `Call any GM and negotiate. Trades are open every week until the deadline after Week 9, then all offseason.`], ['Sign', 'Pick up free agents any week of the season, and bid on the big names in the offseason.'], ['Draft', 'Seven rounds of the real 2027 class. Scouts can be wrong.']], ico: '<path d="M4 8h13l-3.5-3.5M20 16H7l3.5 3.5"/>'},
-  {k: 'Your call', t: 'Pick a team', b: 'A strong roster is the easier path to 21-0. A weak one is the bigger story. Tap a team to see its rating, cap space and what the owner expects.', ico: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>'},
-];
+// A first visit sees the same page with three lines on what the game is. No slides: the first game teaches the rest.
 let ONB_SEEN = false;
 try { ONB_SEEN = localStorage.getItem('21-0-onboard') === '1'; } catch (e) { /* storage unavailable */ }
-function renderOnboarding() {
-  const i = Math.min(UI.onbStep || 0, ONB.length - 1), S = ONB[i], last = i === ONB.length - 1;
-  $('#app').innerHTML = `<section class="onb"><div class="onbcard rise">
-    <div class="onbico"><svg viewBox="0 0 24 24" aria-hidden="true">${S.ico}</svg></div>
-    <div class="kicker">${esc(S.k)} · ${i + 1} of ${ONB.length}</div>
-    <h1 class="display onbt">${esc(S.t)}</h1>
-    ${S.b ? `<p class="lead">${esc(S.b)}</p>` : ''}
-    ${S.list ? `<div class="onblist">${S.list.map(([h, t]) => `<div><b>${esc(h)}</b><span>${esc(t)}</span></div>`).join('')}</div>` : ''}
-    <div class="onbfoot"><span class="gdots">${ONB.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</span>
-      <span class="row nowrap">${i ? '<button class="btn ghost" data-act="onbBack">Back</button>' : '<button class="btn ghost" data-act="onbDone">Skip</button>'}<button class="btn go lg" data-act="${last ? 'onbDone' : 'onbNext'}">${last ? 'Pick a team' : 'Next'}</button></span></div>
-  </div></section>`;
-}
-// ---------- the weekly challenge ----------
-// one scenario a week, the same for everyone: a team, a twist and a goal, played over two seasons (a trade deadline,
-// a full offseason and a second season). Score is the run score of those two seasons. Play it as often as you like:
-// your best counts, and fewer tries wins a tie.
-const CHALLENGES = [
-  {id: 'leap', n: 'Make the leap', d: 'A team stuck in the middle. Get it into the playoffs.', band: [13, 20], goal: 'po', goalT: 'Make the playoffs'},
-  {id: 'cap', n: 'Cap hell', d: 'Dead money leaves you $5M over the cap: every trade has to shed salary. Win anyway.', band: [5, 14], goal: 9, goalT: 'Win 9 games', setup: () => { G.dead[G.user] = (G.dead[G.user] || 0) + Math.max(0, E.capSpace(G.user) + 5); }},
-  {id: 'qb', n: 'Next man up', d: 'Your starting quarterback is out for the first 8 weeks.', band: [3, 12], goal: 9, goalT: 'Win 9 games', setup: () => { const q = E.depth(G.user).QB[0]; if (q) { q.inj = true; q.injW = 8; q.injT = 'High ankle sprain'; q.injS = 'Out'; } }},
-  {id: 'worst', n: 'Long shot', d: 'One of the four worst rosters in football. Surprise everyone.', band: [29, 32], goal: 8, goalT: 'Win 8 games'},
-  {id: 'quiet', n: 'No phone calls', d: 'No trades all season. Win with the roster you have.', band: [6, 12], goal: 11, goalT: 'Win 11 games', setup: () => { G.rules = {noTrades: 1}; G.offers = []; }},
-  {id: 'seat', n: 'Hot seat', d: 'The owner is out of patience. Make the playoffs or you are fired.', band: [15, 22], goal: 'po', goalT: 'Make the playoffs', setup: () => { G.conf = 22; G.mandate = {season: G.season, goal: 'Make the playoffs'}; }},
-  {id: 'crown', n: 'Defend the crown', d: 'The best roster in football. Anything less than a title is a failure.', band: [1, 2], goal: 'sb', goalT: 'Win the Super Bowl'},
-];
-// Monday of this week (UTC): the key every player shares
-const weekKey = (d = new Date()) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
+// ---------- the daily and weekly challenges ----------
+// The rules live in challenges.js. The daily is one season, the same team and twist for everyone, new at midnight, and the
+// first season you finish is the one that counts. The weekly is two seasons with as many tries as you like.
+const weekKey = CH.weekKey, dayKey = CH.dayKey, weeklyMeta = CH.weeklyMeta, WEEKLY_SEASONS = 2;
 const weekLabel = k => `Week of ${new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})}`;
-const WEEKLY_SEASONS = 2;
-const hashS = str => { let x = 2166136261; for (const c of str) x = Math.imul(x ^ c.charCodeAt(0), 16777619) >>> 0; return x; };
-const weeklyMeta = wk => CHALLENGES[hashS('weekly' + wk) % CHALLENGES.length];
-// the opening rosters ranked best to worst; only worked out on the team picker, where no game is loaded in the engine
+// the opening rosters, best to worst; worked out once as the page loads, before any game is in the engine
 let DAILY_RANK = null;
-function weeklyFor(wk) {
-  const h = hashS('weekly' + wk), C0 = weeklyMeta(wk);
-  if (!DAILY_RANK) { E.newGame(DATA, 'KC', 1); DAILY_RANK = Object.keys(DATA.teams).map(t => [t, E.teamRating(t).ovr]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]); }
-  const band = DAILY_RANK.slice(C0.band[0] - 1, C0.band[1]);
-  return {wk, ...C0, t: band[(h >>> 8) % band.length], seed: (h % 2000000000) || 1};
+const weeklyFor = wk => CH.weeklyFor(wk, DAILY_RANK);
+let TODAY = null;
+const todayD = () => { const k = dayKey(); return TODAY && TODAY.day === k ? TODAY : (TODAY = CH.dailyFor(k, DAILY_RANK)); };
+// a challenge run that is not your own franchise
+const isSide = g => !!(g && !g.kept && (g.daily || g.weekly || g.vs));
+const seenOnb = () => { ONB_SEEN = true; try { localStorage.setItem('21-0-onboard', '1'); } catch (e) { /* storage unavailable */ } };
+const boardOff = () => `<p class="small muted">${window.claude ? 'The shared leaderboard needs you signed in to claude.ai. ' : ''}Your scores are kept on this device.</p>`;
+
+// ---------- two games at once ----------
+// Starting a challenge puts your franchise aside; leaving a half-played daily puts that aside too. Nothing is overwritten.
+const SLOT = {main: '21-0-save-main', daily: '21-0-save-daily'};
+function slotMeta(k) { try { const m = JSON.parse(localStorage.getItem(SLOT[k] + '-meta') || 'null'); return m && DATA.teams[m.t] && localStorage.getItem(SLOT[k]) ? m : null; } catch (e) { return null; } }
+function dropSlot(k) { try { localStorage.removeItem(SLOT[k]); localStorage.removeItem(SLOT[k] + '-meta'); } catch (e) { /* storage unavailable */ } }
+async function stash(k) {
+  const raw = E.save(), meta = {t: G.user, rec: rec(G.user), season: G.season, day: G.daily ? G.daily.day : null};
+  let s = raw; try { s = 'gz1:' + await packSave(raw); } catch (e) { /* no compression here: keep it plain */ }
+  try { localStorage.setItem(SLOT[k], s); localStorage.setItem(SLOT[k] + '-meta', JSON.stringify(meta)); return true; } catch (e) { dropSlot(k); return false; }
+}
+async function readSlot(k) { const s = localStorage.getItem(SLOT[k]); return !s ? null : s.startsWith('gz1:') ? unpackSave(s.slice(4)) : s; }
+const midDaily = () => !!(G && G.daily && !G.kept && !G.daily.done && G.daily.day === dayKey());
+// put the current game where it belongs, then start another one. start() returns the line to show.
+async function beginSide(start) {
+  if (UI.switching) return; UI.switching = true;
+  try {
+    if (G && !isSide(G)) { if (!(await stash('main')) && !confirm('There is no room on this device to keep your current game. Replace it?')) return; }
+    else if (midDaily()) await stash('daily');
+    const first = !ONB_SEEN; closeModal(); forgetSave();
+    const msg = await start(); seenOnb();
+    if (first && G) G.first = {};
+    persist(); render(); window.scrollTo(0, 0); if (msg) toast(msg);
+  } finally { UI.switching = false; }
+}
+async function backToMain() {
+  if (UI.switching) return; UI.switching = true;
+  try {
+    const str = await readSlot('main'); if (!str) { toast('That game is not on this device any more.'); return; }
+    if (midDaily()) await stash('daily');
+    closeModal(); forgetSave(); loadGame(str); persist(); render(); window.scrollTo(0, 0);
+    await flushSave(); if (!SAVE.dirty) dropSlot('main');        // only let go of the copy once the game is saved again
+  } catch (e) { console.error(e); toast('Could not load that game.'); } finally { UI.switching = false; }
+}
+
+// ---------- the daily ----------
+const DAILY_KEY = '21-0-daily', HOUSE_KEY = '21-0-house', HELLO_KEY = '21-0-hello';
+function dailyLog() { try { return JSON.parse(localStorage.getItem(DAILY_KEY) || '{}') || {}; } catch (e) { return {}; } }
+const starsOf = r => r ? (r.stars == null ? (r.met ? 1 : 0) : r.stars) : 0;
+const starRow = (n, cls) => `<span class="stars ${cls || ''}" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
+const dayName = (k, o) => new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', Object.assign({timeZone: 'UTC'}, o || {weekday: 'short', month: 'short', day: 'numeric'}));
+const clockLeft = () => { const s = Math.max(0, Math.floor((CH.nextDayAt() - Date.now()) / 1000)), p = n => String(n).padStart(2, '0'); return `${p(Math.floor(s / 3600))}:${p(Math.floor(s / 60) % 60)}:${p(s % 60)}`; };
+let CLOCK_DAY = dayKey();
+function tickClock() {
+  const t = clockLeft(); $$('.dcount').forEach(x => { if (x.textContent !== t) x.textContent = t; });
+  // midnight: a new one is up
+  if (dayKey() !== CLOCK_DAY && !$('#layer .modal:not(.closing)') && !$('.cast, .reel, .pfshow')) { CLOCK_DAY = dayKey(); askHouse(); render(); }
+}
+// The house plays today's team without a single move, in the background. Its score is the one to beat.
+const houseKey = D => `${D.day}:${D.t}:${D.seed}:${D.id}`;
+function houseOf(D) { try { const h = JSON.parse(localStorage.getItem(HOUSE_KEY) || 'null'); return h && h.key === houseKey(D) ? h.house : null; } catch (e) { return null; } }
+function askHouse() {
+  const D = todayD(); if (houseOf(D) || typeof Worker === 'undefined') return;
+  try {
+    const w = new Worker('daily-worker.js');
+    w.onerror = () => w.terminate();
+    w.onmessage = e => {
+      w.terminate(); const h = e.data.house; if (!h) return;
+      try { localStorage.setItem(HOUSE_KEY, JSON.stringify({key: e.data.key, house: h})); } catch (err) { /* storage unavailable */ }
+      if (G && G.daily && G.daily.day === D.day && !G.daily.house) { G.daily.house = h; persist(); }
+      $$('.dh-house').forEach(x => { x.innerHTML = houseLine(h); }); if (G && G.daily && G.daily.day === D.day) $$('.dc-house').forEach(x => { x.innerHTML = toBeat(h); });
+    };
+    w.postMessage({key: houseKey(D), t: D.t, seed: D.seed, id: D.id});
+  } catch (e) { /* no worker: play without a house score */ }
+}
+const houseLine = h => h ? `The house went <b class="num">${esc(h.rec)}</b> for <b class="num">${h.score}</b> without making a move. Beat it.` : 'The house plays this team without making a move. Beat its score.';
+// seven days up to today, with the stars from each
+function dayStrip(L) {
+  const t = dayKey(), n = CH.streak(L, t);
+  return `<div class="dstrip"><div class="dsdays">${Array.from({length: 7}, (_, i) => CH.shiftDay(t, i - 6)).map(k => { const r = L[k]; return `<span class="dsday${k === t ? ' today' : ''}${r ? ' done' : ''}" title="${esc(dayName(k))}${r ? `: ${esc(r.rec)}, ${+r.score} points` : ''}"><em>${dayName(k, {weekday: 'narrow'})}</em><b>${r ? starsOf(r) + '★' : k === t ? '?' : '·'}</b></span>`; }).join('')}</div>
+    <span class="dsstreak">${n ? `<b class="num">${n}</b> day streak${L[t] ? '' : '. Play today to keep it'}` : 'Play today to start a streak'}</span></div>`;
+}
+// The day's challenge as an event: on the front page, and on a sheet once a day when you come back
+function dailyPanel(sheet) {
+  const D = todayD(), T = DATA.teams[D.t], L = dailyLog(), mine = L[D.day], half = !mine && (midDaily() || (slotMeta('daily') || {}).day === D.day);
+  const cta = mine ? '<button class="btn ghost" data-act="dailyGo">Replay for practice</button><button class="btn go lg" data-act="dailyShare">Share your result</button>'
+    : `<button class="btn go lg dh-play" data-act="dailyGo">${half ? 'Finish today\'s daily' : 'Play today\'s daily'}</button>`;
+  return `<section class="dhero${sheet ? ' insheet' : ''}" style="--c1:${T.c1};--c2:${T.c2}">
+    <div class="dh-top"><span class="kicker">Daily #${D.no} · ${esc(dayName(D.day))}</span><span class="dh-clock">${mine ? 'Next one in' : 'Ends in'} <b class="dcount num">${clockLeft()}</b></span></div>
+    <div class="dh-main"><div class="dh-copy"><h2 class="dh-name">${esc(D.n)}</h2><p>${esc(D.d)}</p>
+        <div class="dh-team">${badge(D.t)}<span><b>${esc(T.name)}</b><span class="small">Ranked #${DAILY_RANK.pos[D.t]} of 32 · one season</span></span></div></div>
+      <div class="dh-side">${mine ? `<div class="dh-mine">${starRow(starsOf(mine), 'big')}<b class="num dailyscore">${+mine.score}</b><span class="small">${esc(mine.rec)}${mine.label ? ` · ${esc(mine.label)}` : ''}</span>${mine.house ? `<span class="small ${mine.score > mine.house.score ? 'good' : 'muted'}">${vsHouse(mine.score, mine.house)}</span>` : ''}</div>`
+        : `<ol class="dh-goals">${D.stars.map((x, i) => `<li><span class="stars"><i class="on">${'★'.repeat(i + 1)}</i></span><b>${esc(CH.starText(x))}</b></li>`).join('')}</ol>`}</div></div>
+    ${mine ? '' : `<p class="small dh-house">${houseLine(houseOf(D))}</p>`}
+    <div class="dh-foot">${dayStrip(L)}<div class="row dh-cta">${cta}</div></div>
+    ${mine ? '' : '<p class="small muted dh-note">Everyone gets this team today. Your first finished season is the one that counts.</p>'}
+  </section>`;
+}
+const vsHouse = (s, h) => s > h.score ? `Beat the house by ${s - h.score}` : s === h.score ? 'Tied the house' : `The house wins by ${h.score - s}`;
+function dailySheet() {
+  modal(`<div class="sheeth"><div><h3>Today's challenge</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${dailyPanel(true)}
+    <div class="row end"><button class="btn ghost" data-act="dailyBoard">Your dailies</button><button class="btn" data-act="closeModal">${G && !isSide(G) ? `Back to the ${esc(G.teams[G.user].nick)}` : 'Close'}</button></div>`, true);
+}
+// Coming back to a saved franchise: today's challenge says hello once a day
+function dailyHello() {
+  const k = dayKey(); if (!G || isSide(G) || G.first || UI.vsIn || dailyLog()[k] || $('#layer .modal:not(.closing)')) return;
+  try { if (localStorage.getItem(HELLO_KEY) === k) return; localStorage.setItem(HELLO_KEY, k); } catch (e) { return; }
+  dailySheet();
+}
+// On your franchise's home screen: one line, gold until you have played
+function dailyStrip() {
+  if (isSide(G)) { const m = slotMeta('main'); return m ? `<button class="dline back" data-act="backMain">‹ Back to your ${esc(DATA.teams[m.t].nick)}${m.rec ? ` (${esc(m.rec)})` : ''}<span class="small muted">${midDaily() ? 'This run is kept' : ''}</span></button>` : ''; }
+  const D = todayD(), r = dailyLog()[D.day];
+  return r ? `<button class="dline played" data-act="dailySheet"><span>Daily #${D.no}</span>${starRow(starsOf(r))}<b class="num">${+r.score}</b><span class="small muted dl-next">Next in <span class="dcount num">${clockLeft()}</span></span></button>`
+    : `<button class="dline" data-act="dailySheet">${badge(D.t, 1)}<span class="dl-main"><span class="kicker">Daily #${D.no}</span><b>${esc(D.n)}</b></span><span class="small dl-next">Ends in <span class="dcount num">${clockLeft()}</span></span><span class="dl-go">Play ›</span></button>`;
+}
+async function dailyGo() {
+  const D = todayD();
+  if (midDaily()) { closeModal(); go('home'); return; }
+  if ((slotMeta('daily') || {}).day === D.day) {
+    beginSide(async () => { const s = await readSlot('daily'); try { loadGame(s); } catch (e) { startDaily(D); } dropSlot('daily'); return `Back to Daily #${D.no}.`; });
+    return;
+  }
+  beginSide(() => { startDaily(D); });
+}
+function startDaily(D) {
+  startSituation(D.t, D.seed, D.id);
+  G.mode = 'daily'; G.daily = {day: D.day, no: D.no, id: D.id, n: D.n, house: houseOf(D)};
+}
+const liveStars = () => CH.stars(E, CH.byId(G.daily.id), G.season);
+// after each game: how the three stars are coming along
+const starLine = () => `<div class="starline">${liveStars().map(x => `<span class="${x.done ? 'done' : ''}"><i>★</i>${esc(x.t)}${x.prog && !x.done ? ` <b class="num">${x.prog}</b>` : ''}</span>`).join('')}</div>`;
+const toBeat = h => h ? `Score to beat: <b class="num gold">${h.score}</b>. The house went ${esc(h.rec)}.` : '';
+function dailyCard() {
+  const D = G.daily, H = D.house;
+  if (!D.done) return `<div class="card dailycard dlive"><div class="cardh"><h3><span class="kicker">Daily #${D.no}</span>${esc(D.n)}</h3></div>${starLine()}${G.week < 1 || G.phase === 'deadline' ? `<p class="small">${esc(CH.byId(D.id).tip)}</p>` : ''}<p class="small muted dc-house">${toBeat(H)}</p></div>`;
+  const R = D.done;
+  return `<div class="card dailycard"><div class="cardh"><h3><span class="kicker">Daily #${D.no}${D.official ? '' : ' · practice'}</span>${esc(D.n)}</h3><b class="num dailyscore">${R.score}</b></div>
+    ${starLine()}<p class="small">${H ? `${vsHouse(R.score, H)}. ` : ''}<span class="muted">${R.base} season points, plus ${CH.STAR_PTS} for each star.</span></p>
+    <div class="row"><button class="btn" data-act="dailyShare">Share result</button><button class="btn ghost" data-act="vsShare">Challenge a friend</button><button class="btn ghost" data-act="runback">Practice again</button></div>${!slotMeta('main') && !G.fired ? `<button class="btn ghost full" data-act="keepDaily">Keep the ${esc(G.teams[G.user].nick)} and play on</button>` : ''}</div>`;
+}
+const resultGrid = () => userGames(G.season).map(g => ({po: !!g.po, win: (g.h === G.user) === (g.hs > g.as)}));
+// the season is over: score it, and if it is the day's first finish, write it down
+function finishDaily() {
+  const D = G.daily; if (!D || G.kept || D.done) return;
+  const R = CH.result(E, CH.byId(D.id), G.season), L = dailyLog();
+  R.grid = resultGrid().map(x => (x.po ? 'p' : 'r') + (x.win ? 1 : 0)).join('');
+  D.done = R; D.official = !L[D.day];
+  if (!D.official) return;
+  L[D.day] = {score: R.score, stars: R.stars, rec: R.rec, label: R.label, t: G.user, id: D.id, grid: R.grid, house: D.house || null};
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify(L)); } catch (e) { /* private mode */ }
+  dropSlot('daily');
+  if (C.db && C.uid) { const {id: _i, ...prev} = (C.lb || []).find(x => x.id === C.uid) || {}; cloudWrite(`leaderboard/${C.uid}`, Object.assign({}, prev, {gmName: (C.gmName || prev.gmName || '').slice(0, 40), daily: {day: D.day, score: R.score, stars: R.stars, rec: R.rec}, updatedAt: Date.now()})); }
+}
+const dailyDue = () => !!(G && G.phase === 'seasondone' && G.daily && !G.kept && G.daily.done && !G.daily.shown);
+// The result, as a moment: the season plays back game by game, the stars land, the score counts up
+function dayShow() {
+  if (!G || !G.daily || !G.daily.done || $('.pfshow')) return;
+  const D = G.daily, R = D.done, H = D.house, T = G.teams[G.user], n = CH.streak(dailyLog(), dayKey()), S = liveStars(), main = slotMeta('main'), reduce = reducedMotion();
+  const el = document.createElement('div');
+  el.className = 'pfshow dayshow'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Daily result'); el.style.setProperty('--c1', T.c1);
+  el.innerHTML = `<div class="pf-in"><div class="kicker">Daily #${D.no} · ${esc(D.n)}${D.official ? '' : ' · practice'}</div>
+    <h2 class="ds-head">${esc(R.rec)}<span>${esc(R.label)}</span></h2>
+    <div class="ds-grid" aria-hidden="true">${resultGrid().map((x, i) => `<i class="${x.win ? 'w' : 'l'}${x.po ? ' po' : ''}" style="--d:${i}"></i>`).join('')}</div>
+    <div class="ds-stars">${S.map(x => `<div class="${x.done ? 'got' : 'miss'}"><i>★</i><span>${esc(x.t)}</span></div>`).join('')}</div>
+    <div class="ds-score"><b class="num" id="ds-n">${reduce ? R.score : 0}</b><span>points</span></div>
+    ${H ? `<p class="ds-house ${R.score > H.score ? 'good' : ''}">${vsHouse(R.score, H)}<span class="small muted">House: ${esc(H.rec)}, ${H.score} points</span></p>` : ''}
+    <p class="small muted">${D.official ? `${n} day streak. ` : 'Your first finish today is the one that counts. '}Next daily in <span class="dcount num">${clockLeft()}</span></p>
+    <div class="pf-btns">${main ? `<button class="btn" data-ds="main">Back to your ${esc(DATA.teams[main.t].nick)}</button>` : ''}<button class="btn" data-ds="close">See the season</button><button class="btn go" data-ds="share">Share result</button></div></div>`;
+  document.body.appendChild(el);
+  const got = [...el.querySelectorAll('.ds-stars > div')];
+  if (reduce) got.forEach(x => x.classList.add('on'));
+  else {
+    got.forEach((x, i) => setTimeout(() => { x.classList.add('on'); if (x.classList.contains('got')) { sfx('win'); buzz(25); } }, 1300 + i * 480));
+    setTimeout(() => { const b = el.querySelector('#ds-n'); if (b) countUp(b, 0, R.score, 900, v => Math.round(v)); if (R.stars === 3) confetti(); }, 2800);
+  }
+  el.addEventListener('click', ev => {
+    const b = ev.target.closest('[data-ds]'); if (!b) return;
+    if (b.dataset.ds === 'share') { shareDaily(); return; }
+    el.classList.add('out'); setTimeout(() => el.remove(), 260);
+    if (b.dataset.ds === 'main') backToMain();
+  });
+}
+// spoiler-free: the grid, the stars and the score, never the moves
+async function shareDaily() {
+  const own = G && G.daily && !G.kept && G.daily.done, day = own ? G.daily.day : dayKey(), L = dailyLog(), r = own && !G.daily.official ? Object.assign({id: G.daily.id, t: G.user, house: G.daily.house}, G.daily.done) : L[day];
+  if (!r) { toast('Finish a daily first.'); return; }
+  const box = k => (r.grid || '').match(/../g) ? r.grid.match(/../g).filter(x => x[0] === k).map(x => x[1] === '1' ? '🟩' : '🟥').join('') : '', po = box('p'), n = CH.streak(L, dayKey());
+  const text = [`21-0 Daily #${CH.dayNo(day)}: ${(CH.byId(r.id) || {}).n || ''} ${'⭐'.repeat(starsOf(r)) || '(no stars)'}`, `${DATA.teams[r.t].nick} ${r.rec} · ${r.score} pts${r.house ? (r.score > r.house.score ? ' · beat the house' : '') : ''}`, box('r'), po ? `Playoffs ${po}${r.label === 'Won the Super Bowl' ? '🏆' : ''}` : '', n > 1 ? `${n} day streak` : '', SITE_URL].filter(Boolean).join('\n');
+  try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+  UI.share = text;
+  const btn = document.createElement('button'); btn.dataset.act = 'copy'; btn.hidden = true; document.body.appendChild(btn); btn.click(); btn.remove();
+}
+function dailyBoard() {
+  const day = dayKey(), L = dailyLog(), all = Object.entries(L).sort((a, b) => b[0].localeCompare(a[0]));
+  const rows = (C.lb || []).filter(x => x.daily && x.daily.day === day).sort((a, b) => b.daily.score - a.daily.score).slice(0, 25);
+  const best = all.reduce((m, x) => Math.max(m, +x[1].score || 0), 0);
+  modal(`<div class="sheeth"><div><div class="kicker">Daily #${CH.dayNo(day)}</div><h3>Your dailies</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
+    <div class="kpis pickkpis"><div><b class="num">${CH.streak(L, day)}</b><span>Day streak</span></div><div><b class="num">${all.length}</b><span>Played</span></div><div><b class="num">${best}</b><span>Best score</span></div></div>
+    ${C.cloud === 'on' ? `<h4 class="sub">Today's leaderboard</h4>${rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Record</th><th>Stars</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num">${esc(x.daily.rec)}</td><td>${starRow(+x.daily.stars || 0)}</td><td class="num"><b>${+x.daily.score || 0}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet today. Be the first.</p>'}` : ''}
+    <h4 class="sub">Lately</h4>${all.length ? all.slice(0, 14).map(([d, r]) => `<div class="hofrow"><span>${esc(dayName(d))} <span class="small muted">${esc((CH.byId(r.id) || {}).n || '')} · ${esc(DATA.teams[r.t] ? DATA.teams[r.t].nick : '')} · ${esc(r.rec)}</span></span><span class="row nowrap">${starRow(starsOf(r))}<b class="num">${+r.score || 0}</b></span></div>`).join('') : '<p class="small muted">Nothing yet. Today is a good day to start.</p>'}
+    ${C.cloud === 'on' ? '' : boardOff()}
+    <p class="small muted">Season points: 10 a win, 25 for the playoffs, 20 for the division, 25 a playoff win, 30 for the conference, 75 for the title, plus goals and awards. Each star adds ${CH.STAR_PTS}.</p>
+    <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
+}
+
+// ---------- the first week ----------
+// Your first game comes with a short list of things to try. Each one opens the real screen; it goes away when you are done with it.
+function firstWeek() {
+  const F = G.first; if (!F) return '';
+  const top = E.teamNeeds()[0], n = offerCount();
+  const L = [
+    top && [F.need || G.week > 1, `Find your weak spot: ${top.pos}`, 'See who could start there tomorrow.', `data-act="needPos" data-pos="${top.pos}"`],
+    tradeOpen() && [F.offers || G.week > 3, n ? `Answer your ${plu(n, 'trade offer')}` : 'See the trade market', 'Every offer shows what it does to your wins.', 'data-act="openInbox"'],
+    G.week < 18 && [F.plan || G.week > 1, 'Set a game plan', 'Pick how to attack the next opponent.', 'data-act="matchSheet"'],
+    G.week < 1 && [false, 'Play Week 1', 'Or watch it live, play by play.', 'data-act="playWeek"'],
+  ].filter(Boolean);
+  if (!L.some(x => !x[0]) || G.phase === 'playoffs') return '';
+  return `<div class="card firstweek"><div class="cardh"><h3>${G.week ? 'Worth a look' : 'Your first day'}</h3><button class="linkbtn small" data-act="firstDone">Hide</button></div>
+    ${L.map(([done, t, d, act]) => `<button class="fwrow${done ? ' done' : ''}" ${act}><i aria-hidden="true">${done ? '✓' : ''}</i><span><b>${esc(t)}</b><span class="small muted">${esc(d)}</span></span><span class="chev" aria-hidden="true">›</span></button>`).join('')}</div>`;
+}
+function markFirst(k) {
+  if (!G || !G.first || G.first[k]) return;
+  G.first[k] = 1; persist();
+  const el = $('#app .firstweek'); if (el) el.outerHTML = firstWeek();
 }
 function weeklyCard() {
-  const W = weeklyFor(weekKey()), T = DATA.teams[W.t], me = triesAll()[`${W.t}:${W.seed}`];
-  return `<div class="card dailycard"><div class="cardh"><h3><span class="kicker">Weekly challenge · ${esc(weekLabel(W.wk))}</span>${esc(W.n)}</h3>${badge(W.t)}</div>
-    <p class="small">${esc(W.d)}</p>
-    <div class="dailymeta"><span>Team <b>${esc(T.name)}</b></span><span>Goal <b>${esc(W.goalT)}</b></span><span>Scored over <b>${WEEKLY_SEASONS} seasons</b></span></div>
-    <p class="small muted">Wins, playoff runs, titles and awards add up to points. Play as often as you like: your best run counts, and fewer tries wins a tie.</p>
-    ${me && me.best ? `<p class="small">Your best: <b class="gold num">${me.best.score}</b> on try ${me.best.tries} of ${me.n}</p>` : me ? `<p class="small muted">${me.n} tr${me.n === 1 ? 'y' : 'ies'} so far, no finished run yet.</p>` : ''}
-    <div class="row"><button class="btn ghost" data-act="weeklyBoard">Leaderboard</button><button class="btn go" data-act="weeklyStart">${me ? 'Try again' : 'Play this week'}</button></div></div>`;
+  const W = weeklyFor(weekKey()), me = triesAll()[`${W.t}:${W.seed}`];
+  return `<div class="wkrow">${badge(W.t)}<div class="wkmain"><span class="kicker">Weekly challenge · ${esc(weekLabel(W.wk))}</span><b>${esc(W.n)}</b><span class="small muted">${esc(W.d)} Two seasons, as many tries as you like.${me && me.best ? ` Your best: <b class="gold num">${me.best.score}</b>.` : ''}</span></div>
+    <div class="row nowrap"><button class="btn ghost" data-act="weeklyBoard">Scores</button><button class="btn" data-act="weeklyStart">${me ? 'Try again' : 'Play'}</button></div></div>`;
 }
 // ---------- tries and situations ----------
 // a situation is a team and a starting seed: run it back and you get the same league, the same Week 1. Every start is a try.
@@ -1058,23 +1243,33 @@ async function shareVs() {
   const btn = document.createElement('button'); btn.dataset.act = 'copy'; btn.hidden = true; document.body.appendChild(btn); btn.click(); btn.remove();
 }
 // a challenge arriving in the link
+// anyone can write a link, so only known teams, plain numbers and short text get through
+function cleanVs(P) {
+  if (!P || typeof P !== 'object' || !Object.prototype.hasOwnProperty.call(DATA.teams, P.t)) return null;
+  const int = (v, lo, hi) => { const x = Math.round(+v); return Number.isFinite(x) ? Math.max(lo, Math.min(hi, x)) : lo; };
+  const sd = int(P.sd, 0, 2e9), n = int(P.n, 1, 20), L = (a, f) => Array.from({length: n}, (_, i) => f(Array.isArray(a) ? a[i] : null));
+  if (!sd) return null;
+  const txt = m => v => String(v == null ? '' : v).slice(0, m);
+  return {v: 1, t: P.t, sd, n, s: int(P.s, 0, 1e6), per: L(P.per, v => int(v, 0, 1e5)), rec: L(P.rec, txt(8)), lab: L(P.lab, txt(40)), tr: int(P.tr, 1, 9999), nm: txt(30)(P.nm), tw: CH.byId(P.tw) ? P.tw : null, wk: null};
+}
 function readVsLink() {
-  try { const q = new URLSearchParams(location.search).get('c'); if (!q) return; const P = unb64(q); if (P && P.t && DATA.teams[P.t] && P.sd) UI.vsIn = P; history.replaceState(null, '', location.pathname); } catch (e) { /* a broken link: ignore it */ }
+  try { const q = new URLSearchParams(location.search).get('c'); if (!q) return; const P = cleanVs(unb64(q)); if (P) UI.vsIn = P; history.replaceState(null, '', location.pathname); } catch (e) { /* a broken link: ignore it */ }
 }
 function vsInvite() {
   const P = UI.vsIn; if (!P) return;
   const T = DATA.teams[P.t], who = P.nm || 'A friend';
   modal(`<div class="sheeth"><div><div class="kicker">Challenge</div><h3>${esc(who)} dares you</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <div class="vshero">${badge(P.t)}<div><b>${esc(T.name)}</b><span class="small muted">Same league, same Week 1${P.tw ? `, ${esc((CHALLENGES.find(c => c.id === P.tw) || {}).n || '')}` : ''}. ${P.n} season${P.n !== 1 ? 's' : ''}.</span></div><b class="num dailyscore">${P.s}</b></div>
+    <div class="vshero">${badge(P.t)}<div><b>${esc(T.name)}</b><span class="small muted">Same league, same Week 1${P.tw ? `, ${esc((CH.byId(P.tw) || {}).n || '')}` : ''}. ${P.n} season${P.n !== 1 ? 's' : ''}.</span></div><b class="num dailyscore">${P.s}</b></div>
     <div class="vsres">${P.rec.map((r, i) => `<div><span class="kicker">${2026 + i}</span><b class="num">${esc(r)}</b><span class="small muted">${esc(P.lab[i] || '')}</span><span class="small gold num">${P.per[i]} pts</span></div>`).join('')}</div>
     <p class="small">It took ${esc(who)} <b>${P.tr} tr${P.tr === 1 ? 'y' : 'ies'}</b>. Beat ${P.s} in fewer. Run it back as often as you like: every restart is a try.</p>
-    ${hasSave() ? '<p class="small warn">Starting replaces your saved game.</p>' : ''}
+    ${G && !isSide(G) ? `<p class="small muted">Your ${esc(G.teams[G.user].nick)} are saved. Come back to them any time.</p>` : ''}
     <div class="row end"><button class="btn ghost" data-act="closeModal">Not now</button><button class="btn go" data-act="vsStart">Take the challenge</button></div>`, true);
 }
 // start a situation: a team, a seed and maybe a twist. Every start is a try.
 function startSituation(t, seed, twist) {
   startGame(t, seed);
-  if (twist) { const C0 = CHALLENGES.find(c => c.id === twist); if (C0 && C0.setup) C0.setup(); G.twist = twist; E.refreshOffers(); }
+  const C0 = twist && CH.byId(twist);
+  if (C0) { if (C0.setup) C0.setup(E, G); G.twist = twist; E.refreshOffers(); }
 }
 function startVs(P) {
   startSituation(P.t, P.sd, P.tw);
@@ -1087,9 +1282,11 @@ function startWeekly() {
 }
 // run it back: same situation, same challenge, one more try
 function runBack() {
-  const t = G.user, seed = G.seed, tw = G.twist, vs = G.vs, wk = G.weekly, mode = G.mode;
+  const t = G.user, seed = G.seed, tw = G.twist, vs = G.vs, wk = G.weekly, D = G.daily, mode = G.mode;
   startSituation(t, seed, tw);
-  if (vs) G.vs = vs; if (wk) G.weekly = wk; if (mode === 'vs' || mode === 'weekly') G.mode = mode;
+  if (mode === 'worst') G.mode = mode;
+  if (D && mode === 'daily') { G.mode = mode; G.daily = {day: D.day, no: D.no, id: D.id, n: D.n, house: D.house || null}; }
+  if (vs) G.vs = vs; if (wk) G.weekly = {wk: wk.wk, id: wk.id, n: wk.n, goal: wk.goal, goalT: wk.goalT}; if (mode === 'vs' || mode === 'weekly') G.mode = mode;
 }
 // how you stack up: season by season against a friend, or your weekly score
 function vsRows(mine, P) {
@@ -1098,8 +1295,9 @@ function vsRows(mine, P) {
 }
 function challengeCard() {
   if (!G) return '';
+  if (G.daily && !G.kept) return dailyCard();
   if (G.vs) {
-    const P = G.vs, mine = firstSeasons(P.n), done = mine.n >= P.n, who = esc(P.nm || 'your friend');
+    const P = G.vs, mine = firstSeasons(P.n), done = mine.n >= P.n || (!!G.fired && mine.n > 0), who = esc(P.nm || 'your friend');
     const win = mine.total > P.s || (mine.total === P.s && (G.tryN || 1) < P.tr);
     const head = !done ? `vs ${who}: ${mine.n} of ${P.n} season${P.n !== 1 ? 's' : ''} played` : win ? `You beat ${who}` : `${who} still leads`;
     if (!done && G.phase !== 'seasondone') return `<div class="card vscard vsmini"><span class="kicker">Challenge · try ${G.tryN || 1}</span><div class="vsline"><span>You <b class="num gold">${mine.total}</b></span><span>${who} <b class="num">${P.s}</b></span><span class="small muted">${mine.n} of ${P.n} seasons · ${who} took ${P.tr} tr${P.tr === 1 ? 'y' : 'ies'}</span></div></div>`;
@@ -1108,7 +1306,7 @@ function challengeCard() {
       <div class="row">${done ? `<button class="btn ${win ? 'go' : ''}" data-act="vsShare">${win ? 'Send it back' : 'Share your score'}</button><button class="btn ${win ? '' : 'go'}" data-act="runback">Try again</button>` : ''}</div></div>`;
   }
   if (G.weekly) {
-    const W = G.weekly, R = firstSeasons(WEEKLY_SEASONS), done = R.n >= WEEKLY_SEASONS, key = G.sit;
+    const W = G.weekly, R = firstSeasons(WEEKLY_SEASONS), done = R.n >= WEEKLY_SEASONS || (!!G.fired && R.n > 0), key = G.sit;
     let best = false;
     if (done && !W.posted) {
       W.posted = true; const last = R.seasons[R.n - 1];
@@ -1136,26 +1334,23 @@ function seasonScoreCard(s) {
   const R = E.runPoints(2026);
   return `<div class="card ptscard"><div class="cardh"><h3><span class="kicker">${s} season score</span><b class="num ptsbig">${S.total}</b></h3>${R.n > 1 ? `<span class="small muted">Run total <b class="num">${R.total}</b> over ${R.n} seasons</span>` : ''}</div>
     <div class="ptslist">${S.parts.map(x => `<div><span>${esc(x.label)}</span><b class="num">+${x.pts}</b></div>`).join('')}</div>
-    ${G.vs || G.weekly ? '' : '<div class="row"><button class="btn sm ghost" data-act="vsShare">Challenge a friend</button></div>'}</div>`;
+    ${isSide(G) ? '' : '<div class="row"><button class="btn sm ghost" data-act="vsShare">Challenge a friend</button></div>'}</div>`;
 }
 function weeklyBoard() {
   // in a weekly run, use that run's week and situation; never work out the week's team mid-game (that reloads the engine)
   const inRun = G && G.weekly, wk = inRun ? G.weekly.wk : weekKey();
-  const key = inRun ? G.sit : (DAILY_RANK || !G) ? (W => `${W.t}:${W.seed}`)(weeklyFor(wk)) : null;
+  const key = inRun ? G.sit : (W => `${W.t}:${W.seed}`)(weeklyFor(wk));
   const mine = (key && triesAll()[key]) || {};
   const rows = (C.lb || []).filter(x => x.weekly && x.weekly.wk === wk).sort((a, b) => b.weekly.score - a.weekly.score || a.weekly.tries - b.weekly.tries).slice(0, 25);
   modal(`<div class="sheeth"><div><div class="kicker">${esc(weekLabel(wk))} · ${esc(weeklyMeta(wk).n)}</div><h3>Weekly leaderboard</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <p class="small muted">Score over ${WEEKLY_SEASONS} seasons: 10 a win, 25 for the playoffs, 20 for the division, 25 a playoff win, 30 for the conference, 75 for the title, plus goals, awards and beating the projection. Best score counts; fewer tries breaks a tie.</p>
-    ${C.cloud === 'on' ? (rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Seasons</th><th>Tries</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num small">${esc(x.weekly.rec)}</td><td class="num">${x.weekly.tries}</td><td class="num"><b>${x.weekly.score}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet this week. Be the first.</p>')
-      : '<p class="small muted">The shared leaderboard needs you signed in to claude.ai. Your own best is kept on this device.</p>'}
+    ${C.cloud === 'on' ? (rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Seasons</th><th>Tries</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num small">${esc(x.weekly.rec)}</td><td class="num">${+x.weekly.tries || 1}</td><td class="num"><b>${+x.weekly.score || 0}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet this week. Be the first.</p>') : boardOff()}
     ${mine.best ? `<p class="small">Your best: <b class="gold num">${mine.best.score}</b> (${esc(mine.best.rec)}) on try ${mine.best.tries} of ${mine.n}.</p>` : ''}
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
 function renderPicker() {
-  if (!ONB_SEEN && (!hasSave() || UI.onbStep != null)) return renderOnboarding();
   E.newGame(DATA, 'KC', 1);
   const tmp = E.G;
-  if (!DAILY_RANK) DAILY_RANK = Object.keys(DATA.teams).map(t => [t, E.teamRating(t).ovr]).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(x => x[0]);
   const rows = Object.keys(DATA.teams).map(t => { const r = E.teamRating(t), qb = r.d.QB[0]; return {t, ovr: r.ovr, qb, cap: tmp.cap[2026] - E.payroll(t), div: DATA.teams[t].div}; });
   rows.forEach(r => { r.rank = rows.filter(x => x.ovr > r.ovr).length + 1; });
   const worst8 = new Set(rows.slice().sort((a, b) => a.ovr - b.ovr || a.t.localeCompare(b.t)).slice(0, 8).map(r => r.t));
@@ -1164,18 +1359,23 @@ function renderPicker() {
   rows.forEach(r => (divs[r.div] = divs[r.div] || []).push(r));
   const order = ['AFC East', 'AFC North', 'AFC South', 'AFC West', 'NFC East', 'NFC North', 'NFC South', 'NFC West'];
   const goal = rank => [[4, 'Win it all'], [10, 'Deep run'], [18, 'Playoffs'], [25, 'Winning record'], [32, 'Show progress']].find(g => rank <= g[0])[1];
+  const main = slotMeta('main'), easy = [['Contender', DAILY_RANK[0]], ['In the middle', DAILY_RANK[15]], ['Rebuild', DAILY_RANK[31]]];
   $('#app').innerHTML = `
   <section class="hero picker-hero"><div>
     <h1 class="display">Go 21-0.</h1>
-    <p class="lead">17-0, then four playoff wins. Pick a team.</p><div class="leadlinks"><button class="linkbtn" data-act="onbAgain">How it works</button><button class="linkbtn" data-act="modeSheet">${(UI.mode || 'standard') === 'standard' ? 'Try Worst to first' : 'Worst to first is on'}</button></div>
+    <p class="lead">${ONB_SEEN ? 'No team has ever done it. 17-0, then four playoff wins.' : 'You run the front office of a real NFL team. Build the first one to win every game.'}</p>
     ${IN_APP ? '<p class="small muted inapp">Playing inside Instagram or TikTok? Your save stays in this app. To keep playing elsewhere, open this page in Safari or Chrome from the ··· menu first.</p>' : ''}
-  </div>${hasSave() ? `<button class="btn go lg" data-act="resume">Resume saved game</button>` : ''}</section>
-  ${weeklyCard()}
+  </div>${main ? `<button class="btn lg" data-act="backMain">Back to your ${esc(DATA.teams[main.t].nick)}${main.rec ? ` <span class="muted num">${esc(main.rec)}</span>` : ''}</button>` : hasSave() ? '<button class="btn lg" data-act="resume">Resume saved game</button>' : ''}</section>
+  ${ONB_SEEN ? '' : `<ol class="how3"><li><b>Build</b><span>Trade with any GM, sign free agents, set the lineup.</span></li><li><b>Play</b><span>Games run snap by snap. Watch them or skip ahead.</span></li><li><b>Win</b><span>17 games, then four in the playoffs. Lose none.</span></li></ol>`}
+  ${dailyPanel()}
+  <div class="frhead"><div><h2>Or run your own team</h2><p class="small muted">Two seasons to go 21-0, then keep going as long as you like. <button class="linkbtn" data-act="onbAgain">How it works</button> · <button class="linkbtn" data-act="modeSheet">${(UI.mode || 'standard') === 'standard' ? 'Try Worst to first' : 'Worst to first is on'}</button></p></div></div>
+  ${UI.mode === 'worst' ? '' : `<div class="easy3">${easy.map(([l, t]) => `<button data-act="pick" data-t="${t}">${badge(t)}<span><span class="small muted">${l}</span><b>${esc(DATA.teams[t].nick)}</b></span></button>`).join('')}</div>`}
   <div class="mobonly confseg">${seg('pconf', [['AFC', 'AFC'], ['NFC', 'NFC']], UI.pconf || 'AFC')}</div>
   <div class="pickwrap show-${UI.pconf || 'AFC'}">${order.map(d => `<div class="div-${d.slice(0, 3)}"><h2 class="divh">${d}</h2><div class="teams">${(divs[d] || []).sort((a, b) => b.ovr - a.ovr).map(r => { const c = coached[r.t]; return `
     <button class="tcard ${UI.mode === 'worst' && !worst8.has(r.t) ? 'locked' : ''}" data-act="pick" data-t="${r.t}" ${UI.mode === 'worst' && !worst8.has(r.t) ? 'disabled title="Worst to first: bottom 8 rosters only"' : ''}>${badge(r.t)}<div class="tmid"><div class="tn">${esc(DATA.teams[r.t].name)}</div>
     ${c ? `<div class="ts gold">${c.titles ? c.titles + (c.titles > 1 ? ' titles' : ' title') : 'Coached'}</div>` : ''}</div>
     <div class="to ${oc(r.ovr)}"><b>${r.ovr}</b><span>#${r.rank}</span></div></button>`; }).join('')}</div></div>`).join('')}</div>
+  ${weeklyCard()}
   <p class="legal">Unofficial fan project, not affiliated with the NFL, the NFLPA or any team. Names and photos belong to their owners. Stats, rosters, snap counts and trades come from <a href="https://github.com/nflverse/nflverse-data" target="_blank" rel="noopener">nflverse</a> (CC BY 4.0). Ratings, values and results are simulated estimates.</p>`;
 }
 
@@ -1468,7 +1668,7 @@ function renderHome() {
   // recent activity on every home screen: the ones built around the season have it in their side column already
   const own = (G.phase === 'preseason' || G.phase === 'season' || G.phase === 'deadline');
   const act = own ? '' : activityCard();
-  return renderHome0() + (act ? `<div class="actwrap">${act}</div>` : '') + (G.phase === 'offseason' ? '' : homeFoot());
+  return dailyStrip() + renderHome0() + (act ? `<div class="actwrap">${act}</div>` : '') + (G.phase === 'offseason' ? '' : homeFoot());
 }
 function renderHome0() {
   const p = G.phase;
@@ -1520,7 +1720,7 @@ function previewCard(opp, home, title, sub, neutral) {
     <div class="ngkeys">${M.best.edge > 0 ? key(M.best, 'good', 'Your edge') : ''}${M.worst.edge < 0 ? key(M.worst, 'bad', 'Their edge') : ''}</div>
     ${(() => { const r = E.relOf(opp).v; return G.phase !== 'playoffs' && (r <= -10 || E.rivalGM() === opp) ? `<p class="small gmquote">“${esc(E.preGameTalk(opp))}” <span class="muted">${esc(E.gmName(opp))}, their GM</span></p>` : ''; })()}
     ${stakesLine(opp)}${facts.length ? `<p class="small muted pvfacts">${facts.map(esc).join(' · ')}</p>` : ''}
-    ${planLineFor(opp)}</div>`;
+    ${planLineFor(opp)}${G.phase !== 'playoffs' ? `<button class="btn watchbtn" data-act="playWeek" data-pt="1" data-watch="1"><span class="ptlive">Live</span>Watch this game play by play</button>` : ''}</div>`;
 }
 // What is riding on the next game, in one line: the storyline and how a win or a loss moves your playoff odds
 function stakesLine(opp) {
@@ -1620,22 +1820,23 @@ function wireSheet() {
     <ul class="news">${(G.news || []).slice(0, 80).map(n => `<li>${esc(n)}</li>`).join('')}</ul><div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`);
 }
 const goalsCard = season => { const gs = E.goalStatus(season); return gs.length ? `<div class="card goalscard o2"><div class="cardh"><h3>Season goals</h3><span class="small muted">${gs.filter(x => x.done).length} of ${gs.length} done</span></div>${goalsList(season)}</div>` : ''; };
-const homeMain = (season, extra) => `<div class="homemain">${(G.vs || G.weekly) && G.phase !== 'seasondone' ? challengeCard() : ''}${(nextGameCard() || '').replace('class="card nextgame"', 'class="card nextgame o1"')}${homeRows(season).replace('class="card slist"', 'class="card slist o2"')}${goalsCard(season)}${extra || ''}${(resultsStrip(season) || '').replace(/^<div class="card/, '<div class="card o4')}</div>`;
+const homeMain = (season, extra) => `<div class="homemain">${isSide(G) && G.phase !== 'seasondone' && G.phase !== 'deadline' ? challengeCard() : ''}${firstWeek()}${(nextGameCard() || '').replace('class="card nextgame"', 'class="card nextgame o1"')}${homeRows(season).replace('class="card slist"', 'class="card slist o2"')}${goalsCard(season)}${extra || ''}${(resultsStrip(season) || '').replace(/^<div class="card/, '<div class="card o4')}</div>`;
 const userGameIn = (s, w) => (G.results[s] || []).find(g => !g.po && g.wk === w && (g.a === G.user || g.h === G.user));
-function playWeek() {
+function playWeek(watch) {
   const s = G.season, w = G.week + 1, mark = (G.injLog || []).length, wasDeadline = G.phase === 'deadline';
   closeModal();
   E.simWeek(w);
   G.phase = 'season';
   if (wasDeadline) { G.offers = []; UI.give = []; UI.get = []; }
-  if (wasDeadline) toast('The trade deadline has passed. Trades reopen in the offseason.');
-  if (w === E.DEADLINE_WEEK) { G.phase = 'deadline'; E.updateConfidence('deadline'); E.refreshOffers(); UI.tview = null; }
+  if (wasDeadline && !noTrades()) toast('The trade deadline has passed. Trades reopen in the offseason.');
+  if (w === E.DEADLINE_WEEK) { G.phase = noTrades() ? 'season' : 'deadline'; E.updateConfidence('deadline'); E.refreshOffers(); UI.tview = null; }
   UI.proj = null;
   const last = w >= 18;
+  const g = watch && userGameIn(s, w);
   if (last) finishRegular();
-  persist(); render();
-  gameCard(s, w, mark, last);
-
+  persist();
+  const after = () => { const due = dailyDue(); render(); if (!due) gameCard(s, w, mark, last); };
+  if (g) watchGame(g, `Week ${w}`, after); else after();
 }
 function gameCard(s, w, mark, last) {
   const g = userGameIn(s, w), r = E.record(G.user, s), k = E.streak(G.user, s);
@@ -1649,7 +1850,8 @@ function gameCard(s, w, mark, last) {
   const mine = all.filter(x => x.t === G.user).sort((a, b) => gameScore(b.st) - gameScore(a.st))[0];
   modal(`<div class="sheeth"><div><div class="kicker">${s} · Week ${w}</div><h3>${win ? 'Win' : 'Loss'}${g.ot ? ' in overtime' : ''}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="gameres ${win ? 'w' : 'l'}"><div class="gteam">${badge(G.user)}<b class="num">${us}</b></div><span class="gvs">${home ? 'vs' : 'at'}</span><div class="gteam"><b class="num">${them}</b>${badge(opp)}</div></div>
-    <div class="grec"><span><b class="num">${r.w}-${r.l}</b> record</span>${k ? `<span class="${k.win ? 'good' : 'bad'}">${k.win ? 'W' : 'L'}${k.n} streak</span>` : ''}</div>
+    <div class="grec"><span><b class="num">${r.w}-${r.l}</b> record</span>${k ? `<span class="${k.win ? 'good' : 'bad'}">${k.win ? 'W' : 'L'}${k.n} streak</span>` : ''}${r.l === 0 && r.w >= 3 ? `<span class="gold">${21 - r.w} from 21-0</span>` : ''}</div>
+    ${G.daily && !G.kept ? starLine() : ''}
     ${mine && gameScore(mine.st) > 0 ? `<div class="potg">${face(G.players[mine.id], 'sm')}<div><div class="kicker">Your star</div><b>${esc(G.players[mine.id].n)}</b><div class="small">${perfLine(mine.st)}</div></div></div>` : ''}
     ${hurt.length ? `<button class="srow bad" data-act="injurySheet"><span class="sicon"><svg viewBox="0 0 24 24" aria-hidden="true">${ICO.hurt}</svg></span><span class="slabel">${esc(G.players[hurt[0].id].n)} hurt</span><span class="sval">${hurt.length > 1 ? `+${hurt.length - 1} more` : hurt[0].wk === 99 ? 'Season' : hurt[0].wk + ' wk'}</span><span class="chev" aria-hidden="true">›</span></button>` : ''}
     ${(() => { const L = (G.brkLog || []).filter(x => x.s === s && x.w === w && G.players[x.id] && G.players[x.id].tm === G.user);
@@ -1669,7 +1871,7 @@ function planRecap(g) {
 }
 function afterGame() {
   const dl = G.phase === 'deadline' ? `<button class="dlbanner sm" data-act="openInbox"><span class="dlmain"><span class="kicker">Trade deadline</span><b>Last chance to trade this season</b><span class="small">Trades close when you play Week ${E.DEADLINE_WEEK + 1}.</span></span><span class="dlgo">Trades ›</span></button>` : '';
-  const left = G.phase === 'season' && G.week < E.DEADLINE_WEEK && E.DEADLINE_WEEK - G.week <= 2 ? `<p class="small warn">Trade deadline in ${E.DEADLINE_WEEK - G.week} week${E.DEADLINE_WEEK - G.week !== 1 ? 's' : ''}.</p>` : '';
+  const left = !noTrades() && G.phase === 'season' && G.week < E.DEADLINE_WEEK && E.DEADLINE_WEEK - G.week <= 2 ? `<p class="small warn">Trade deadline in ${E.DEADLINE_WEEK - G.week} week${E.DEADLINE_WEEK - G.week !== 1 ? 's' : ''}.</p>` : '';
   const nx = E.seasonGames(G.season).filter(([w, a, h]) => w > G.week && (a === G.user || h === G.user))[0];
   let up = '';
   if (nx && G.week < 18) {
@@ -1685,13 +1887,18 @@ function newFaces(s) {
   const ids = new Set([...(G.signings || []).filter(x => x.season === s).map(x => x.id), ...(G.trades || []).filter(t => t.season === s).flatMap(t => t.getIds || [])]);
   return E.roster(G.user).filter(p => st.has(p.id) && (ids.has(p.id) || (p.draft && p.end === s + 3 && p.how === 'Draft'))).sort((a, b) => b.ovr - a.ovr);
 }
+// still unbeaten: the count to 21 stays on screen from the third win on
+function chaseBar() {
+  const f = E.record(G.user, G.season), w = f.w + poWins(G.season);
+  return f.l === 0 && w >= 3 ? `<div class="chasebar"><b class="num">${w}-0</b><span>${21 - w} win${21 - w !== 1 ? 's' : ''} from the first perfect season ever</span><i class="chasefill" aria-hidden="true"><i style="width:${w / 21 * 100}%"></i></i></div>` : '';
+}
 function homeSeason() {
-  const r = E.record(G.user, G.season), k = E.streak(G.user, G.season), pre = G.week < E.DEADLINE_WEEK;
-  return `<section class="hero"><div><div class="kicker">${G.season} · after Week ${G.week}${pre ? ` · <span class="${E.DEADLINE_WEEK - G.week <= 2 ? 'warn' : ''}">trade deadline in ${E.DEADLINE_WEEK - G.week} week${E.DEADLINE_WEEK - G.week !== 1 ? 's' : ''}</span>` : ' · past the trade deadline'}</div>
+  const r = E.record(G.user, G.season), k = E.streak(G.user, G.season), pre = G.week < E.DEADLINE_WEEK, nt = noTrades();
+  return `<section class="hero"><div><div class="kicker">${G.season} · after Week ${G.week}${nt ? ' · no trades in this challenge' : pre ? ` · <span class="${E.DEADLINE_WEEK - G.week <= 2 ? 'warn' : ''}">trade deadline in ${E.DEADLINE_WEEK - G.week} week${E.DEADLINE_WEEK - G.week !== 1 ? 's' : ''}</span>` : ' · past the trade deadline'}</div>
     <h2>${r.w}-${r.l}${k && k.n >= 2 ? ` · ${k.win ? 'won' : 'lost'} ${k.n} straight` : ''}${helpBtn('pre')}</h2>
-    <p class="lead">${pre ? `<span class="${E.DEADLINE_WEEK - G.week <= 2 ? 'warn' : ''}">${esc(deadlineLine())}.</span> Trade and sign free agents any week until then.` : 'The trade deadline has passed. You can still sign free agents.'}</p></div>
-    <div class="row">${playBtn()}<button class="btn go lg" data-act="${pre ? 'toDeadline' : 'simRest'}">${pre ? 'Sim to the trade deadline' : 'Sim rest of season'}</button></div></section>
-  ${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
+    <p class="lead">${nt ? 'No trades in this challenge. You can sign free agents any week.' : pre ? `<span class="${E.DEADLINE_WEEK - G.week <= 2 ? 'warn' : ''}">${esc(deadlineLine())}.</span> Trade and sign free agents any week until then.` : 'The trade deadline has passed. You can still sign free agents.'}</p></div>
+    <div class="row">${playBtn()}<button class="btn lg keep" data-act="${pre ? 'toDeadline' : 'simRest'}">${pre ? (nt ? 'Sim to midseason' : 'Sim to the trade deadline') : 'Sim rest of season'}</button></div></section>
+  ${chaseBar()}${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
 }
 // Where the whole league is projected to finish, from 600 simulated seasons with today's rosters
 function projAll(s) {
@@ -1724,10 +1931,10 @@ function projSheet() {
 function homePre() {
   const first = G.season === 2026;
   const s = G.season, fresh = first ? [] : newFaces(s);
-  return `<section class="hero"><div><div class="kicker">${s} season preview · trades open until the Week ${E.DEADLINE_WEEK} deadline ${modeTag(G.mode)}</div>
+  return `<section class="hero"><div><div class="kicker">${s} season preview · ${noTrades() ? 'no trades' : `trades open until the Week ${E.DEADLINE_WEEK} deadline`} ${modeTag(G.mode)}</div>
     <h2>${first ? `Week 1 with the ${esc(G.teams[G.user].nick)}` : `Your ${s} team`}${helpBtn('pre')}</h2>
-    <p class="lead">Trades are open every week until the deadline after Week ${E.DEADLINE_WEEK}. Take it one game at a time, or sim ahead.</p></div>
-    <div class="row"><button class="btn keep" data-act="toDeadline">Sim to the trade deadline</button><button class="btn go lg playbtn" data-act="playWeek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play Week 1</button></div></section>
+    <p class="lead">${noTrades() ? 'No trades in this challenge.' : `Trades are open every week until the deadline after Week ${E.DEADLINE_WEEK}.`} Take it one game at a time, or sim ahead.</p></div>
+    <div class="row"><button class="btn keep" data-act="toDeadline">${noTrades() ? 'Sim to midseason' : 'Sim to the trade deadline'}</button><button class="btn go lg playbtn" data-act="playWeek"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg>Play Week 1</button></div></section>
   ${kpiStrip(s)}<div class="homegrid">${homeMain(s, hypeCard(s) + projCard(s) + (fresh.length ? `<div class="card o4"><div class="cardh"><h3>New this year</h3><span class="small muted">${fresh.length} new starter${fresh.length !== 1 ? 's' : ''}</span></div><div class="plist">${fresh.slice(0, 6).map(p => `<div class="trow">${pRow(p, `<span class="gold">${esc(p.how)}</span>`)}</div>`).join('')}</div></div>` : ''))}${sideCards()}</div>`;
 }
 // The season ahead: how hard the schedule is, the national games, and the dates to circle
@@ -1761,7 +1968,7 @@ function primeIntro(w) {
     <h2 class="ptname">${esc(pt.n)}</h2>${pt.d ? `<p class="small">${esc(pt.d)}</p>` : ''}
     <div class="ptmatch">${side(g[1], a)}<span class="ptat">at</span>${side(g[2], h)}</div>
     <div class="ptfacts"><span>${esc(h.nick)} home crowd</span><span>Your chances <b class="${pc >= 55 ? 'good' : pc <= 45 ? 'bad' : ''}">${pc}%</b></span><span>The whole country is watching: fans react 50% more</span></div>
-    <div class="row end"><button class="btn ghost" data-act="closeModal">Not yet</button><button class="btn go lg" data-act="playWeek" data-pt="1">Kick off</button></div></div>`, true);
+    <div class="row end"><button class="btn ghost" data-act="closeModal">Not yet</button><button class="btn" data-act="playWeek" data-pt="1">Skip to the result</button><button class="btn go lg" data-act="playWeek" data-pt="1" data-watch="1">Watch it live</button></div></div>`, true);
   return true;
 }
 // Deadline day: the league's moves and the rumors, on a ticker
@@ -1799,8 +2006,8 @@ function homeDeadline() {
   const r = E.record(G.user, G.season);
   return `${deadlineBanner()}<section class="hero"><div><div class="kicker">${G.season} trade deadline · after Week ${G.week}</div>
     <h2>You are ${r.w}-${r.l}. ${r.l === 0 ? 'Still perfect.' : r.w >= 6 ? 'In the hunt.' : 'Buy or sell?'}${helpBtn('deadline')}</h2></div>
-    <div class="row">${playBtn('Closes trades until the offseason')}<button class="btn go lg" data-act="simRest">Sim rest of season</button></div></section>
-  ${deadlineTicker()}${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
+    <div class="row">${playBtn('Closes trades until the offseason')}<button class="btn lg keep" data-act="simRest">Sim rest of season</button></div></section>
+  ${chaseBar()}${isSide(G) ? challengeCard() : ''}${noTrades() ? '' : deadlineTicker()}${kpiStrip(G.season, true)}<div class="homegrid">${homeMain(G.season)}${sideCards()}</div>`;
 }
 function homePlayoffs() {
   const P = G.playoffs[G.season];
@@ -1813,7 +2020,7 @@ function homePlayoffs() {
     <h2>${alive && opp ? `${esc(rn)}: ${mine.h === G.user || mine.neutral ? 'vs' : 'at'} the ${esc(G.teams[opp].nick)}` : esc(f.label) + '.'}${helpBtn('playoffs')}</h2>
     <p class="lead">${alive ? `${4 - P.round} win${4 - P.round !== 1 ? 's' : ''} from a title. Play one round at a time, or sim ahead.` : 'Your season is over. Finish the bracket to see who wins it.'}</p></div>
     <div class="row">${alive && P.round < 3 ? '<button class="btn" data-act="poRun">Sim to the Super Bowl</button>' : ''}<button class="btn ${alive ? 'ghost' : ''}" data-act="poSkip">${alive ? 'Sim to the end' : 'Finish the playoffs'}</button>${alive ? `<button class="btn go lg" data-act="poNext">Play the ${esc(rn)}</button>` : ''}</div></section>
-  ${alive && f.l === 0 && !P.champ ? `<div class="chasebar"><b>${f.w}-0</b><span>${21 - f.w} win${21 - f.w !== 1 ? 's' : ''} from the first perfect season ever</span></div>` : ''}
+  ${alive && !P.champ ? chaseBar() : ''}
   ${P.round === 3 && games[0] ? sbHero(games[0]) : ''}
   ${alive && opp ? previewCard(opp, mine.h === G.user, `Your ${rn} game`, `#${seed} vs #${mine.h === G.user ? mine.aSeed : mine.hSeed}`, mine.neutral) : ''}
   ${games.length && P.round !== 3 ? `<div class="card"><div class="cardh"><h3>${esc(rn)}</h3><span class="small muted">${games.length} game${games.length !== 1 ? 's' : ''}</span></div><div class="pomatch">${games.map(m => { const p = Math.round(E.homeWinP(m.a, m.h, m.neutral) * 100), me = m.a === G.user || m.h === G.user;
@@ -1835,7 +2042,7 @@ function homeSeasonDone() {
   return `${challengeCard()}<section class="hero"><div><div class="kicker">${G.season} final</div>
     <h2>${f.w}-${f.l}. ${esc(f.label)}.</h2>
     <p class="lead">${f.perfect ? 'You did it. 21-0.' : `${esc(G.teams[P.champ].nick)} won it all.`}${gm ? ` Goal <b class="${gm.met ? 'gold' : 'bad'}">${gm.met ? 'met' : 'missed'}</b>.` : ''}</p>${verdictLine(G.season)}</div>
-    <button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button>${!needsReport() && !G.fired ? '<button class="btn" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run it</button>' : ''}</section>
+    ${isSide(G) && (G.daily || G.fired) ? `<button class="btn go lg" data-act="${nextAction().act}">${esc(nextAction().label)}</button></section>` : `<button class="btn go lg" data-act="${needsReport() ? 'final' : G.fired ? 'newgame' : 'offseason'}">${needsReport() ? 'See your report card' : G.fired ? 'Pick a new team' : `Start the ${G.season + 1} offseason`}</button>${!needsReport() && !G.fired ? '<button class="btn" data-act="autoOff" title="Keeps your starters, fills needs in free agency, drafts, then shows you the review">Let my staff run it</button>' : ''}</section>`}
   ${f.perfect ? `<div class="perfbanner"><b>21-0</b><span>The perfect season. Nobody has ever done it.</span><button class="btn go" data-act="relivePerfect">Relive it</button></div>` : ''}
   ${P.champ === G.user ? `<div class="champbanner"><span class="kicker">${esc(E.superBowlInfo(G.season).name)} champions · ${esc(E.superBowlInfo(G.season).city)}</span><b>${esc(G.teams[G.user].name)}</b><span class="small muted">${f.perfect ? 'And nobody beat them. 21-0.' : `${f.w}-${f.l}, ${G.season}`}</span></div>` : ''}
   ${seasonScoreCard(G.season)}${resultsStrip(G.season)}${E.goalStatus(G.season).length ? `<div class="card"><div class="cardh"><h3>Season goals</h3><span class="small muted">${E.goalStatus(G.season).filter(x => x.done).length} of 3</span></div>${goalsList(G.season)}</div>` : ''}${awardsCard(G.season)}
@@ -2652,6 +2859,8 @@ function deadlinePlan() {
     ${after}</div>`;
 }
 function renderTrade() {
+  if (noTrades()) return `<section class="hero"><div><h2>No trades</h2></div></section>
+    <div class="card closedcard"><h3>That is the challenge.</h3><p class="muted">Every deal is off the table in this run. Free agents and your game plan are how you get better.</p>${midseasonOpen() && G.phase !== 'playoffs' ? '<div class="row"><button class="btn go" data-act="faSheet">Sign a free agent</button></div>' : ''}</div>`;
   if (!tradeOpen()) {
     const why = G.phase === 'playoffs' ? 'No trades during the playoffs.' : G.phase === 'final' ? 'The run is over.' : G.phase === 'seasondone' ? 'The season is over.' : `The trade deadline passed after Week ${E.DEADLINE_WEEK}, the same as in the NFL.`;
     return `<section class="hero"><div><h2>Trades are closed</h2></div></section>
@@ -4084,6 +4293,7 @@ function render() {
   UI.hdrVals = hv;
   if (UI.celebrate && !UI.reel) { UI.celebrate = false; setTimeout(() => { confetti(); buzz([40, 60, 40, 60, 120]); }, 150); }
   if (UI.perfect && !UI.reel && !$('.cast')) { const s = UI.perfect; UI.perfect = null; setTimeout(() => perfectShow(s), 250); }
+  else if (dailyDue() && !UI.reel && !$('.cast') && !$('.pfshow')) { G.daily.shown = 1; persist(); setTimeout(dayShow, 350); }
   // the latest game in view in the results strip
   $$('.rstrip').forEach(rs => { if (rs.scrollWidth > rs.clientWidth) rs.scrollLeft = rs.scrollWidth; });
   // keep the pick on the clock in view in the draft ticker
@@ -4146,6 +4356,7 @@ function endSeasonIfDone() {
     G.awards = G.awards || {};
     if (!G.awards[G.season]) G.awards[G.season] = E.awards(G.season);
     recordRun(false);
+    finishDaily();
   }
 }
 // Switch team: every team on one sheet, one tap to choose, one to confirm
@@ -4155,7 +4366,7 @@ function switchSheet(pick) {
     const t = DATA.teams[pick], same = G && pick === G.user;
     modal(`<div class="sheeth"><div><div class="kicker">New team</div><h3>${same ? `Start the ${esc(t.nick)} over?` : `Take over the ${esc(t.name)}?`}</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
       <div class="swconfirm">${badge(pick)}<div><b>${esc(t.name)}</b><span class="small muted">${E.teamRating(pick).ovr} OVR · Week 1, 2026</span></div></div>
-      <p class="muted">${G ? 'Your current run ends here. Finished seasons stay on your résumé.' : ''}</p>
+      <p class="muted">${G ? 'Your current run ends here. Finished seasons stay on your résumé.' : ''}${slotMeta('main') ? ` This also replaces your saved ${esc(DATA.teams[slotMeta('main').t].nick)} game.` : ''}</p>
       <div class="row end"><button class="btn" data-act="switchTeam">Pick another</button><button class="btn go" data-act="switchGo" data-t="${pick}">${same ? 'Start over' : `Start with the ${esc(t.nick)}`}</button></div>`);
     return;
   }
@@ -4202,6 +4413,18 @@ function autoOffseason() {
   UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0);
   toast('Your staff ran the offseason. Here is how it went.');
 }
+// nothing about one game may leak into the next one's screens
+function resetUI() {
+  Object.assign(UI, {give: [], get: [], partner: null, cutSel: null, found: null, proj: null, projAll: null, tab: 'home', tview: null, ptSeen: null, nextOpp: null, declined: [], counterOf: null, blockDeals: null, opts: null, faYrs: {}, rYrs: {}, faApy: {}, faLast: {}, hdrVals: null, celebrate: false, perfect: null, statKey: null, scoreWk: undefined});
+}
+function loadGame(str) {
+  G = E.load(str); E.attachData(DATA); resetUI();
+  if (!G.start) G.start = E.snapshotFromData(DATA, G.user);
+  G.offers = G.offers || []; if (!G.startedAt) G.startedAt = Date.now();
+  // closed during the Super Bowl broadcast: the game was played, so the season is over
+  if (G.phase === 'playoffs' && G.playoffs[G.season] && G.playoffs[G.season].champ) { endSeasonIfDone(); persist(); }
+  if (G.playoffs[2026] && G.playoffs[2026].champ) recordRun(G.phase === 'final');
+}
 function startGame(t, seed) {
   seed = seed || (Date.now() % 2000000000) || 1;
   G = E.newGame(DATA, t, seed);
@@ -4209,7 +4432,7 @@ function startGame(t, seed) {
   const o = E.teamRating(t).ovr;
   G.startRank = E.teamList().filter(x => E.teamRating(x).ovr > o).length + 1;
   G.mode = UI.mode === 'worst' ? 'worst' : 'standard';
-  UI.give = []; UI.get = []; UI.cutSel = null; UI.found = null; UI.proj = null; UI.tab = 'home'; UI.tview = null;
+  resetUI();
   E.refreshOffers();
 }
 // a deal is only listed if it can be made, as is or after the one-tap fix (restructure, release, salary back)
@@ -4236,10 +4459,10 @@ function dealsSheet(id) {
 // and says exactly what it will skip.
 const TIME_ACTS = new Set(['playWeek', 'toDeadline', 'simRest', 'poNext', 'poSkip', 'poRun', 'offseason', 'toResign', 'toFA', 'faWave', 'toDraft', 'toMyPick', 'draftNext', 'draftP', 'finishDraft', 'toCamp', 'toCutdown', 'startS2']);
 const BIG = {
-  simRest: () => { const n = 18 - G.week, open = G.phase === 'deadline' || G.week < E.DEADLINE_WEEK, offers = offerCount();
+  simRest: () => { const n = 18 - G.week, open = !noTrades() && (G.phase === 'deadline' || G.week < E.DEADLINE_WEEK), offers = offerCount();
     return {title: open ? 'Skip the trade deadline?' : `Sim the last ${n} weeks?`, warn: open,
       body: `Plays Weeks ${G.week + 1} to 18 without stopping.${open ? ` Trades close after Week ${E.DEADLINE_WEEK} and do not reopen until the offseason.` : ''}${offers ? ` Your ${offers} offer${offers !== 1 ? 's' : ''} will expire.` : ''}`, go: 'Sim to Week 18'}; },
-  playWeek: () => G.phase === 'deadline' ? {title: `Play Week ${G.week + 1} and close trades?`, warn: true, body: `This is the trade deadline. Once you play, trades close until the offseason.${offerCount() ? ` Your ${offerCount()} offer${offerCount() !== 1 ? 's' : ''} will expire.` : ''}`, go: `Play Week ${G.week + 1}`} : null,
+  playWeek: () => G.phase === 'deadline' && !noTrades() ? {title: `Play Week ${G.week + 1} and close trades?`, warn: true, body: `This is the trade deadline. Once you play, trades close until the offseason.${offerCount() ? ` Your ${offerCount()} offer${offerCount() !== 1 ? 's' : ''} will expire.` : ''}`, go: `Play Week ${G.week + 1}`} : null,
   poSkip: () => { const P = G.playoffs[G.season], alive = P && !Object.prototype.hasOwnProperty.call(P.elim, G.user); return alive ? {title: 'Sim the rest of the playoffs?', body: 'Your games are simmed too, all the way to the Super Bowl or until you are knocked out.', go: 'Sim to the end'} : null; },
   toDraft: () => { if (!G.fa || G.fa.wave > 3) return null; const d = E.depth(G.user), empty = E.POS_ORDER.filter(pos => d[pos].length < E.STARTERS[pos]);
     return {title: 'Leave free agency early?', warn: empty.length > 0, body: `Wave ${G.fa.wave} of 3 is still open. The players left sign elsewhere.${empty.length ? ` You still have no starter at ${empty.join(', ')}.` : ''}`, go: 'Go to the draft'}; },
@@ -4257,6 +4480,7 @@ document.addEventListener('click', e => {
   if (UI.guide != null && !e.target.closest('#guide')) showGuide(null);
   if (UI.ddOpen && !e.target.closest('.dd')) { UI.ddOpen = null; if (!e.target.closest('[data-act],[data-tab]')) { render(); return; } }
   const tb = e.target.closest('[data-tab]');
+  if (tb && tb.dataset.tab === 'trade') markFirst('offers');
   if (tb && !tb.closest('[data-act]')) { closeModal(); go(tb.dataset.tab); return; }
   const el = e.target.closest('[data-act]');
   if (!el) return;
@@ -4264,6 +4488,7 @@ document.addEventListener('click', e => {
   if (el.disabled) return;
   const a = el.dataset.act, id = el.dataset.id;
   if (el.classList.contains('go')) sfx('tap');
+  if (a === 'needPos' || a === 'needsSheet') markFirst('need'); else if (a === 'openInbox' || a === 'tradeTab') markFirst('offers'); else if (a === 'matchSheet') markFirst('plan');
   const fromSheet = el.closest('#layer .sheet');
   if (fromSheet && SHEET_NAV.has(a)) UI.pushSheet = {html: fromSheet.innerHTML, wide: fromSheet.classList.contains('wide')};
   else if (a !== 'sheetBack') UI.pushSheet = null;
@@ -4277,16 +4502,16 @@ document.addEventListener('click', e => {
     case 'sheetBack': { const prev = (UI.sheetStack || []).pop(); if (!prev) { closeModal(); return; } UI.backing = true; UI.pushSheet = null; modal(prev.html.replace(/<div class="sbackbar">[\s\S]*?<\/div>/, '').replace(/<button class="sback"[^>]*>‹ Back<\/button>/, ''), prev.wide); return; }
     case 'pick': {
       const t = el.dataset.t;
-      modal(`<div class="sheeth"><div><div class="kicker">Take the job</div><h3>Run the ${esc(DATA.teams[t].name)}?</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${(() => { E.newGame(DATA, t, 1); const r = E.teamRating(t), qb = r.d.QB[0], rank = E.teamList().filter(x => E.teamRating(x).ovr > r.ovr).length + 1, cap = E.G.cap[2026] - E.payroll(t); const goal = [[4, 'Win it all'], [10, 'Deep run'], [18, 'Playoffs'], [25, 'Winning record'], [32, 'Show progress']].find(g => rank <= g[0])[1]; return `<div class="kpis pickkpis"><div><b class="num ${oc(r.ovr)}">${r.ovr}</b><span>OVR · #${rank}</span></div><div><b class="num">${money(cap)}</b><span>Cap space</span></div><div><b>${esc(goal)}</b><span>Owner expects</span></div></div>${qb ? `<p class="small muted">QB ${esc(qb.n)} (${qb.ovr})</p>` : ''}`; })()}<div class="row end"><button class="btn" data-act="closeModal">Back</button><button class="btn go" data-act="confirmPick" data-t="${t}">Take the job</button></div>`);
+      modal(`<div class="sheeth"><div><div class="kicker">Take the job</div><h3>Run the ${esc(DATA.teams[t].name)}?</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${(() => { E.newGame(DATA, t, 1); const r = E.teamRating(t), qb = r.d.QB[0], rank = E.teamList().filter(x => E.teamRating(x).ovr > r.ovr).length + 1, cap = E.G.cap[2026] - E.payroll(t); const goal = [[4, 'Win it all'], [10, 'Deep run'], [18, 'Playoffs'], [25, 'Winning record'], [32, 'Show progress']].find(g => rank <= g[0])[1]; return `<div class="kpis pickkpis"><div><b class="num ${oc(r.ovr)}">${r.ovr}</b><span>OVR · #${rank}</span></div><div><b class="num">${money(cap)}</b><span>Cap space</span></div><div><b>${esc(goal)}</b><span>Owner expects</span></div></div>${qb ? `<p class="small muted">QB ${esc(qb.n)} (${qb.ovr})</p>` : ''}`; })()}${slotMeta('main') ? `<p class="small warn">This replaces your saved ${esc(DATA.teams[slotMeta('main').t].nick)} game.</p>` : ''}<div class="row end"><button class="btn" data-act="closeModal">Back</button><button class="btn go" data-act="confirmPick" data-t="${t}">Take the job</button></div>`);
       return;
     }
-    case 'confirmPick': { startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } persist(); render(); hiredSheet(!seen); return; }
+    case 'confirmPick': { dropSlot('main'); startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } seenOnb(); if (!seen) G.first = {}; persist(); render(); hiredSheet(false); return; }
     case 'runback': { const t = G.user; runBack(); toast(`Back to Week 1 with the ${DATA.teams[t].nick}. Try ${G.tryN}.`); window.scrollTo(0, 0); break; }
     case 'resume': readSave().then(str => {
-        if (!str) { toast('Could not load the save.'); return; }
-        try { G = E.load(str); E.attachData(DATA); if (!G.start) G.start = E.snapshotFromData(DATA, G.user); G.offers = G.offers || []; if (!G.startedAt) G.startedAt = Date.now(); if (G.playoffs[2026] && G.playoffs[2026].champ) recordRun(G.phase === 'final'); } catch (err) { toast('Could not load the save.'); return; }
-        UI.tab = 'home'; render(); window.scrollTo(0, 0);
-      }).catch(() => toast('Could not load the save.')); return;
+        if (!str) { toast('Could not load the save.'); render(); return; }
+        try { loadGame(str); } catch (err) { console.error(err); G = null; toast('Could not load the save.'); render(); return; }
+        render(); window.scrollTo(0, 0); dailyHello();
+      }).catch(() => { toast('Could not load the save.'); render(); }); return;
     case 'closeModal': closeModal(); UI.found = null; if (UI.hiredGuide) { UI.hiredGuide = false; setTimeout(() => showGuide(0), 300); } return;
     case 'faSheet': faSheet(el.dataset.k); return;
     case 'flexMove': { const p = G.players[id], back = !el.dataset.k, from = back ? (G.flex || {})[id] : p.pos; E.setFlex(id, el.dataset.k || null); persist(); render(); depthModal(back ? from : el.dataset.k); toast(back ? `${p.n} is back at ${p.pos}.` : `${p.n} now plays ${el.dataset.k}.`); return; }
@@ -4296,9 +4521,17 @@ document.addEventListener('click', e => {
     case 'bannerWall': bannerWall(); return;
     case 'gmSheet': gmSheet(); return;
     case 'weeklyBoard': weeklyBoard(); return;
-    case 'weeklyStart': { if (hasSave() && G && !G.weekly && !confirm('Start this week\'s challenge? Your saved game will be replaced.')) return; closeModal(); startWeekly(); persist(); render(); window.scrollTo(0, 0); toast(`${G.weekly.n}: try ${G.tryN}.`); return; }
+    case 'weeklyStart': beginSide(() => { startWeekly(); return `${G.weekly.n}: try ${G.tryN}.`; }); return;
+    case 'dailyGo': dailyGo(); return;
+    case 'dailySheet': dailySheet(); return;
+    case 'dailyBoard': dailyBoard(); return;
+    case 'dailyShare': shareDaily(); return;
+    case 'dayShow': dayShow(); return;
+    case 'backMain': backToMain(); return;
+    case 'firstDone': delete G.first; break;
+    case 'keepDaily': G.kept = 1; G.mode = 'standard'; E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); toast(`The ${G.teams[G.user].nick} are yours. On to ${G.season}.`); break;
     case 'vsShare': shareVs(); return;
-    case 'vsStart': { const P = UI.vsIn; if (!P) return; UI.vsIn = null; closeModal(); startVs(P); persist(); render(); window.scrollTo(0, 0); toast(`Beat ${P.s}. Try ${G.tryN}.`); return; }
+    case 'vsStart': { const P = UI.vsIn; if (!P) return; UI.vsIn = null; beginSide(() => { startVs(P); return `Beat ${P.s}. Try ${G.tryN}.`; }); return; }
     case 'tagIt': { const r = E.tagPlayer(id, el.dataset.k); toast(r.msg); if (r.ok) { persist(); render(); } return; }
     case 'previewSheet': previewSheet(); return;
     case 'pressSheet': pressSheet(); return;
@@ -4415,8 +4648,8 @@ document.addEventListener('click', e => {
       [L[i], L[j]] = [L[j], L[i]]; E.setDepth(pos, L); persist(); depthModal(pos); render(); return;
     }
     case 'depthReset': E.setDepth(el.dataset.pos, []); persist(); depthModal(el.dataset.pos); render(); return;
-    case 'playWeek': { const w = G.week + 1, k = `${G.season}-${w}`; if (!el.dataset.pt && G.phase !== 'playoffs' && UI.ptSeen !== k) { UI.ptSeen = k; if (primeIntro(w)) return; } playWeek(); return; }
-    case 'toDeadline': if ((G.phase !== 'season' && G.phase !== 'preseason') || G.week >= E.DEADLINE_WEEK) return; G.phase = 'season'; UI.tview = null; simWithReel(`${G.season} · Weeks ${G.week + 1}-${E.DEADLINE_WEEK}`, () => { E.simTo(E.DEADLINE_WEEK); G.phase = 'deadline'; E.updateConfidence('deadline'); E.refreshOffers(); UI.proj = null; }); return;
+    case 'playWeek': { const w = G.week + 1, k = `${G.season}-${w}`; if (!el.dataset.pt && G.phase !== 'playoffs' && UI.ptSeen !== k) { UI.ptSeen = k; if (primeIntro(w)) return; } playWeek(!!el.dataset.watch); return; }
+    case 'toDeadline': if ((G.phase !== 'season' && G.phase !== 'preseason') || G.week >= E.DEADLINE_WEEK) return; G.phase = 'season'; UI.tview = null; simWithReel(`${G.season} · Weeks ${G.week + 1}-${E.DEADLINE_WEEK}`, () => { E.simTo(E.DEADLINE_WEEK); G.phase = noTrades() ? 'season' : 'deadline'; E.updateConfidence('deadline'); E.refreshOffers(); UI.proj = null; }); return;
     case 'simRest': if (G.phase !== 'season' && G.phase !== 'deadline' && G.phase !== 'preseason') return; if (G.phase === 'preseason') G.phase = 'season'; UI.give = []; UI.get = []; G.offers = []; simWithReel(`${G.season} · Weeks ${G.week + 1}-18`, () => { finishRegular(); UI.tab = 'home'; }); return;
     case 'poNext': {
       if ($('.cast')) return;                                   // one game on screen at a time
@@ -4632,7 +4865,7 @@ document.addEventListener('click', e => {
       const p = G.players[id]; if (!p || !G.teams[p.tm]) return;
       UI.partner = p.tm; UI.get = [id]; UI.give = []; UI.tposGet = 'ALL';
       const g = E.balanceTrade(UI.partner, [], UI.get);
-      if (!tradeOpen()) { closeModal(); popup('Trades are closed', 'Not right now', `<p class="lead">${esc(G.phase === 'playoffs' ? 'No trades during the playoffs. They reopen in the offseason.' : `The trade deadline after Week ${E.DEADLINE_WEEK} has passed. Trades reopen in the offseason.`)}</p>`); return; }
+      if (!tradeOpen()) { closeModal(); popup('Trades are closed', 'Not right now', `<p class="lead">${esc(noTrades() ? 'This challenge does not allow trades.' : G.phase === 'playoffs' ? 'No trades during the playoffs. They reopen in the offseason.' : `The trade deadline after Week ${E.DEADLINE_WEEK} has passed. Trades reopen in the offseason.`)}</p>`); return; }
       if (g) { UI.give = g; toast('Here is what they would want. Take things out with ×, then make the call.'); UI.tview = 'make'; closeModal(); persist(); go('trade'); return; }
       UI.tview = 'make'; closeModal(); persist(); go('trade');
       { const why = E.whyNoDeal(id), cap = /cap/i.test(why);
@@ -4659,7 +4892,7 @@ document.addEventListener('click', e => {
     case 'autoOff': autoOffseason(); return;
     case 'switchTeam': switchSheet(); return;
     case 'switchPick': switchSheet(el.dataset.t); return;
-    case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(() => hiredSheet(false), 200); return; }
+    case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); dropSlot('main'); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(() => hiredSheet(false), 200); return; }
     case 'gmPhoto': { const i = $('#gmPhotoIn'); if (i) i.click(); return; }
     case 'gmCam': camSheet(); return;
     case 'camSnap': camSnap(); return;
@@ -4671,10 +4904,7 @@ document.addEventListener('click', e => {
     case 'shareSize': openShare(UI.shareKind, el.dataset.k); return;
     case 'saveCard': saveCard(); return;
     case 'shareCard': shareCard(); return;
-    case 'onbNext': UI.onbStep = (UI.onbStep || 0) + 1; render(); window.scrollTo(0, 0); return;
-    case 'onbBack': UI.onbStep = Math.max(0, (UI.onbStep || 0) - 1); render(); return;
-    case 'onbDone': ONB_SEEN = true; try { localStorage.setItem('21-0-onboard', '1'); } catch (err) { /* storage unavailable */ } UI.onbStep = null; render(); window.scrollTo(0, 0); return;
-    case 'onbAgain': ONB_SEEN = false; UI.onbStep = 0; render(); window.scrollTo(0, 0); return;
+    case 'onbAgain': helpSheet('run'); return;
     case 'askReset': modal(`<div class="sheeth"><h3>Start over?</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">This erases your current game. Your résumé keeps every finished season.</p><div class="row end"><button class="btn" data-act="closeModal">Cancel</button><button class="btn danger" data-act="newgame">Start over</button></div>`); return;
     case 'newgame': forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); G = null; closeModal(); UI.tab = 'home'; render(); window.scrollTo(0, 0); return;
   }
@@ -4721,11 +4951,14 @@ loadLocalCareer();
 Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
   .then(([d, h]) => {
     DATA = d; HEADS = h;
+    DAILY_RANK = CH.rankTeams(E, DATA);
+    askHouse();
     readVsLink();
     if (hasSave()) { const b = document.createElement('button'); b.dataset.act = 'resume'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }
     else render();
     connectCareer();
     if (UI.vsIn) setTimeout(vsInvite, 400);
+    setInterval(tickClock, 1000);
   })
   .catch(() => { $('#app').innerHTML = '<p>Could not load the rosters. Reload the page to try again.</p>'; });
 })();

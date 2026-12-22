@@ -2300,7 +2300,7 @@ function gameTimeCalls(w) {
   for (const p of Object.values(G.players)) {
     if (!p.inj || !G.teams[p.tm] || (p.injS !== 'Questionable' && p.injS !== 'Doubtful')) continue;
     const plays = rand() < (p.injS === 'Questionable' ? .6 : .2);
-    if (p.tm === G.user) G.news.unshift(plays ? `${p.n} (${p.injS.toLowerCase()}, ${p.injT}) is active for Week ${w}.` : `${p.n} (${p.injS.toLowerCase()}) is inactive for Week ${w}.`);
+    if (p.tm === G.user) G.news.unshift(plays ? `${p.n} (${p.injS.toLowerCase()}${p.injT ? `, ${p.injT}` : ''}) is active for Week ${w}.` : `${p.n} (${p.injS.toLowerCase()}) is inactive for Week ${w}.`);
     if (plays) { p.inj = false; delete p.injW; delete p.injPre; delete p.injT; delete p.injS; if (CACHE) { delete CACHE.d[p.tm]; delete CACHE.tr[p.tm]; } }
   }
 }
