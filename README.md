@@ -77,7 +77,10 @@
 - **A daily challenge.** One team, one twist, one season, the same for everyone and new at midnight. Eleven scenarios rotate (cap hell, a hurt quarterback, a war chest of first-round picks, taking over on deadline day...), each with three stars to chase. The house plays the same team without making a move, and its score is the one to beat. Your first finished season counts and keeps your streak; the result shares as a grid of wins and losses. Your franchise is set aside while you play and is one tap away after.
 - **A weekly challenge.** One scenario over two seasons, with as many tries as you like.
 - **Watch any game live.** Every regular-season game can be watched play by play, not only the playoffs, and an unbeaten start puts the count to 21 on screen.
-- **Calm by default.** No slides before you play: the front page says what the game is in three lines, and your first game comes with a short list of things to try. Start over is always one tap away. After that, Home shows four numbers and a short list of things that might need you: the owner, trade offers, season goals, the locker room, injuries, needs. Each one opens the full detail. On a wide screen the sections and the next step live in a sidebar; on a phone they live in the bottom bar.
+- **Levels and medals.** Wins, streaks, upsets, shutouts, trades, draft steals and dailies earn XP and 35 medals. Levels bring new titles and new celebrations. They are for show and never change a rating, a game or a challenge score.
+- **Call your shot.** Before each game, predict one thing (win by 10, three sacks, no interceptions) for bonus XP. A miss costs nothing.
+- **A live broadcast.** Win odds that move with every play, touchdowns across the screen, a red zone alert and your called shot tracked as it happens. Effects and sound each turn off with one tap.
+- **A quick start.** No slides before you play: the front page says what the game is in three lines, and your first game comes with a short list of things to try. Start over is always one tap away. After that, Home shows four numbers and a short list of things that might need you: the owner, trade offers, season goals, the locker room, injuries, needs. Each one opens the full detail. On a wide screen the sections and the next step live in a sidebar; on a phone they live in the bottom bar.
 - **Built for phones.** A bottom tab bar with one big Next button, plus installable to your home screen.
 - **Saves that stay out of the way.** The game saves itself once you pause, compressed and in the background, and right away when you leave the page, so a tap never waits on a save. Each offseason the league drops what it no longer needs (free agents nobody will sign, old box scores and drive logs, past draft classes), so the save stays around 2 MB of game and a few hundred KB on disk, and late seasons play as fast as the first.
 
@@ -117,6 +120,7 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `engine.js` | Game engine: ratings, trade values, the sim, offseason, draft, free agency, awards |
 | `app.js` | Interface |
 | `challenges.js` | Daily and weekly challenges: scenarios, the rotation, stars and scoring |
+| `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
 | `daily-worker.js` | Plays the daily hands-off in the background for the score to beat |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |
