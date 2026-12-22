@@ -79,7 +79,7 @@
 - **A weekly challenge.** One scenario over two seasons, with as many tries as you like.
 - **Watch any game live.** Every regular-season game can be watched play by play, not only the playoffs, and an unbeaten start puts the count to 21 on screen.
 - **Fast without giving anything up.** Play on runs the season week after week and stops only when something needs you: a starter hurt, two straight losses, a national TV game next, or the trade deadline. You choose what stops it, and one week at a time is always one tap away. In the offseason your staff fills in a plan on each screen (who to keep, one free-agent upgrade per need, who to release); change anything, then confirm it all in one tap.
-- **A loading screen that means it.** The record counts up from 0-0 as the game really downloads, and leaves the moment the game is ready. Returning players see their own team and record.
+- **A loading screen that means it.** The record counts up from 0-0 as the game downloads, and leaves the moment the game is ready. Returning players see their own team and record.
 - **Season cards.** Every season ends with a card to share: your record, each game as a square, the finish and your best player.
 - **Levels and medals.** Wins, streaks, upsets, shutouts, trades, draft steals and dailies earn XP and 35 medals. Levels bring new titles and new celebrations. They are for show and never change a rating, a game or a challenge score.
 - **Call your shot.** Before each game, predict one thing (win by 10, three sacks, no interceptions) for bonus XP. A miss costs nothing.
