@@ -2300,7 +2300,7 @@ function gameTimeCalls(w) {
   for (const p of Object.values(G.players)) {
     if (!p.inj || !G.teams[p.tm] || (p.injS !== 'Questionable' && p.injS !== 'Doubtful')) continue;
     const plays = rand() < (p.injS === 'Questionable' ? .6 : .2);
-    if (p.tm === G.user) G.news.unshift(plays ? `${p.n} (${p.injS.toLowerCase()}, ${p.injT}) is active for Week ${w}.` : `${p.n} (${p.injS.toLowerCase()}) is inactive for Week ${w}.`);
+    if (p.tm === G.user) G.news.unshift(plays ? `${p.n} (${p.injS.toLowerCase()}${p.injT ? `, ${p.injT}` : ''}) is active for Week ${w}.` : `${p.n} (${p.injS.toLowerCase()}) is inactive for Week ${w}.`);
     if (plays) { p.inj = false; delete p.injW; delete p.injPre; delete p.injT; delete p.injS; if (CACHE) { delete CACHE.d[p.tm]; delete CACHE.tr[p.tm]; } }
   }
 }
@@ -3250,7 +3250,7 @@ function makePick(prospect) {
   if (prospect.ovr == null) scoutProspect(prospect);
   const verdict = draftVerdict(prospect.ovr, prospect.lo, prospect.hi);
   addPlayer({id, draftYr: G.season, n: prospect.n, pos: prospect.pos, tm: slot.owner, age: Math.round((21 + (hashStr('age' + prospect.n) % 26) / 10) * 10) / 10, ovr: prospect.ovr, pot: prospect.pot, potWhy: `drafted #${slot.no}, ${prospect.sch}`, prior: prospect.ovr, cap: rookieCap(slot.no), end: G.season + 3, st25: `${prospect.sch} (big board #${prospect.rank})`, st26: '', inj: false, rook: true, draft: slot.no, how: slot.owner === G.user ? 'Draft' : undefined,
-    proj: [prospect.lo, prospect.hi], camp: 1, verdict, r1: slot.no <= 32 ? [G.season, slot.no] : undefined, prod: -1, hype: eggOf(prospect.n) ? eggOf(prospect.n).hype : Math.max(10, Math.round(70 - slot.no * .5)), egg: prospect.egg, hist: [[G.season, prospect.ovr, `Drafted #${slot.no}, scouts said ${prospect.lo}-${prospect.hi}`]]});
+    proj: [prospect.lo, prospect.hi], camp: 1, tr: prospect.traits, verdict, r1: slot.no <= 32 ? [G.season, slot.no] : undefined, prod: -1, hype: eggOf(prospect.n) ? eggOf(prospect.n).hype : Math.max(10, Math.round(70 - slot.no * .5)), egg: prospect.egg, hist: [[G.season, prospect.ovr, `Drafted #${slot.no}, scouts said ${prospect.lo}-${prospect.hi}`]]});
   slot.sel = {id, n: prospect.n, pos: prospect.pos, sch: prospect.sch, rank: prospect.rank, ovr: prospect.ovr, lo: prospect.lo, hi: prospect.hi, verdict};
   if (slot.owner === G.user) G.news.unshift(`Draft: you take ${prospect.n} (${prospect.pos}, ${prospect.sch}) at #${slot.no}.`);
   else if (slot.no <= 3) G.news.unshift(`Draft: the ${G.teams[slot.owner].nick} take ${prospect.n} (${prospect.pos}, ${prospect.sch}) at #${slot.no}.`);

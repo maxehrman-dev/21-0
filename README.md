@@ -66,6 +66,7 @@
 - **Game plans that matter.** Before every game pick how to attack (balanced, air it out, quick game, pound the rock) and how to defend (balanced, bring pressure, drop into coverage, stack the box). Your coach suggests one from the matchup and shows the odds of each; the other coach picks his own. Plans counter each other, coaches adjust at halftime, and the next week starts from a fresh suggestion unless you lock yours.
 - **Coaches.** Every team has a head coach and two coordinators. The offensive and defensive schemes decide which players fit, shown as Great, Good or Poor fit on player cards and free agents. Hiring is one tap in the offseason, with the expected wins each candidate adds. AI teams fire coaches midseason and on Black Monday, promote hot coordinators and bring their own schemes.
 - **Offseason review.** After the draft, before camp: your grade, how the roster moved, your draft class against the board, who came and went, your coaches and what changed around the league.
+- **Tags that fit the player.** Every tag comes from his own numbers: a sack artist, a road grader, a gunslinger. Open his card to see the stats behind it, a second strength if he has one, and where he stands on the team. Tags follow what he does in your seasons.
 - **Trend chips.** A player who is heating up or cooling off shows ▲ or ▼ with the change next to his name everywhere, so you never have to open his card to see it.
 - **Your GM photo.** Add any selfie and it becomes a studio-style headshot for the HIRED card you get when you take a job, your résumé and its share card. It stays on your device.
 - **Worst to first:** an optional mode limited to the 8 worst rosters.
@@ -74,7 +75,15 @@
 - **Scout ahead.** The next draft class is in League › More, well before draft day.
 - **Box scores for every game.** Tap any result for passing, rushing, receiving, defense and kicking lines and a player of the game. Season stats (completions, carries, targets, tackles, pass breakups, field goals) are built play by play and land in real NFL ranges.
 - **A draft you can follow.** The draft shows who is on the clock, a ticker of the picks around now, the big board, and the full order round by round.
-- **Calm by default.** A short welcome before you pick a team, then a four-step guide on your first game, both replayable; Start over is always one tap away. After that, Home shows four numbers and a short list of things that might need you: the owner, trade offers, season goals, the locker room, injuries, needs. Each one opens the full detail. On a wide screen the sections and the next step live in a sidebar; on a phone they live in the bottom bar.
+- **A daily challenge.** One team, one twist, one season, the same for everyone and new at midnight. Eleven scenarios rotate (cap hell, a hurt quarterback, a war chest of first-round picks, taking over on deadline day...), each with three stars to chase. The house plays the same team without making a move, and its score is the one to beat. Your first finished season counts and keeps your streak; the result shares as a picture card or as a text grid of wins and losses. Your franchise is set aside while you play and is one tap away after.
+- **A weekly challenge.** One scenario over two seasons, with as many tries as you like.
+- **Watch any game live.** Every regular-season game can be watched play by play, not only the playoffs, and an unbeaten start puts the count to 21 on screen.
+- **Fast without giving anything up.** Play on runs the season week after week and stops only when something needs you: a starter hurt, two straight losses, a national TV game next, or the trade deadline. You choose what stops it, and one week at a time is always one tap away. In the offseason your staff fills in a plan on each screen (who to keep, one free-agent upgrade per need, who to release); change anything, then confirm it all in one tap.
+- **Season cards.** Every season ends with a card to share: your record, each game as a square, the finish and your best player.
+- **Levels and medals.** Wins, streaks, upsets, shutouts, trades, draft steals and dailies earn XP and 35 medals. Levels bring new titles and new celebrations. They are for show and never change a rating, a game or a challenge score.
+- **Call your shot.** Before each game, predict one thing (win by 10, three sacks, no interceptions) for bonus XP. A miss costs nothing.
+- **A live broadcast.** Win odds that move with every play, touchdowns across the screen, a red zone alert and your called shot tracked as it happens. Effects and sound each turn off with one tap.
+- **A quick start.** No slides before you play: the front page says what the game is in three lines, and your first game comes with a short list of things to try. Start over is always one tap away. After that, Home shows four numbers and a short list of things that might need you: the owner, trade offers, season goals, the locker room, injuries, needs. Each one opens the full detail. On a wide screen the sections and the next step live in a sidebar; on a phone they live in the bottom bar.
 - **Built for phones.** A bottom tab bar with one big Next button, plus installable to your home screen.
 - **Saves that stay out of the way.** The game saves itself once you pause, compressed and in the background, and right away when you leave the page, so a tap never waits on a save. Each offseason the league drops what it no longer needs (free agents nobody will sign, old box scores and drive logs, past draft classes), so the save stays around 2 MB of game and a few hundred KB on disk, and late seasons play as fast as the first.
 
@@ -82,7 +91,7 @@
 
 | Key | Action |
 |---|---|
-| `N` | Do the next step (sim, play the next round, end the wave...) |
+| `N` | Do the next step (play on, play the next round, sign your shortlist...) |
 | `1`–`5` | Home, Roster, Trade, League, Résumé |
 | `Esc` | Close a pop-up or menu |
 
@@ -113,6 +122,10 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `index.html` | Page shell and every style |
 | `engine.js` | Game engine: ratings, trade values, the sim, offseason, draft, free agency, awards |
 | `app.js` | Interface |
+| `challenges.js` | Daily and weekly challenges: scenarios, the rotation, stars and scoring |
+| `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
+| `tags.js` | Player style tags (Deep threat, Run stuffer...) picked from each player's real numbers. Display only |
+| `daily-worker.js` | Plays the daily hands-off in the background for the score to beat |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |
 | `tests/` | Engine tests (`node --test`) |
