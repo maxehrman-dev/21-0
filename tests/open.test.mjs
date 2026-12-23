@@ -144,3 +144,16 @@ test('a challenge without trades gives them back when it is over', async () => {
   // a team that was kept before this was fixed
   p = await open(side(two, { kept: 1, mode: 'standard', daily })); opened(p, 'kept team'); p.tap({ act: 'offseason' }); assert.equal(trades(p), 'open');
 });
+
+test('the menu is not a way around free agency', async () => {
+  const p = await open({ '21-0-save-v1': seasonOver('SF', 10), '21-0-onboard': '1' }), list = /Sign a free agent/;
+  opened(p, 'season over'); p.tap({ act: 'offseason' }); p.tap({ act: 'toResign' });
+  assert.equal(game(p).step, 'resign');
+  p.tap({ act: 'faSheet' }); assert.doesNotMatch(p.html('#layer'), list, 'free agency has not opened yet');
+  p.tap({ act: 'menu' }); assert.match(p.html('#layer'), /Opens after re-signing/);
+  // the best player out there, at every step: only what is left after the market comes cheap
+  const cheap = () => { const x = E.faPool().sort((a, b) => a.ovr - b.ovr)[0]; return E.signMidseason(x.id).ok; };
+  E.load(seasonOver('SF', 10)); E.attachData(DATA); E.beginOffseason(); E.G.phase = 'offseason'; E.G.step = 'resign'; assert.equal(cheap(), false);
+  E.finishResign(); assert.equal(E.G.step, 'fa'); assert.equal(cheap(), false);
+  E.finishFA(); for (const id of E.cutPlan()) E.cutPlayer(id); assert.equal(cheap(), true);
+});
