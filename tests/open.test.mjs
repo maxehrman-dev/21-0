@@ -7,39 +7,43 @@ import vm from 'node:vm';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const HTML = read('index.html');
-const SCRIPTS = [...HTML.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
-const CODE = SCRIPTS.map(f => [f, new vm.Script(read(f), { filename: f })]);
+const FILES = ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js'];
+const CODE = Object.fromEntries(FILES.map(f => [f, new vm.Script(read(f), { filename: f })]));
+const LOADER = new vm.Script([...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1], { filename: 'index.html' });   // the page's own, run for real
 
-function fakePage(stored = {}) {
-  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [], taps = [];
+// net(file, nth request) says what the connection does with it: nothing (it arrives), 'cut' or 'stall'. speed shortens every wait.
+function fakePage(stored = {}, { net = () => {}, speed = 1 } = {}) {
+  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [], taps = [], ran = [], held = [], asked = {}, page = { crash: null };
+  const signal = u => { const f = String(u).split('?')[0]; asked[f] = (asked[f] || 0) + 1; return [f, net(f, asked[f])]; };
+  // a script tag: runs its file when it arrives, then tells the page
+  const script = s => { const [f, how] = signal(s.src), arrive = () => { ran.push(f); try { CODE[f].runInContext(win); } catch (e) { page.crash = page.crash || new Error(`${f} crashed on opening: ${e.message}`); } s.onload(); };
+    if (how === 'stall') held.push(arrive); else setTimeout(how === 'cut' ? s.onerror : arrive, 1); return s; };
   const classes = () => { const s = new Set(); return { add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), contains: c => s.has(c), toggle: (c, on) => { const v = on === undefined ? !s.has(c) : !!on; if (v) s.add(c); else s.delete(c); return v; } }; };
   const el = () => ({ innerHTML: '', textContent: '', value: '', style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: classes(), children: [], childNodes: [], scrollTop: 0, scrollLeft: 0, offsetWidth: 0, offsetHeight: 0,
     setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild: c => c, append() {}, remove() {}, focus() {}, click() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
     getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate: () => ({ finished: Promise.resolve(), cancel() {} }) });
   const only = /^#(app|hdr|bnav|abar|layer)$/;                    // the parts of the page that are always there
-  const document = Object.assign(el(), { body: el(), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
+  const document = Object.assign(el(), { body: Object.assign(el(), { appendChild: c => c.src ? script(c) : c }), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
     addEventListener: (k, f) => { if (k === 'click') taps.push(f); }, createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
     querySelector: s => { if (!only.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); }, querySelectorAll: () => [] });
   const localStorage = { getItem: k => box.has(k) ? box.get(k) : null, setItem: (k, v) => { box.set(k, String(v)); }, removeItem: k => { box.delete(k); }, key: i => [...box.keys()][i] ?? null, get length() { return box.size; } };
   const later = [];
   const win = { document, localStorage, sessionStorage: localStorage, console: { log() {}, warn() {}, info() {}, error: e => errors.push(e) }, navigator: { userAgent: 'test', onLine: true, maxTouchPoints: 5 }, location: { href: 'https://x.test/', origin: 'https://x.test', pathname: '/', search: '', hash: '' }, history: { replaceState() {}, pushState() {}, back() {}, state: null },
     // slow timers (the retry, the ticking clock) must not hold the test open; quick ones run
-    setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (ms > 50) t.unref(); later.push(t); return t; }, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: f => setTimeout(f, 0), cancelAnimationFrame: clearTimeout, queueMicrotask,
+    setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms / speed, ...a); if (ms > 50) t.unref(); later.push(t); return t; }, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: f => setTimeout(f, 0), cancelAnimationFrame: clearTimeout, queueMicrotask,
     matchMedia: () => ({ matches: true, addEventListener() {}, addListener() {} }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, NodeFilter: { SHOW_TEXT: 4 },
     addEventListener() {}, removeEventListener() {}, scrollTo() {}, scrollY: 0, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3, getComputedStyle: () => ({ getPropertyValue: () => '' }), alert() {}, confirm: () => true,
-    fetch: async u => ({ ok: true, status: 200, json: async () => JSON.parse(read(String(u).split('?')[0])) }), Image: el, Blob, Response, URL, URLSearchParams, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, atob, btoa, performance, structuredClone, STUCK: why => stuck.push(why) };
+    fetch: async u => { const [f, how] = signal(u); if (how === 'cut') throw new TypeError('Load failed'); if (how === 'stall') await new Promise(() => {}); return { ok: true, status: 200, json: async () => JSON.parse(read(f)) }; }, Image: el, Blob, Response, URL, URLSearchParams, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, atob, btoa, performance: { now: () => performance.now(), timing: { responseStart: Date.now() } }, structuredClone, STUCK: why => stuck.push(why) };
   win.window = win; win.self = win; win.globalThis = win;
   // press a button or a tab: tap({act: 'offseason'}), tap({tab: 'trade'})
   const tap = data => { const b = Object.assign(el(), { dataset: data, disabled: false, closest: q => (data.act && q.includes('[data-act]')) || (data.tab && q.includes('[data-tab]')) ? b : null }); for (const f of taps) f({ target: b, preventDefault() {}, stopPropagation() {} }); };
-  return { win, stuck, errors, tap, stored: box, html: s => document.querySelector(s).innerHTML, done: () => later.forEach(clearTimeout) };
+  return Object.assign(page, { win: vm.createContext(win), stuck, errors, tap, ran, held, asked, stored: box, html: s => document.querySelector(s).innerHTML, done: () => later.forEach(clearTimeout) });
 }
-async function open(stored) {
-  const page = fakePage(stored), ctx = vm.createContext(page.win);
-  let crash = null;
-  for (const [f, s] of CODE) { try { s.runInContext(ctx); } catch (e) { crash = crash || new Error(`${f} crashed on opening: ${e.message}`); } }
-  for (let i = 0; i < 400 && !crash && !page.stuck.length && !page.html('#app'); i++) await new Promise(r => setTimeout(r, 10));
+async function open(stored, how) {
+  const page = fakePage(stored, how); LOADER.runInContext(page.win);
+  for (let i = 0; i < 400 && !page.crash && !page.stuck.length && !page.html('#app'); i++) await new Promise(r => setTimeout(r, 10));
   await new Promise(r => setTimeout(r, 30)); page.done();
-  return Object.assign(page, { crash });
+  return page;
 }
 const opened = (p, what) => { assert.equal(p.crash, null, `${what}: ${p.crash && p.crash.message}`); assert.deepEqual(p.stuck, [], `${what}: the page said it did not open`); assert.ok(p.html('#app').length > 1000, `${what}: nothing was drawn`); assert.deepEqual(p.errors.map(e => e && e.message || String(e)), [], `${what}: errors on opening`); };
 
@@ -50,8 +54,37 @@ function seasonOver(team, seed) { E.newGame(DATA, team, seed); E.setExpectations
 const season = (o = {}) => Object.assign({ pts: 300, w: 12, l: 7, rw: 11, rl: 6, label: 'Lost in the Divisional', champ: false, perfect: false, po: true, sb: false, goal: 'Make the playoffs', met: true }, o);
 const career = (...runs) => JSON.stringify({ gmName: 'Sam', runs: Object.fromEntries(runs.map((r, i) => ['run-' + (i + 1), Object.assign({ startedAt: i + 1, updatedAt: i + 1, trades: 3, mode: 'standard' }, r)])) });
 
-test('the page loads the scripts the game needs', () => {
-  assert.deepEqual(SCRIPTS.map(s => s.replace(/^\.?\//, '')), ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js']);
+test('the page loads the scripts the game needs, once each and in order', async () => {
+  const p = await open({});
+  opened(p, 'good connection'); assert.deepEqual(p.ran, FILES);
+  assert.deepEqual(Object.values(p.asked).filter(n => n !== 1), [], 'nothing is downloaded twice');
+});
+
+test('a file that is cut off or stalls on the way is asked for again', async () => {
+  const save = seasonOver('KC', 5), mine = { '21-0-save-v1': save, '21-0-onboard': '1' };
+  for (const lost of [...FILES, 'data.json', 'heads.json']) for (const how of ['cut', 'stall']) {
+    const p = await open(mine, { net: (f, n) => f === lost && n <= (how === 'cut' ? 2 : 1) && how, speed: 100 });
+    opened(p, `${lost} ${how}`); assert.match(p.win.document.title, /Chiefs/, `${lost} ${how}: the saved game is on screen`);
+    assert.deepEqual(p.ran, FILES, `${lost} ${how}: once each and in order`);
+  }
+  let calls = 0;
+  opened(await open(mine, { net: () => calls++ < 4 && 'cut', speed: 100 }), 'no signal at all for a moment');
+});
+
+test('a stalled file that turns up late does not start the game twice', async () => {
+  const p = await open({ '21-0-save-v1': seasonOver('KC', 5), '21-0-onboard': '1' }, { net: (f, n) => n === 1 && FILES.includes(f) && 'stall', speed: 400 });
+  opened(p, 'every file stalled once'); assert.equal(p.held.length, FILES.length);
+  const G = p.win.E.G, screen = p.html('#app');
+  p.held.forEach(arrive => arrive());
+  assert.equal(p.crash, null); assert.ok(p.win.E.G === G, 'the running game is still the one on screen'); assert.ok(p.html('#app') === screen, 'nothing was redrawn');
+  p.tap({ act: 'offseason' }); assert.equal(JSON.parse(p.win.E.save()).G.phase, 'offseason'); assert.deepEqual(p.errors, []);
+});
+
+test('a file that never arrives is named on the page', async () => {
+  for (const lost of ['fun.js', 'data.json']) {
+    const p = await open({}, { net: f => f === lost && 'cut', speed: 100 });
+    assert.equal(p.crash, null); assert.deepEqual(p.stuck, [`a file did not arrive (${lost})`]);
+  }
 });
 
 test('a new player gets the start page', async () => {

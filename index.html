@@ -2170,21 +2170,40 @@ button.linkrow { flex: 1; min-width: 0; padding: 0; border: 0; background: none;
 </div></section><ol class="how3"><li><b>Build</b><span>Trade with any GM, sign free agents, set the lineup.</span></li><li><b>Play</b><span>Games run snap by snap. Watch them or skip ahead.</span></li><li><b>Win</b><span>17 games, then four in the playoffs. Lose none.</span></li></ol><div id="stuck"></div></main>
 <script>
 // There is no loading screen: this is the start page, and the teams join it. If they cannot, say why and offer a way on.
-window.STUCK = function (why) {
-  var e = document.getElementById('stuck'); if (!e || e.firstChild) return;
-  e.innerHTML = '<div class="card" style="margin-top:16px"><p><b>The game did not open.</b> Your saved game is still on this device.</p><p><button class="btn go" onclick="location.reload()">Try again</button></p><p class="small muted"></p></div>';
-  e.querySelector('.small').textContent = 'What happened: ' + why;
+// window.AT is what the game got up to: until the rosters are here, a long wait is a weak signal and nothing is broken.
+window.STUCK = function (why, waiting) {
+  var e = document.getElementById('stuck'); if (!e || e.dataset.why) return;
+  if (!waiting) e.dataset.why = why;
+  e.innerHTML = '<div class="card" style="margin-top:16px"><p>' + (waiting ? '<b>Still loading.</b> The connection is slow. The game opens by itself as soon as it is here.' : '<b>The game did not open.</b> Your saved game is still on this device.') + '</p><p><button class="btn go" onclick="location.reload()">Try again</button></p><p class="small muted"></p></div>';
+  e.querySelector('.small').textContent = waiting ? '' : 'What happened: ' + why;
 };
-window.addEventListener('error', function (e) { if (!e.message && !(e.target && e.target.tagName === 'SCRIPT')) return; STUCK(e.message ? e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')' : 'a file did not arrive (' + String((e.target && (e.target.src || e.target.href)) || '').split('/').pop() + ')'); }, true);
-setTimeout(function () { STUCK(window.AT || 'the game code has not arrived'); }, 12000);
+window.addEventListener('error', function (e) { if (e.message) STUCK(e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
+setTimeout(function () { STUCK(window.AT, !window.AT || window.AT === 'the rosters have not arrived'); }, 12000);
 </script>
 <div id="abar" hidden></div>
 <nav id="bnav" aria-label="Sections"></nav>
 <div id="layer"></div>
-<script src="engine.js"></script>
-<script src="challenges.js"></script>
-<script src="fun.js"></script>
-<script src="tags.js"></script>
-<script src="app.js"></script>
+<script>
+// The game is five files, run in this order, and it needs them all. A weak signal cuts one off or stalls it now and then, so a
+// file is asked for again until it is here: after a short wait if it was cut off, after 8 seconds if it stalled. A connection
+// that is only slow gets longer than that, going by how long this page took: a second copy would hold the first one up.
+(function () {
+  var files = ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js'], page = Date.now() - performance.timing.responseStart, stalled = Math.min(30000, Math.max(8000, page * 10));
+  files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = f; document.head.appendChild(l); });
+  (function load(i) {
+    if (i === files.length) return;
+    var tries = 0, here = false;
+    function ask() {
+      if (here) return;
+      var s = document.createElement('script');
+      s.src = tries++ ? files[i] + '?again=' + tries : files[i];
+      s.onload = function () { if (!here) { here = true; load(i + 1); } };
+      s.onerror = function () { if (tries < 7) setTimeout(ask, 300 * tries * tries); else if (!here) STUCK('a file did not arrive (' + files[i] + ')'); };
+      document.body.appendChild(s);
+    }
+    ask(); setTimeout(ask, stalled);
+  })(0);
+})();
+</script>
 </body>
 </html>
