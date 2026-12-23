@@ -4971,11 +4971,7 @@ document.addEventListener('click', e => {
     }
     case 'confirmPick': { dropSlot('main'); startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } seenOnb(); if (!seen) G.first = {}; persist(); render(); hiredSheet(false); return; }
     case 'runback': { const t = G.user; runBack(); toast(`Back to Week 1 with the ${DATA.teams[t].nick}. Try ${G.tryN}.`); window.scrollTo(0, 0); break; }
-    case 'resume': readSave().then(str => {
-        if (!str) { toast('Could not load the save.'); render(); return; }
-        try { loadGame(str); } catch (err) { console.error(err); G = null; toast('Could not load the save.'); render(); return; }
-        render(); window.scrollTo(0, 0); dailyHello();
-      }).catch(() => { toast('Could not load the save.'); render(); }); return;
+    case 'resume': openSaved().then(dailyHello).catch(saveBroke); return;
     case 'closeModal': closeModal(); UI.found = null; if (UI.hiredGuide) { UI.hiredGuide = false; setTimeout(() => showGuide(0), 300); } return;
     case 'faSheet': faSheet(el.dataset.k); return;
     case 'flexMove': { const p = G.players[id], back = !el.dataset.k, from = back ? (G.flex || {})[id] : p.pos; E.setFlex(id, el.dataset.k || null); persist(); render(); depthModal(back ? from : el.dataset.k); toast(back ? `${p.n} is back at ${p.pos}.` : `${p.n} now plays ${el.dataset.k}.`); return; }
@@ -5426,17 +5422,31 @@ loadLocalCareer(); xpLoad(); document.body.classList.toggle('calm', !FX.on);
   document.addEventListener('dragleave', e => { const z = zone(); if (z && !e.relatedTarget) z.classList.remove('over'); });
   document.addEventListener('drop', e => { const z = zone(); if (!z) return; e.preventDefault(); z.classList.remove('over'); const f = img(e.dataTransfer && e.dataTransfer.files); if (f) pickGmPhoto(f); else toast('Drop a photo file.'); });
   document.addEventListener('paste', e => { if (!zone()) return; const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => /^image\//.test(i.type)); if (it) { e.preventDefault(); pickGmPhoto(it.getAsFile()); } }); }
-Promise.all([fetch('data.json').then(r => r.json()), fetch('heads.json').then(r => r.json()).catch(() => null)])
-  .then(([d, h]) => {
-    DATA = d; HEADS = h;
-    DAILY_RANK = CH.rankTeams(E, DATA);
-    askHouse();
-    readVsLink();
-    if (hasSave()) { const b = document.createElement('button'); b.dataset.act = 'resume'; b.hidden = true; document.body.appendChild(b); b.click(); b.remove(); }
-    else render();
-    connectCareer();
-    if (UI.vsIn) setTimeout(vsInvite, 400);
-    setInterval(tickClock, 1000);
-  })
-  .catch(() => { $('#app').innerHTML = '<p>Could not load the rosters. Reload the page to try again.</p>'; });
+// ---------- start ----------
+// Only the rosters are needed. Photos join whenever they arrive, and a stalled roster file gets a second try next to it.
+const getJson = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
+const getSure = u => new Promise((ok, no) => {
+  let tries = 0, failed = 0;
+  const go = () => { if (tries > 1) return; getJson(tries++ ? u + '?again' : u).then(ok, e => { failed++; if (tries < 2) go(); else if (failed > 1) no(e); }); };
+  go(); setTimeout(go, 5000);
+});
+// open the saved game; if it breaks or takes too long, the start page opens instead and the save stays where it is
+async function openSaved() {
+  let late; const str = await Promise.race([readSave(), new Promise((ok, no) => { late = setTimeout(() => no(new Error('the saved game took too long to open')), 5000); })]).finally(() => clearTimeout(late));
+  if (!str) throw new Error('the saved game is empty');
+  loadGame(str); render(); window.scrollTo(0, 0);
+}
+function saveBroke(e) { console.error(e); SAVE.dirty = false; clearTimeout(SAVE.t); G = null; resetUI(); render(); toast('Your saved game did not open: ' + (e.message || e) + '. It is still on this device.'); }
+getJson('heads.json').then(h => { HEADS = h; }).catch(() => { /* play without photos */ });
+window.AT = 'the rosters have not arrived';
+getSure('data.json').then(async d => {
+  DATA = d; window.AT = 'the start page did not finish';
+  DAILY_RANK = CH.rankTeams(E, DATA);
+  readVsLink();
+  if (hasSave()) {
+    try { await openSaved(); try { dailyHello(); } catch (e) { console.error(e); } } catch (e) { saveBroke(e); }
+  } else render();
+  // extras: none of them may stop the game
+  for (const f of [askHouse, () => { if (UI.vsIn) setTimeout(vsInvite, 400); }, connectCareer, () => setInterval(tickClock, 1000)]) try { f(); } catch (e) { console.error(e); }
+}).catch(e => { console.error(e); window.STUCK(e.message || String(e)); });
 })();
