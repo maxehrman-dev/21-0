@@ -203,3 +203,16 @@ test('sharing from the 21-0 screen opens the sheet on top of it, not behind it',
   for (const over of ['\\.modal', '\\.toast']) assert.ok(level(over) > under, `${over} shows above it`);
   for (const bar of ['header', '#bnav', '\\.ddmenu']) assert.ok(level(bar) < under, `${bar} stays under it`);
 });
+
+test('an unbeaten team can read how many wins are left, and the words change once it is done', async () => {
+  const unbeaten = weeks => {
+    E.newGame(DATA, 'SF', 1); E.setExpectations(2026); for (const p of Object.values(E.G.players)) p.ovr = p.tm === 'SF' ? 99 : Math.min(p.ovr, 58);
+    E.G.startedAt = 1; E.simTo(weeks || 18); if (weeks) E.G.phase = 'season'; else { E.startPlayoffs(); while (E.simPlayoffRound()); E.G.phase = 'seasondone'; }
+    return E.save();
+  };
+  const card = async save => { const p = await open({ '21-0-save-v1': save, '21-0-onboard': '1' }); opened(p, 'unbeaten'); return p.html('#app').match(/<div class="road ([a-z]*).*?<span>(.*?)<\/span>/).slice(1); };
+  assert.deepEqual(await card(unbeaten(5)), ['unbeaten', '16 wins from the first perfect season ever']);
+  assert.deepEqual(await card(unbeaten()), ['unbeaten', 'The perfect season. Nobody beat you']);
+  // it was called "perfect" once, which is the dark-on-gold tag in the header, and its words turned nearly black
+  assert.doesNotMatch(HTML, /(^|[\s,}])\.unbeaten\b/m, 'the name belongs to this card alone');
+});
