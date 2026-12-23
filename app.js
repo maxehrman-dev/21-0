@@ -85,7 +85,7 @@ function undoable() {
 function badge(t, sm) {
   const tm = (G || DATA).teams[t];
   if (!tm) return `<span class="badge${sm ? ' sm' : ''}" style="background:#2a3550">FA</span>`;
-  return `<span class="badge${sm ? ' sm' : ''}" style="background:${tm.c1};border-color:${tm.c2}">${t}</span>`;
+  return `<span class="badge${sm ? ' sm' : ''}" style="background:${tm.c1};border-color:${tm.c2}${onLight(tm)}">${t}</span>`;
 }
 const tname = t => (G || DATA).teams[t] ? (G || DATA).teams[t].nick : 'Free agent';
 function rec(t, s) { const r = E.record(t, s || G.season); return `${r.w}-${r.l}`; }
@@ -99,7 +99,7 @@ function face(p, size) {
   }
   const ini = p ? E.initials(p.n) : '?';
   const tm = p && (G || DATA).teams[p.tm];
-  return `<span class="${cls} ini" style="--tc:${tm ? tm.c1 : '#2a3550'}" aria-hidden="true">${esc(ini)}</span>`;
+  return `<span class="${cls} ini" style="--tc:${tm ? tm.c1 + onLight(tm) : '#2a3550'}" aria-hidden="true">${esc(ini)}</span>`;
 }
 const injTag = p => p.inj ? ` <span class="tag bad">${p.injW === undefined || p.injW === 99 ? 'Out for season' : 'Out ' + p.injW + ' wk'}</span>` : '';
 function formTag(p) { const l = E.formLabel(p); return l ? ` <span class="tag ${E.formOf(p) > 0 ? 'good' : 'bad'}">${l}</span>` : ''; }
@@ -1016,8 +1016,9 @@ function chaseBar() {
   const s = G.season, L = userGames(s), reg = L.filter(g => !g.po), po = L.filter(g => g.po), won = g => (g.h === G.user) === (g.hs > g.as);
   const w = L.filter(won).length, l = L.length - w, run = winRun(), h = FUN.heat(run), live = G.phase !== 'seasondone', nxt = run >= 8 ? null : run >= 5 ? [8, 'Inferno'] : run >= 3 ? [5, 'On fire'] : [3, 'Heating up'];
   const pip = (g, i, gold) => `<i class="${gold ? 'po ' : ''}${g ? (won(g) ? 'w' : 'l') : live && i === (gold ? po : reg).length && (gold ? G.phase === 'playoffs' && po.every(won) : G.phase !== 'playoffs') ? 'nx' : ''}"></i>`;
-  const txt = !L.length ? 'Twenty-one wins to do what nobody has done' : !l && w >= 3 ? `${21 - w} win${21 - w !== 1 ? 's' : ''} from the first perfect season ever` : run >= 3 ? `${run} straight.${nxt ? ` ${nxt[0] - run} more for ${nxt[1]}` : ' Nobody wants to play you'}` : !l ? 'Still perfect' : nxt && live && G.phase !== 'playoffs' ? `Win ${nxt[0] - run} ${run ? 'more' : 'straight'} to heat up` : `${w} win${w !== 1 ? 's' : ''}${live ? ' so far' : ' this season'}`;
-  return `<div class="road ${!l && w >= 3 ? 'perfect' : ''} heat${h}"><div class="rd-top">${flameIco(h)}<b class="num">${w}-${l}</b><span>${esc(txt)}</span>${h ? `<em>${HEAT_WORD[h]}</em>` : ''}</div>
+  const again = Object.values(G.history || {}).some(x => x && x.finish && x.finish.perfect);   // you have gone 21-0 before
+  const txt = !L.length ? `Twenty-one wins to do ${again ? 'it again' : 'what nobody has done'}` : !l && w === 21 ? 'The perfect season. Nobody beat you' : !l && w >= 3 ? `${21 - w} win${21 - w !== 1 ? 's' : ''} from ${again ? 'another perfect season' : 'the first perfect season ever'}` : run >= 3 ? `${run} straight.${nxt ? ` ${nxt[0] - run} more for ${nxt[1]}` : ' Nobody wants to play you'}` : !l ? 'Still perfect' : nxt && live && G.phase !== 'playoffs' ? `Win ${nxt[0] - run} ${run ? 'more' : 'straight'} to heat up` : `${w} win${w !== 1 ? 's' : ''}${live ? ' so far' : ' this season'}`;
+  return `<div class="road ${!l && w >= 3 ? 'unbeaten' : ''} heat${h}"><div class="rd-top">${flameIco(h)}<b class="num">${w}-${l}</b><span>${esc(txt)}</span>${h ? `<em>${HEAT_WORD[h]}</em>` : ''}</div>
     <div class="pips" role="img" aria-label="${w} wins and ${l} losses. 17 games, then 4 playoff games">${Array.from({length: 17}, (_, i) => pip(reg[i], i)).join('')}<s></s>${Array.from({length: 4}, (_, i) => pip(po[i], i, 1)).join('')}</div></div>`;
 }
 const xpSide = () => { const L = lvl(); return `<button class="xpside" data-act="gmLevel" aria-label="Level ${L.n}, ${esc(L.title)}: ${L.into} of ${L.need} XP"><span><b>Level ${L.n}</b> ${esc(L.title)}</span><span class="num">${L.into}/${L.need}</span><i class="xpbar"><i style="width:${L.pct * 100}%"></i></i></button>`; };
@@ -1351,7 +1352,7 @@ function dailyPanel(sheet) {
   const D = todayD(), T = DATA.teams[D.t], L = dailyLog(), mine = L[D.day], half = !mine && (midDaily() || (slotMeta('daily') || {}).day === D.day);
   const cta = mine ? '<button class="btn ghost" data-act="dailyGo">Replay for practice</button><button class="btn go lg" data-act="dailyShare">Share your result</button>'
     : `<button class="btn go lg dh-play" data-act="dailyGo">${half ? 'Finish today\'s daily' : 'Play today\'s daily'}</button>`;
-  return `<section class="dhero${sheet ? ' insheet' : ''}" style="--c1:${T.c1};--c2:${T.c2}">
+  return `<section class="dhero${sheet ? ' insheet' : ''}" style="--c1:${panelOf(T)};--c2:${T.c2}">
     <div class="dh-top"><span class="kicker">Daily #${D.no} · ${esc(dayName(D.day))}</span><span class="dh-clock">${mine ? 'Next one in' : 'Ends in'} <b class="dcount num">${clockLeft()}</b></span></div>
     <div class="dh-main"><div class="dh-copy"><h2 class="dh-name">${esc(D.n)}</h2><p>${esc(D.d)}</p>
         <div class="dh-team">${badge(D.t)}<span><b>${esc(T.name)}</b><span class="small">Ranked #${DAILY_RANK.pos[D.t]} of 32 · one season</span></span></div></div>
@@ -1424,7 +1425,7 @@ function dayShow() {
   if (!G || !G.daily || !G.daily.done || $('.pfshow')) return;
   const D = G.daily, R = D.done, H = D.house, T = G.teams[G.user], n = CH.streak(dailyLog(), dayKey()), S = liveStars(), main = slotMeta('main'), reduce = reducedMotion();
   const el = document.createElement('div');
-  el.className = 'pfshow dayshow'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Daily result'); el.style.setProperty('--c1', T.c1);
+  el.className = 'pfshow dayshow'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Daily result'); el.style.setProperty('--c1', panelOf(T));
   el.innerHTML = `<div class="pf-in"><div class="kicker">Daily #${D.no} · ${esc(D.n)}${D.official ? '' : ' · practice'}</div>
     <h2 class="ds-head">${esc(R.rec)}<span>${esc(R.label)}</span></h2>
     <div class="ds-grid" aria-hidden="true">${resultGrid().map((x, i) => `<i class="${x.win ? 'w' : 'l'}${x.po ? ' po' : ''}" style="--d:${i}"></i>`).join('')}</div>
@@ -2258,7 +2259,7 @@ function primeIntro(w) {
   const a = G.teams[g[1]], h = G.teams[g[2]], qb = t => E.depth(t).QB[0];
   const M = E.matchup(g[2] === G.user ? g[1] : g[2], g[2] === G.user), pc = Math.round(M.p * 100);
   const side = (t, T) => { const q = qb(t); return `<div class="ptside">${badge(t)}<b>${esc(T.nick)}</b><span class="small">${rec(t)}</span>${q ? `<span class="small muted">${esc(lastName(q.n))} · QB ${ovrNum(q)}</span>` : ''}</div>`; };
-  modal(`<div class="primeintro" style="--c1:${a.c1};--c2:${h.c1}">
+  modal(`<div class="primeintro" style="--c1:${panelOf(a)};--c2:${panelOf(h)}">
     <div class="ptbrand"><span class="ptlive">Live</span><span class="kicker">${esc(pt.at)}</span></div>
     <h2 class="ptname">${esc(pt.n)}</h2>${pt.d ? `<p class="small">${esc(pt.d)}</p>` : ''}
     <div class="ptmatch">${side(g[1], a)}<span class="ptat">at</span>${side(g[2], h)}</div>
@@ -2290,7 +2291,7 @@ function bannerWall() {
   const old = REAL_TITLES[t] || [], R = G.retiredNums || [], H = (G.hof || []).filter(x => x.t === t);
   const best = Object.keys(G.results).map(Number).filter(s => (G.results[s] || []).some(g => !g.po && (g.a === t || g.h === t))).map(s => ({s, r: E.record(t, s)})).sort((a, b) => b.r.w - a.r.w)[0];
   modal(`<div class="sheeth"><div><div class="kicker">${esc(T.name)}</div><h3>The banner wall</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <div class="banners" style="--tc:${T.c1};--tc2:${T.c2}">${B.length ? B.slice().reverse().map(b => `<div class="banner ${b.k}"><span class="bn">${b.s}</span><b>${esc(b.n)}</b></div>`).join('') : '<p class="small muted">No banners yet. Win the division to hang the first one.</p>'}</div>
+    <div class="banners" style="--tc:${T.c1};--tc2:${T.c2}">${B.length ? B.slice().reverse().map(b => `<div class="banner ${b.k}" style="${onLight(T)}"><span class="bn">${b.s}</span><b>${esc(b.n)}</b></div>`).join('') : '<p class="small muted">No banners yet. Win the division to hang the first one.</p>'}</div>
     ${old.length ? `<h4 class="sub">Before you got here</h4><div class="oldtitles">${old.map(y => `<span class="pill gold">${y} Super Bowl</span>`).join('')}</div>` : ''}
     <h4 class="sub">Retired numbers</h4>${R.length ? `<div>${R.map(x => `<span class="retnum"><b>${esc(lastName(x.n))}</b><span class="small muted">${x.pos} · ${x.s}</span></span>`).join('')}</div>` : '<p class="small muted">None yet. Keep a star for two seasons or more and his number goes up when he retires with a strong Hall of Fame case.</p>'}
     ${H.length ? `<h4 class="sub">Hall of Famers</h4>${H.map(x => `<div class="hofrow"><span>${esc(x.n)} <span class="small muted">${x.pos}</span></span><span class="small gold">${x.s}</span></div>`).join('')}` : ''}
@@ -4150,14 +4151,14 @@ async function hiredCard(size) {
   header(ctx, W, top, `${yr} SEASON`);
   txt(ctx, 'HIRED', 58, top + (story ? 310 : 260), `900 ${story ? 260 : 220}px ${FD}`, '#ffffff');
   ctx.fillStyle = acc; ctx.fillRect(64, top + (story ? 336 : 282), story ? 330 : 280, 12);
-  txt(ctx, 'GENERAL MANAGER', 64, top + (story ? 410 : 346), `800 ${story ? 58 : 48}px ${FD}`, acc);
+  txt(ctx, 'GENERAL MANAGER', 64, top + (story ? 410 : 346), `800 ${story ? 58 : 48}px ${FD}`, accentText(team));
   const py = top + (story ? 450 : 376), pw = story ? 600 : 500, ph = Math.round(pw * 1.25);
   ctx.save(); ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 40; ctx.shadowOffsetY = 18; rrect(ctx, 64, py, pw, ph, 26); ctx.fillStyle = '#30343a'; ctx.fill(); ctx.restore();
   await drawGmPortrait(ctx, 64, py, pw, ph, team, 26);
   rrect(ctx, 64, py, pw, ph, 26); ctx.lineWidth = 6; ctx.strokeStyle = hexA(acc, .95); ctx.stroke();
   const rx = 64 + pw + 44, rw = W - 64 - rx, b = Math.min(rw, story ? 230 : 200);
   rrect(ctx, rx, py + 10, b, b, 34); ctx.fillStyle = team.c1; ctx.fill(); ctx.lineWidth = 8; ctx.strokeStyle = lum(team.c2) > .02 ? team.c2 : acc; ctx.stroke();
-  txt(ctx, t, rx + b / 2, py + 10 + b / 2 + b * .17, fitFont(ctx, t, 900, Math.round(b * .48), b - 30), '#ffffff', 'center');
+  txt(ctx, t, rx + b / 2, py + 10 + b / 2 + b * .17, fitFont(ctx, t, 900, Math.round(b * .48), b - 30), onTeam(team), 'center');
   const city = team.name.replace(new RegExp('\\s*' + team.nick + '$'), '').toUpperCase(), nick = team.nick.toUpperCase();
   let y = py + b + (story ? 90 : 76);
   txt(ctx, city, rx, y, fitFont(ctx, city, 700, story ? 44 : 38, rw, FB), '#c9d2e2'); y += story ? 92 : 78;
@@ -4254,6 +4255,17 @@ function accentOf(t) {
   if (lum(t.c2) >= .045) return t.c2;
   return mix(t.c1, '#ffffff', .4);
 }
+// The same for small words, which need more: the first team color bright enough to read, else the accent turned up until it is
+function accentText(t) {
+  let c = [t.c1, t.c2].find(x => lum(x) >= .2) || accentOf(t);
+  for (let i = 0; i < 40 && lum(c) < .2; i++) { const v = rgbOf(c); c = Math.max(...v) < 250 ? '#' + v.map(x => Math.min(255, Math.ceil(x * 1.06)).toString(16).padStart(2, '0')).join('') : mix(c, '#ffffff', .1); }
+  return c;
+}
+// Letters on a team's own color: white, or dark on a light one
+function onTeam(t) { return lum(t.c1) > .4 ? '#14100a' : '#ffffff'; }
+// A panel in a team's color, with white and gold on it: a light one is taken down first
+function panelOf(t) { return lum(t.c1) > .4 ? mix(t.c1, '#000000', .45) : t.c1; }
+function onLight(t) { return onTeam(t) === '#ffffff' ? '' : `;color:${onTeam(t)};text-shadow:none`; }
 function txt(ctx, s, x, y, font, color, align) { ctx.font = font; ctx.fillStyle = color; ctx.textAlign = align || 'left'; ctx.textBaseline = 'alphabetic'; ctx.fillText(s, x, y); }
 function fitFont(ctx, s, weight, max, maxW, fam) { let size = max; do { ctx.font = `${weight} ${size}px ${fam || FD}`; size -= 4; } while (ctx.measureText(s).width > maxW && size > 20); return ctx.font; }
 function rrect(ctx, x, y, w, h, r) { ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(x, y, w, h, r); else ctx.rect(x, y, w, h); }
@@ -4337,7 +4349,7 @@ async function rebuildCard(size) {
   const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
   const ctx = cv.getContext('2d');
   try { await document.fonts.load(`900 100px ${FD}`); await document.fonts.load(`600 30px ${FB}`); await document.fonts.load(`700 30px ${FB}`); } catch (e) { /* fonts optional */ }
-  const team = G.teams[G.user], acc = accentOf(team), R = E.cached(E.rebuildReport)();
+  const team = G.teams[G.user], acc = accentOf(team), word = accentText(team), R = E.cached(E.rebuildReport)();
   const S = cardSeasons(), best = bestSeason(S), perfect = S.some(s => s.f.perfect);
   const rings = S.filter(s => s.f.label === 'Won the Super Bowl').length;
   const yrs = S.length ? (S.length > 1 ? `${S[0].yr}–${S[S.length - 1].yr}` : String(S[0].yr)) : '';
@@ -4351,7 +4363,7 @@ async function rebuildCard(size) {
     {h: 70, draw: y => header(ctx, W, y, [C.gmName ? 'GM ' + C.gmName.toUpperCase() : '', yrs].filter(Boolean).join(' · '))},
     {h: story ? 230 : 200, draw: async y => {
       const verb = perfect ? 'I WENT 21-0 WITH THE' : rings ? 'I WON IT ALL WITH THE' : R.delta >= 4 ? 'I REBUILT THE' : 'I RAN THE';
-      txt(ctx, verb, 64, y + 40, `800 ${story ? 44 : 38}px ${FD}`, acc);
+      txt(ctx, verb, 64, y + (story ? 40 : 26), `800 ${story ? 44 : 38}px ${FD}`, word);
       txt(ctx, name, 60, y + (story ? 166 : 144), fitFont(ctx, name, 900, story ? 150 : 128, W - 124 - PW - 24), '#ffffff');
       ctx.fillStyle = acc; ctx.fillRect(64, y + (story ? 192 : 168), 200, 12); ctx.fillStyle = lum(team.c2) > .02 ? team.c2 : '#f3b52f'; ctx.fillRect(264, y + (story ? 192 : 168), 100, 12);
       const px = W - 64 - PW, py = y - 6;
@@ -4393,10 +4405,10 @@ async function rebuildCard(size) {
     }},
     moves.length && {h: (story ? 46 : 0) + moves.length * (story ? 80 : 66) - 10, opt: 2, draw: y => {
       let yy = y;
-      if (story) { txt(ctx, 'KEY MOVES', 64, yy + 32, `800 36px ${FD}`, acc); yy += 46; }
+      if (story) { txt(ctx, 'KEY MOVES', 64, yy + 32, `800 36px ${FD}`, word); yy += 46; }
       moves.forEach(([k, v, sub]) => {
         const h = story ? 70 : 56; tile(ctx, 64, yy, W - 128, h);
-        txt(ctx, k, 92, yy + h / 2 + 10, `800 ${story ? 30 : 26}px ${FD}`, acc);
+        txt(ctx, k, 92, yy + h / 2 + 10, `800 ${story ? 30 : 26}px ${FD}`, word);
         const kx = 92 + (story ? 200 : 176);
         txt(ctx, v, kx, yy + h / 2 + 12, fitFont(ctx, v, 800, story ? 40 : 34, W - 128 - (kx - 64) - 260), '#ffffff');
         txt(ctx, sub, W - 92, yy + h / 2 + 9, `600 ${story ? 26 : 22}px ${FB}`, '#8f9cb4', 'right');
@@ -4405,7 +4417,7 @@ async function rebuildCard(size) {
     }},
     core.length && {h: story ? 50 + 152 + 92 : 50 + 116 + 78, draw: async y => {
       const r = story ? 76 : 58, cw = (W - 128) / 4;
-      txt(ctx, 'THE CORE', 64, y + 30, `800 ${story ? 36 : 30}px ${FD}`, acc);
+      txt(ctx, 'THE CORE', 64, y + 30, `800 ${story ? 36 : 30}px ${FD}`, word);
       for (let i = 0; i < core.length; i++) {
         const p = core[i], x = 64 + cw * i + cw / 2, cy = y + 50 + r;
         await drawFace(ctx, p, x, cy, r, p.how ? '#f3b52f' : 'rgba(255,255,255,.3)');
@@ -4466,7 +4478,7 @@ async function resumeCard(size) {
       rings.forEach((s, i) => {
         const x = 64 + (i % 3) * cw, yy = y + 52 + Math.floor(i / 3) * (story ? 120 : 104), t = DATA.teams[s.team], b = story ? 96 : 84;
         rrect(ctx, x, yy, b, b, 18); ctx.fillStyle = t.c1; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = hexA(accentOf(t), .9); ctx.stroke();
-        txt(ctx, s.team, x + b / 2, yy + b / 2 + 13, `900 ${story ? 38 : 34}px ${FD}`, '#fff', 'center');
+        txt(ctx, s.team, x + b / 2, yy + b / 2 + 13, `900 ${story ? 38 : 34}px ${FD}`, onTeam(t), 'center');
         txt(ctx, String(s.yr), x + b + 16, yy + 40, `800 ${story ? 40 : 36}px ${FD}`, '#ffffff');
         txt(ctx, `${s.w}-${s.l}`, x + b + 16, yy + 76, `700 ${story ? 26 : 24}px ${FB}`, '#8f9cb4');
       });
@@ -4515,7 +4527,7 @@ async function seasonCard(size) {
     day && {h: 100, opt: 2, draw: y => { tile(ctx, 64, y, W - 128, 100, 'rgba(243,181,47,.6)'); txt(ctx, '★'.repeat(day.done.stars) || 'NO STARS', 96, y + 66, `900 48px ${FB}`, '#f3b52f'); txt(ctx, `${day.done.score} POINTS`, W - 96, y + 66, `900 50px ${FD}`, '#ffffff', 'right'); }},
     star && {h: 150, opt: 1, draw: async y => { tile(ctx, 64, y, W - 128, 150); await drawFace(ctx, star, 146, y + 75, 54, acc);
       txt(ctx, star.n.toUpperCase(), 226, y + 68, fitFont(ctx, star.n.toUpperCase(), 900, 52, W - 128 - 340), '#ffffff'); txt(ctx, `${star.pos}${line ? ' · ' + line : ''}`, 226, y + 112, fitFont(ctx, `${star.pos}${line ? ' · ' + line : ''}`, 600, 28, W - 128 - 340, FB), '#c9d2e2'); txt(ctx, String(star.ovr), W - 96, y + 98, `900 74px ${FD}`, '#f3b52f', 'right'); }},
-    tr && {h: 60, opt: 3, draw: y => { tile(ctx, 64, y, W - 128, 60); txt(ctx, 'TRADED FOR', 92, y + 40, `800 28px ${FD}`, acc); txt(ctx, tr.got[0], 280, y + 42, fitFont(ctx, tr.got[0], 800, 36, W - 128 - 260), '#ffffff'); }},
+    tr && {h: 60, opt: 3, draw: y => { tile(ctx, 64, y, W - 128, 60); txt(ctx, 'TRADED FOR', 92, y + 40, `800 28px ${FD}`, accentText(team)); txt(ctx, tr.got[0], 280, y + 42, fitFont(ctx, tr.got[0], 800, 36, W - 128 - 260), '#ffffff'); }},
   ].filter(Boolean);
   await flow(ctx, H, story ? 130 : 50, cardBottom(story), blocks);
   footer(ctx, W, H, f.perfect ? 'PERFECT. 21-0.' : 'CAN YOU GO 21-0?', story);
