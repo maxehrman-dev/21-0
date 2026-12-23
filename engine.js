@@ -1,6 +1,7 @@
 // 21-0 game engine: pure logic, no DOM. Works in browser and Node.
 (function (root) {
 'use strict';
+if (root.E) return;                       // a second copy of this file, arriving late: the game is already running
 
 const POS_ORDER = ['QB','RB','WR','TE','OT','IOL','EDGE','DT','LB','CB','S','K','P'];
 const STARTERS = {QB:1,RB:1,WR:3,TE:1,OT:2,IOL:3,EDGE:2,DT:2,LB:2,CB:3,S:2,K:1,P:1};

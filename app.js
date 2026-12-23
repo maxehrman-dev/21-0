@@ -1,6 +1,8 @@
 /* 21-0 UI */
 (function () {
 'use strict';
+if (window.GAME_ON) return;               // a second copy of this file, arriving late: the game is already running
+window.GAME_ON = true;
 let DATA = null, G = null, HEADS = null;
 const UI = {tab: 'home', partner: null, give: [], get: [], rview: 'lineup', rosterPos: 'ALL', statKey: null, league: 'standings',
   faFit: 'all', faPos: 'ALL', faYrs: {}, rYrs: {}, faApy: {}, ddOpen: null, cutSel: null, tq: '', found: null, share: ''};
@@ -5433,12 +5435,13 @@ loadLocalCareer(); document.body.classList.toggle('calm', !FX.on);
   document.addEventListener('drop', e => { const z = zone(); if (!z) return; e.preventDefault(); z.classList.remove('over'); const f = img(e.dataTransfer && e.dataTransfer.files); if (f) pickGmPhoto(f); else toast('Drop a photo file.'); });
   document.addEventListener('paste', e => { if (!zone()) return; const it = [...((e.clipboardData && e.clipboardData.items) || [])].find(i => /^image\//.test(i.type)); if (it) { e.preventDefault(); pickGmPhoto(it.getAsFile()); } }); }
 // ---------- start ----------
-// Only the rosters are needed. Photos join whenever they arrive, and a stalled roster file gets a second try next to it.
-const getJson = u => fetch(u).then(r => { if (!r.ok) throw new Error(u + ' ' + r.status); return r.json(); });
-const getSure = u => new Promise((ok, no) => {
-  let tries = 0, failed = 0;
-  const go = () => { if (tries > 1) return; getJson(tries++ ? u + '?again' : u).then(ok, e => { failed++; if (tries < 2) go(); else if (failed > 1) no(e); }); };
-  go(); setTimeout(go, 5000);
+// Only the rosters are needed; photos join whenever they arrive. Both are asked for again until they are here: after a short
+// wait if the file was cut off, after 5 seconds if it stalled.
+const getJson = u => new Promise((ok, no) => {
+  let tries = 0, here = false;
+  const ask = () => { if (here) return; fetch(tries++ ? `${u}?again=${tries}` : u).then(r => { if (!r.ok) throw new Error(`${u} ${r.status}`); return r.json(); })
+    .then(d => { here = true; ok(d); }, () => { if (tries < 7) setTimeout(ask, 300 * tries * tries); else no(new Error(`a file did not arrive (${u})`)); }); };
+  ask(); setTimeout(ask, 5000);
 });
 // open the saved game; if it breaks or takes too long, the start page opens instead and the save stays where it is
 async function openSaved() {
@@ -5449,7 +5452,7 @@ async function openSaved() {
 function saveBroke(e) { console.error(e); SAVE.dirty = false; clearTimeout(SAVE.t); G = null; resetUI(); render(); toast('Your saved game did not open: ' + (e.message || e) + '. It is still on this device.'); }
 getJson('heads.json').then(h => { HEADS = h; }).catch(() => { /* play without photos */ });
 window.AT = 'the rosters have not arrived';
-getSure('data.json').then(async d => {
+getJson('data.json').then(async d => {
   DATA = d; window.AT = 'the start page did not finish';
   DAILY_RANK = CH.rankTeams(E, DATA);
   // needs the rosters: players from before levels are paid for their old seasons, and that looks their teams up
