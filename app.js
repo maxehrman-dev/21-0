@@ -33,9 +33,15 @@ const RANK_LETTER = r => r <= 4 ? 'A' : r <= 12 ? 'B' : r <= 20 ? 'C' : r <= 26 
 // older save that finishes late never overwrites a newer one.
 const SAVE = {t: null, dirty: false, busy: false, seq: 0, wrote: 0, warned: false, gen: 0};
 function persist() { if (!G) return; SAVE.dirty = true; clearTimeout(SAVE.t); SAVE.t = setTimeout(flushSave, 600); }
+// what the loading screen says next time. It carries the save's own stamp, so it is never shown for a different save
+function noteBack(stamp) {
+  try { const L = userGames(G.season), w = L.filter(g => (g.h === G.user) === (g.hs > g.as)).length;
+    localStorage.setItem('21-0-last', JSON.stringify({v: stamp, t: `Welcome back. Your ${G.teams[G.user].nick} are ${L.length ? `${w}-${L.length - w}` : `waiting for ${G.season}`}.`})); } catch (e) { /* it has a line of its own */ }
+}
 function writeLocal(str, seq, quiet) {
   if (seq < SAVE.wrote) return true;
-  try { localStorage.setItem(SAVE_KEY, str); localStorage.setItem(SAVE_KEY + '-ver', String(Date.now())); SAVE.wrote = seq; return true; }
+  const stamp = String(Date.now());
+  try { localStorage.setItem(SAVE_KEY, str); localStorage.setItem(SAVE_KEY + '-ver', stamp); SAVE.wrote = seq; noteBack(stamp); return true; }
   catch (e) {
     if (!SAVE.warned && !quiet) { SAVE.warned = true; toast('Could not save on this device: its storage is full. Free some space in your browser and keep playing; the game saves again on your next move.'); }
     return false;
