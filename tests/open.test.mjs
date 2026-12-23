@@ -1,0 +1,95 @@
+// Opens the whole game the way a phone does, with what a returning player already has stored on it.
+// The page is a stand-in (no browser, no dependencies): enough for the real scripts to start and draw.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import vm from 'node:vm';
+
+const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
+const HTML = read('index.html');
+const SCRIPTS = [...HTML.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
+const CODE = SCRIPTS.map(f => [f, new vm.Script(read(f), { filename: f })]);
+
+function fakePage(stored = {}) {
+  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [];
+  const classes = () => { const s = new Set(); return { add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), contains: c => s.has(c), toggle: (c, on) => { const v = on === undefined ? !s.has(c) : !!on; if (v) s.add(c); else s.delete(c); return v; } }; };
+  const el = () => ({ innerHTML: '', textContent: '', value: '', style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: classes(), children: [], childNodes: [], scrollTop: 0, scrollLeft: 0, offsetWidth: 0, offsetHeight: 0,
+    setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild: c => c, append() {}, remove() {}, focus() {}, click() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
+    getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate: () => ({ finished: Promise.resolve(), cancel() {} }) });
+  const only = /^#(app|hdr|bnav|abar|layer)$/;                    // the parts of the page that are always there
+  const document = Object.assign(el(), { body: el(), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
+    createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
+    querySelector: s => { if (!only.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); }, querySelectorAll: () => [] });
+  const localStorage = { getItem: k => box.has(k) ? box.get(k) : null, setItem: (k, v) => { box.set(k, String(v)); }, removeItem: k => { box.delete(k); }, key: i => [...box.keys()][i] ?? null, get length() { return box.size; } };
+  const later = [];
+  const win = { document, localStorage, sessionStorage: localStorage, console: { log() {}, warn() {}, info() {}, error: e => errors.push(e) }, navigator: { userAgent: 'test', onLine: true, maxTouchPoints: 5 }, location: { href: 'https://x.test/', origin: 'https://x.test', pathname: '/', search: '', hash: '' }, history: { replaceState() {}, pushState() {}, back() {}, state: null },
+    // slow timers (the retry, the ticking clock) must not hold the test open; quick ones run
+    setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms, ...a); if (ms > 50) t.unref(); later.push(t); return t; }, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: f => setTimeout(f, 0), cancelAnimationFrame: clearTimeout, queueMicrotask,
+    matchMedia: () => ({ matches: true, addEventListener() {}, addListener() {} }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, NodeFilter: { SHOW_TEXT: 4 },
+    addEventListener() {}, removeEventListener() {}, scrollTo() {}, scrollY: 0, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3, getComputedStyle: () => ({ getPropertyValue: () => '' }), alert() {}, confirm: () => true,
+    fetch: async u => ({ ok: true, status: 200, json: async () => JSON.parse(read(String(u).split('?')[0])) }), Image: el, Blob, Response, URL, URLSearchParams, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, atob, btoa, performance, structuredClone, STUCK: why => stuck.push(why) };
+  win.window = win; win.self = win; win.globalThis = win;
+  return { win, stuck, errors, stored: box, html: s => document.querySelector(s).innerHTML, done: () => later.forEach(clearTimeout) };
+}
+async function open(stored) {
+  const page = fakePage(stored), ctx = vm.createContext(page.win);
+  let crash = null;
+  for (const [f, s] of CODE) { try { s.runInContext(ctx); } catch (e) { crash = crash || new Error(`${f} crashed on opening: ${e.message}`); } }
+  for (let i = 0; i < 400 && !crash && !page.stuck.length && !page.html('#app'); i++) await new Promise(r => setTimeout(r, 10));
+  await new Promise(r => setTimeout(r, 30)); page.done();
+  return Object.assign(page, { crash });
+}
+const opened = (p, what) => { assert.equal(p.crash, null, `${what}: ${p.crash && p.crash.message}`); assert.deepEqual(p.stuck, [], `${what}: the page said it did not open`); assert.ok(p.html('#app').length > 1000, `${what}: nothing was drawn`); assert.deepEqual(p.errors.map(e => e && e.message || String(e)), [], `${what}: errors on opening`); };
+
+// a game played through its first season with the real engine
+const { createRequire } = await import('node:module');
+const E = createRequire(import.meta.url)('../engine.js'), DATA = JSON.parse(read('data.json'));
+function seasonOver(team, seed) { E.newGame(DATA, team, seed); E.setExpectations(2026); E.simTo(18); E.startPlayoffs(); while (E.simPlayoffRound()); E.G.phase = 'seasondone'; E.G.startedAt = 1; return E.save(); }
+const season = (o = {}) => Object.assign({ pts: 300, w: 12, l: 7, rw: 11, rl: 6, label: 'Lost in the Divisional', champ: false, perfect: false, po: true, sb: false, goal: 'Make the playoffs', met: true }, o);
+const career = (...runs) => JSON.stringify({ gmName: 'Sam', runs: Object.fromEntries(runs.map((r, i) => ['run-' + (i + 1), Object.assign({ startedAt: i + 1, updatedAt: i + 1, trades: 3, mode: 'standard' }, r)])) });
+
+test('the page loads the scripts the game needs', () => {
+  assert.deepEqual(SCRIPTS.map(s => s.replace(/^\.?\//, '')), ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js']);
+});
+
+test('a new player gets the start page', async () => {
+  const p = await open({});
+  opened(p, 'new player');
+  assert.match(p.html('#app'), /Go 21-0/);
+});
+
+test('a player with finished seasons from before levels can open the game', async () => {
+  const save = seasonOver('KC', 5);
+  const p = await open({ '21-0-career-v1': career({ team: 'KC', seasons: { 2026: season() } }), '21-0-save-v1': save, '21-0-onboard': '1' });
+  opened(p, 'returning player');
+  assert.match(p.win.document.title, /Chiefs/, 'the saved game is on screen');
+  const xp = JSON.parse(p.stored.get('21-0-xp'));
+  assert.equal(xp.xp, 12 * 20 + 25, 'old wins and playoff trips are paid for');
+  assert.equal(p.stored.get('21-0-save-v1') != null, true, 'the save is still there');
+});
+
+test('finished seasons and no game in progress opens the start page', async () => {
+  const p = await open({ '21-0-career-v1': career({ team: 'DET', seasons: { 2026: season({ champ: true, sb: true }), 2027: season() }, done: true, score: 88, grade: 'A' }, { team: 'NYJ', seasons: { 2026: season() } }), '21-0-onboard': '1' });
+  opened(p, 'between games');
+  assert.match(p.html('#app'), /Go 21-0/);
+});
+
+test('odd or damaged leftovers on the device never keep the game from opening', async () => {
+  const save = seasonOver('BUF', 6);
+  for (const [what, o] of Object.entries({
+    'a season with a team that is gone': { '21-0-career-v1': career({ team: 'OAK', seasons: { 2026: season() } }), '21-0-save-v1': save },
+    'a run with no team or seasons': { '21-0-career-v1': career({ team: undefined }, { team: 'KC', seasons: null }), '21-0-save-v1': save },
+    'a résumé that is not readable': { '21-0-career-v1': '{oops', '21-0-save-v1': save },
+    'levels that are not readable': { '21-0-xp': '[]', '21-0-career-v1': career({ team: 'KC', seasons: { 2026: season() } }), '21-0-save-v1': save },
+    'a daily log that is not readable': { '21-0-daily': 'null', '21-0-save-v1': save },
+  })) opened(await open(o), what);
+});
+
+test('a save that will not open leaves the start page up and the save alone', async () => {
+  for (const bad of ['{"G":', 'gz1:AAAA', '{"G":{"players":{}},"rs":1}']) {
+    const p = await open({ '21-0-save-v1': bad });
+    assert.equal(p.crash, null); assert.deepEqual(p.stuck, []);
+    assert.match(p.html('#app'), /Go 21-0/, `start page for ${bad.slice(0, 8)}`);
+    assert.equal(p.stored.get('21-0-save-v1'), bad, 'the save is untouched');
+  }
+});
