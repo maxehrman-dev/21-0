@@ -1690,6 +1690,8 @@ button.capbox { display: block; padding: 0; }
 /* 21-0 */
 .pfshow { position: fixed; inset: 0; z-index: 70; overflow-y: auto; background: radial-gradient(120% 80% at 50% 0%, rgba(243,181,47,.28), transparent 60%), var(--ink, #070c16); display: flex; justify-content: center; animation: pfIn .4s ease both; }
 .pfshow.out { opacity: 0; transition: opacity .25s; }
+/* sharing from this screen: still over the page and its bars, but under the sheet it opened */
+.pfshow.under { z-index: 35; }
 @keyframes pfIn { from { opacity: 0; } to { opacity: 1; } }
 .pf-in { width: min(620px, 100%); padding: calc(28px + env(safe-area-inset-top)) 18px calc(28px + env(safe-area-inset-bottom)); display: grid; gap: 16px; justify-items: center; text-align: center; }
 .pf-num { font-family: "Big Shoulders Display", Impact, sans-serif; font-weight: 900; font-size: clamp(110px, 32vw, 200px); line-height: .85; color: var(--gold); letter-spacing: -.02em; text-shadow: 0 0 40px rgba(243,181,47,.45); display: flex; align-items: baseline; }
