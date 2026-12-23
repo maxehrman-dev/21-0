@@ -1184,7 +1184,7 @@ function menuGroups() {
     ['Front office', [
       it('inbox', 'Inbox', inb ? `${inb} new` : 'All read', 'data-act="inboxSheet"', inb),
       it('trade', 'Trades', n ? `${n} offer${n !== 1 ? 's' : ''} waiting` : tradeOpen() ? 'Open' : 'Closed until the offseason', 'data-tab="trade"', n),
-      it('fa', 'Free agents', fa ? `${fa} available` : 'Closed right now', fa ? 'data-act="faSheet"' : 'data-act="noop"'),
+      it('fa', 'Free agents', faSoon() ? 'Opens after re-signing' : fa ? `${fa} available` : 'Closed right now', faNow() ? 'data-tab="home"' : fa ? 'data-act="faSheet"' : 'data-act="noop"'),
       it('owner', 'Owner', esc(shortGoal(E.setExpectations(G.season).goal)), 'data-act="ownerSheet"', 0, G.mandate ? 'bad' : ''),
       it('fans', 'Fans', `${fanNum(E.fansOf().n)} · ${esc(E.fanLabel(E.fansOf().mood))}`, 'data-act="fansSheet"'),
       it('news', 'Around the league', 'Trades and signings', 'data-act="leagueTrades"'),
@@ -1681,12 +1681,16 @@ function injuryCard() {
 }
 // Sign a free agent mid-season, usually to replace an injured starter
 const midseasonOpen = () => G && (G.phase === 'deadline' || G.phase === 'playoffs' || ((G.phase === 'preseason' || G.phase === 'season')));
+// Not a way around free agency: before it opens there is nobody to sign yet, and while it is on you sign on that screen.
+const faSoon = () => !!(G && G.phase === 'offseason' && (G.step === 'resign' || G.step === 'progress')), faNow = () => !!(G && G.phase === 'offseason' && G.step === 'fa');
 function faSheet(pos) {
+  if (faNow()) { closeModal(); go('home'); return; }
+  if (faSoon()) { toast('Free agency opens once you have settled your own players.'); return; }
   UI.faSheetPos = pos || UI.faSheetPos || 'ALL';
   const d = E.depth(G.user), space = E.capSpace(G.user);
   const L = E.faPool().filter(p => inGroup(p.pos, UI.faSheetPos) || p.pos === UI.faSheetPos).slice(0, 30);
   modal(`<div class="sheeth"><div><div class="kicker">Free agents · ${money(space)} cap space</div><h3>Sign a free agent</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
-    <p class="small muted">${G.phase === 'offseason' ? 'A one-year deal for the coming season. This late in the summer, prices are about 30% off.' : 'Signed for the rest of the season at about half his offseason price.'}</p>
+    <p class="small muted">${G.phase === 'offseason' ? 'A one-year deal for the coming season. The market has moved on, so prices are about 30% off.' : 'Signed for the rest of the season at about half his offseason price.'}</p>
     ${posChips('faSheetPos', UI.faSheetPos)}
     <div class="plist">${L.map(p => { const st = d[p.pos][E.STARTERS[p.pos] - 1], up = st ? p.ovr - st.ovr : p.ovr, price = E.midseasonPrice(p); return `<div class="trow">${pRow(p, !st ? '<span class="good">Fills an empty spot</span>' : depthShort(p))}<button class="btn sm go" data-act="midSign" data-id="${p.id}" ${price > space ? 'disabled title="Not enough cap space"' : ''}>Sign ${money(price)}</button></div>`; }).join('') || '<p class="muted">Nobody available at that position.</p>'}</div>`, true);
 }

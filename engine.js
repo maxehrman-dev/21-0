@@ -1490,6 +1490,7 @@ function midseasonPrice(p) { return Math.max(1.1, Math.round(askOf(p) * (G.phase
 function signMidseason(id) {
   const p = G.players[id];
   if (!p || p.tm !== 'FA') return {ok: false, msg: 'He already signed somewhere.'};
+  if (G.phase === 'offseason' && (G.step === 'resign' || G.step === 'fa')) return {ok: false, msg: 'He is waiting for free agency. Make him an offer there.'};
   const price = midseasonPrice(p);
   if (price > capSpace(G.user) + .001) return {ok: false, msg: `Not enough cap space: he wants ${price.toFixed(1)}M and you have ${capSpace(G.user).toFixed(1)}M.`};
   p.tm = G.user; p.cap = price; p.end = G.season; p.how = 'Free agent'; p.inj = false;
