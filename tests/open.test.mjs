@@ -9,20 +9,21 @@ const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const HTML = read('index.html');
 const FILES = ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js'];
 const CODE = Object.fromEntries(FILES.map(f => [f, new vm.Script(read(f), { filename: f })]));
-const LOADER = new vm.Script([...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].pop()[1], { filename: 'index.html' });   // the page's own, run for real
+const OWN = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => new vm.Script(m[1], { filename: 'index.html' }));   // the page's own, run for real. The last one loads the game
 
 // net(file, nth request) says what the connection does with it: nothing (it arrives), 'cut' or 'stall'. speed shortens every wait.
-function fakePage(stored = {}, { net = () => {}, speed = 1 } = {}) {
-  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [], taps = [], ran = [], held = [], asked = {}, page = { crash: null };
+// screen: with the loading screen in front, and the card behind it that says what is wrong
+function fakePage(stored = {}, { net = () => {}, speed = 1, screen = false } = {}) {
+  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [], taps = [], ran = [], held = [], asked = {}, page = { crash: null }, watching = [], told = [];
   const signal = u => { const f = String(u).split('?')[0]; asked[f] = (asked[f] || 0) + 1; return [f, net(f, asked[f])]; };
   // a script tag: runs its file when it arrives, then tells the page
-  const script = s => { const [f, how] = signal(s.src), arrive = () => { ran.push(f); try { CODE[f].runInContext(win); } catch (e) { page.crash = page.crash || new Error(`${f} crashed on opening: ${e.message}`); } s.onload(); };
+  const script = s => { const [f, how] = signal(s.src), arrive = () => { ran.push(f); try { CODE[f].runInContext(win); } catch (e) { page.crash = page.crash || new Error(`${f} crashed on opening: ${e.message}`); told.forEach(f => f({ message: e.message, filename: s.src, lineno: 1 })); } s.onload(); };
     if (how === 'stall') held.push(arrive); else setTimeout(how === 'cut' ? s.onerror : arrive, 1); return s; };
   const classes = () => { const s = new Set(); return { add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), contains: c => s.has(c), toggle: (c, on) => { const v = on === undefined ? !s.has(c) : !!on; if (v) s.add(c); else s.delete(c); return v; } }; };
   const el = () => ({ innerHTML: '', textContent: '', value: '', style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: classes(), children: [], childNodes: [], scrollTop: 0, scrollLeft: 0, offsetWidth: 0, offsetHeight: 0,
     setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild: c => c, append() {}, remove() {}, focus() {}, click() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
-    getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate: () => ({ finished: Promise.resolve(), cancel() {} }) });
-  const only = /^#(app|hdr|bnav|abar|layer)$/;                    // the parts of the page that are always there
+    getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate(...how) { (this.moves ||= []).push(how); return { finished: Promise.resolve(), cancel() {} }; } });
+  const only = screen ? /^#(app|hdr|bnav|abar|layer|stuck|boot\w*)$/ : /^#(app|hdr|bnav|abar|layer)$/;                    // the parts of the page that are always there
   const document = Object.assign(el(), { body: Object.assign(el(), { appendChild: c => c.src ? script(c) : c }), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
     addEventListener: (k, f) => { if (k === 'click') taps.push(f); }, createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
     querySelector: s => { if (!only.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); }, querySelectorAll: () => [] });
@@ -31,17 +32,24 @@ function fakePage(stored = {}, { net = () => {}, speed = 1 } = {}) {
   const win = { document, localStorage, sessionStorage: localStorage, console: { log() {}, warn() {}, info() {}, error: e => errors.push(e) }, navigator: { userAgent: 'test', onLine: true, maxTouchPoints: 5 }, location: { href: 'https://x.test/', origin: 'https://x.test', pathname: '/', search: '', hash: '' }, history: { replaceState() {}, pushState() {}, back() {}, state: null },
     // slow timers (the retry, the ticking clock) must not hold the test open; quick ones run
     setTimeout: (f, ms, ...a) => { const t = setTimeout(f, ms / speed, ...a); if (ms > 50) t.unref(); later.push(t); return t; }, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: f => setTimeout(f, 0), cancelAnimationFrame: clearTimeout, queueMicrotask,
-    matchMedia: () => ({ matches: true, addEventListener() {}, addListener() {} }), MutationObserver: class { observe() {} disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, NodeFilter: { SHOW_TEXT: 4 },
-    addEventListener() {}, removeEventListener() {}, scrollTo() {}, scrollY: 0, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3, getComputedStyle: () => ({ getPropertyValue: () => '' }), alert() {}, confirm: () => true,
+    matchMedia: () => ({ matches: true, addEventListener() {}, addListener() {} }), MutationObserver: class { constructor(f) { this.f = f; } observe(e) { watching.push([e, this.f]); } disconnect() {} }, IntersectionObserver: class { observe() {} disconnect() {} unobserve() {} }, NodeFilter: { SHOW_TEXT: 4 },
+    addEventListener: (k, f) => { if (k === 'error') told.push(f); }, removeEventListener() {}, scrollTo() {}, scrollY: 0, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3, getComputedStyle: () => ({ getPropertyValue: () => '' }), alert() {}, confirm: () => true,
     fetch: async u => { const [f, how] = signal(u); if (how === 'cut') throw new TypeError('Load failed'); if (how === 'stall') await new Promise(() => {}); return { ok: true, status: 200, json: async () => JSON.parse(read(f)) }; }, Image: el, Blob, Response, URL, URLSearchParams, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, atob, btoa, performance: { now: () => performance.now(), timing: { responseStart: Date.now() } }, structuredClone, STUCK: why => stuck.push(why) };
   win.window = win; win.self = win; win.globalThis = win;
+  if (screen) {                                                  // it can be taken away, and it sees the game draw
+    const app = document.querySelector('#app'), boot = document.querySelector('#boot'); let html = '';
+    Object.defineProperty(app, 'innerHTML', { get: () => html, set: v => { html = v; watching.forEach(([e, f]) => { if (e === app) queueMicrotask(f); }); } });
+    boot.remove = () => { for (const k of els.keys()) if (/^#boot/.test(k)) els.set(k, null); };
+    document.querySelector('#stuck').querySelector = el;
+  }
   // press a button or a tab: tap({act: 'offseason'}), tap({tab: 'trade'})
   const tap = data => { const b = Object.assign(el(), { dataset: data, disabled: false, closest: q => (data.act && q.includes('[data-act]')) || (data.tab && q.includes('[data-tab]')) ? b : null }); for (const f of taps) f({ target: b, preventDefault() {}, stopPropagation() {} }); };
   return Object.assign(page, { win: vm.createContext(win), stuck, errors, tap, ran, held, asked, stored: box, html: s => document.querySelector(s).innerHTML, done: () => later.forEach(clearTimeout) });
 }
-async function open(stored, how) {
-  const page = fakePage(stored, how); LOADER.runInContext(page.win);
-  for (let i = 0; i < 400 && !page.crash && !page.stuck.length && !page.html('#app'); i++) await new Promise(r => setTimeout(r, 10));
+async function open(stored, how = {}) {
+  const page = fakePage(stored, how); (how.before || (() => {}))(page.win); OWN.slice(how.screen ? 0 : -1).forEach(s => s.runInContext(page.win));
+  for (let i = 0; i < 400 && !page.crash && !page.stuck.length && !page.html('#app') && !(how.screen && page.html('#stuck')); i++) await new Promise(r => setTimeout(r, 10));
+  for (let i = 0; i < 100 && how.screen && page.win.document.getElementById('boot'); i++) await new Promise(r => setTimeout(r, 10));
   await new Promise(r => setTimeout(r, 30)); page.done();
   return page;
 }
@@ -215,4 +223,66 @@ test('an unbeaten team can read how many wins are left, and the words change onc
   assert.deepEqual(await card(unbeaten()), ['unbeaten', 'The perfect season. Nobody beat you']);
   // it was called "perfect" once, which is the dark-on-gold tag in the header, and its words turned nearly black
   assert.doesNotMatch(HTML, /(^|[\s,}])\.unbeaten\b/m, 'the name belongs to this card alone');
+});
+
+// ---- the loading screen ----
+const gone = p => p.win.document.getElementById('boot') === null, mine = () => ({ '21-0-save-v1': seasonOver('KC', 5), '21-0-onboard': '1' });
+
+test('the loading screen leaves once the game is on screen', async () => {
+  for (const [what, stored] of Object.entries({ 'a new player': {}, 'a saved game': mine(), 'a greeting that is not readable': { ...mine(), '21-0-last': '{oops' } })) {
+    const p = await open(stored, { screen: true });
+    opened(p, what); assert.ok(gone(p), `${what}: it is still in front of the game`); assert.equal(p.html('#stuck'), '', what);
+  }
+  const p = await open({ '21-0-save-v1': '{"G":' }, { screen: true });
+  assert.match(p.html('#app'), /Go 21-0/); assert.ok(gone(p), 'a save that will not open: the start page is there');
+});
+
+test('the loading screen gets out of the way when the game cannot open', async () => {
+  const crash = await open(mine(), { screen: true, before: w => { w.sessionStorage = null; Object.defineProperty(w, 'E', { set() { throw new Error('broken'); }, get() { throw new Error('broken'); } }); } });
+  assert.ok(crash.crash, 'this one has to crash'); assert.ok(gone(crash), 'a crash'); assert.match(crash.html('#stuck'), /The game did not open/);
+  const lost = await open({}, { screen: true, net: f => f === 'fun.js' && 'cut', speed: 100 });
+  assert.ok(gone(lost), 'a file that never arrives'); assert.match(lost.html('#stuck'), /Try again/);
+  const slow = await open({}, { screen: true, net: () => 'stall', speed: 100 });
+  assert.ok(gone(slow), 'nothing arrives'); assert.match(slow.html('#stuck'), /Still loading/);
+});
+
+test('a fault in the loading screen never reaches the game', async () => {
+  const p = await open(mine(), { screen: true, before: w => { for (const id of ['bootw', 'bootrec', 'bootfill', 'bootball']) w.document.getElementById(id).animate = () => { throw new Error('not here'); }; } });
+  opened(p, 'nothing moves'); assert.ok(gone(p));
+  const q = await open(mine(), { screen: true, before: w => { for (const id of ['bootw', 'bootrec', 'bootfill', 'bootball']) w.document.getElementById(id).animate = undefined; } });
+  opened(q, 'an old browser'); assert.ok(gone(q));
+});
+
+test('the style sheet alone takes the loading screen away after 12 seconds, with Reduce Motion as well', () => {
+  assert.match(HTML, /#boot \{[^}]*animation: bootout [\d.]+s 12s forwards;/);
+  assert.match(HTML, /@keyframes bootout \{ to \{ opacity: 0; visibility: hidden; \} \}/);
+  assert.match(HTML, /<noscript><style>#boot \{ display: none; \}<\/style><\/noscript>\s*<\/head>/, 'without scripts there is nothing to wait for');
+  assert.match(HTML, /@media \(prefers-reduced-motion: reduce\) \{ #boot \{ animation: bootout [\d.]+s 12s forwards !important; \} \}/, 'the page turns every animation off for them, but not this one');
+});
+
+test('Safari has a reason to show the loading screen before the files are here', () => {
+  // it keeps the page white until it has found a picture of more than 32 by 32 whose size the style sheet gives in pixels
+  const [, w, h] = HTML.match(/#bootball svg \{[^}]*?[ ;]width: (\d+)px; height: (\d+)px;/);
+  assert.ok(w * h > 32 * 32, `${w} by ${h}`);
+  assert.match(HTML, /<body>\s*<div id="boot">/, 'nothing comes before it');
+});
+
+test('the record climbs without a stop and does not reach 21-0 by itself', async () => {
+  let climb; const p = await open({}, { screen: true, net: () => 'stall', speed: 100, before: w => { const e = w.document.getElementById('bootw'), f = e.animate; e.animate = function (...a) { climb ||= a; return f.apply(this, a); }; } });
+  const [frames, { duration }] = climb, at = frames.map(f => f.offset * duration), wins = frames.map(f => Math.round(Math.abs(parseFloat(f.transform.slice(11))) / 100 * 22));
+  assert.equal(wins[0], 0); assert.equal(wins.at(-1), 21); assert.equal(frames.at(-1).offset, 1);
+  at.forEach((ms, i) => assert.ok(!i || (ms > at[i - 1] && wins[i] >= wins[i - 1] && wins[i] - wins[i - 1] <= 1), `step ${i}`));
+  assert.ok(at[wins.indexOf(21)] > 12000, 'the last win is for the game itself');
+  assert.ok(gone(p));
+});
+
+test('the loading screen greets a returning player with their own record', async () => {
+  const hello = async stored => { let said; await open(stored, { screen: true, before: w => { const e = w.document.getElementById('booty'); Object.defineProperty(e, 'textContent', { set: v => { said = v; } }); } }); return said; };
+  assert.equal(await hello({}), undefined, 'someone new reads what is on the page');
+  assert.equal(await hello(mine()), 'Welcome back. Your team is waiting.');
+  const p = await open(mine(), { speed: 10 }); p.tap({ act: 'offseason' }); await new Promise(r => setTimeout(r, 400));
+  const kept = Object.fromEntries(p.stored), note = JSON.parse(kept['21-0-last']);
+  assert.equal(note.v, kept['21-0-save-v1-ver'], 'it carries the stamp of the save it is about'); assert.match(note.t, /^Welcome back\. Your Chiefs are (\d+-\d+|waiting for 2027)\.$/);
+  assert.equal(await hello(kept), note.t);
+  assert.equal(await hello({ ...kept, '21-0-save-v1-ver': '1' }), 'Welcome back. Your team is waiting.', 'written for another save');
 });

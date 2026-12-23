@@ -660,6 +660,26 @@ a.btn { text-decoration: none; }
 .trow .psub, .sheet .resrow .psub, .injcard .psub { white-space: normal; overflow: visible; text-overflow: clip; line-height: 1.35; }
 .legal { margin: 34px 0 0; padding: 16px 0 0; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; line-height: 1.5; max-width: 80ch; }
 .legal a { color: var(--muted); }
+/* ---------- loading screen ---------- */
+/* On top of everything until the game draws. bootout is the last way out and needs no script: 12 seconds after the page opens this is gone, whatever happened. */
+#boot { position: fixed; inset: 0; z-index: 90; display: flex; align-items: center; justify-content: center; padding: 24px; text-align: center; background: radial-gradient(700px 420px at 50% 38%, rgba(243,181,47,.13), transparent 70%), var(--ink); transition: opacity .18s ease-out .16s; animation: bootout .3s 12s forwards; }
+#boot.off { opacity: 0; }
+@keyframes bootout { to { opacity: 0; visibility: hidden; } }
+.bootin { width: min(340px, 100%); display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.bootin p { margin: 0; } .booty { font-size: 16px; font-weight: 600; text-wrap: balance; }
+.bootrec { font-family: 'Big Shoulders Display', HelveticaNeue-CondensedBlack, Impact, sans-serif-condensed, sans-serif; font-weight: 900; font-size: 128px; line-height: .95; color: var(--gold); display: flex; font-variant-numeric: tabular-nums; }
+.bootrec span { color: var(--chalk); }
+.bootwin { height: .95em; overflow: hidden; } #bootw { display: block; font-style: normal; white-space: pre; text-align: right; }
+.bootfield { position: relative; width: 100%; height: 30px; border-radius: 8px; background: repeating-linear-gradient(90deg, transparent 0 calc(10% - 1px), rgba(255,255,255,.16) calc(10% - 1px) 10%), #11301f; box-shadow: inset -26px 0 0 rgba(243,181,47,.85); overflow: hidden; }
+#bootfill { position: absolute; inset: 0 26px 0 0; background: linear-gradient(90deg, rgba(63,192,127,.25), rgba(63,192,127,.7)); transform: scaleX(0); transform-origin: left; }
+.bootrun { position: absolute; inset: 0 26px 0 0; } #bootball { width: 100%; height: 100%; }
+/* a 28 pixel ball in a 42 pixel box: Safari keeps the whole page white while files are on their way, unless it finds a picture of
+   more than 32 by 32 in it (or 200 letters in a font that is already here, and ours are not) */
+#bootball svg { position: absolute; left: -21px; top: -6px; width: 42px; height: 42px; animation: bootspiral .32s ease-in-out infinite alternate; }
+@keyframes bootspiral { from { transform: rotate(-10deg); } to { transform: rotate(10deg); } }
+.bootmsg { color: var(--muted); font-size: 14px; min-height: 20px; }
+/* Reduce Motion switches every animation off (above); this one has to stay, it is what guarantees the way out */
+@media (prefers-reduced-motion: reduce) { #boot { animation: bootout .01s 12s forwards !important; } }
 .perfect { font-style: normal; font-size: 10px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: #1b1203; background: var(--gold); border-radius: 5px; padding: 1px 5px; margin-left: 6px; vertical-align: 2px; }
 .stat em { font-style: normal; font-weight: 800; }
 .stat em.good { color: var(--good); } .stat em.bad { color: var(--bad); }
@@ -2164,17 +2184,23 @@ button.linkrow { flex: 1; min-width: 0; padding: 0; border: 0; background: none;
 @media (max-width: 760px) { .role.stand { display: none; } }
 .slot .srole { max-width: 100%; box-sizing: border-box; padding: 1px 4px; font-size: 9.5px; letter-spacing: -.01em; overflow: hidden; text-overflow: ellipsis; }
 </style>
+<noscript><style>#boot { display: none; }</style></noscript>
 </head>
 <body>
+<div id="boot"><div class="bootin"><p class="booty" id="booty">21 wins. Zero losses. Nobody has done it.</p>
+  <div class="bootrec" id="bootrec" aria-hidden="true"><b class="bootwin"><i id="bootw">0</i></b><span>-</span><b>0</b></div>
+  <div class="bootfield" aria-hidden="true"><i id="bootfill"></i><div class="bootrun"><div id="bootball"><svg viewBox="-6 -6 36 36"><ellipse cx="12" cy="12" rx="10" ry="6" fill="#b5682f"/><path d="M8 12h8M10 10.4v3.2M12 10.2v3.6M14 10.4v3.2" stroke="#fff" stroke-width="1.2" stroke-linecap="round"/></svg></div></div></div>
+  <p class="bootmsg" id="bootmsg" role="status">Opening your front office</p></div></div>
 <header id="hdr"></header>
 <main class="wrap" id="app"><section class="hero picker-hero"><div>
   <h1 class="display">Go 21-0.</h1>
   <p class="lead">You run the front office of a real NFL team. Build the first one to win every game.</p>
 </div></section><ol class="how3"><li><b>Build</b><span>Trade with any GM, sign free agents, set the lineup.</span></li><li><b>Play</b><span>Games run snap by snap. Watch them or skip ahead.</span></li><li><b>Win</b><span>17 games, then four in the playoffs. Lose none.</span></li></ol><div id="stuck"></div></main>
 <script>
-// There is no loading screen: this is the start page, and the teams join it. If they cannot, say why and offer a way on.
+// Under the loading screen is the start page, and the teams join it. If they cannot, say why and offer a way on.
 // window.AT is what the game got up to: until the rosters are here, a long wait is a weak signal and nothing is broken.
 window.STUCK = function (why, waiting) {
+  var b = document.getElementById('boot'); if (b) b.remove();   // what follows has to be seen
   var e = document.getElementById('stuck'); if (!e || e.dataset.why) return;
   if (!waiting) e.dataset.why = why;
   e.innerHTML = '<div class="card" style="margin-top:16px"><p>' + (waiting ? '<b>Still loading.</b> The connection is slow. The game opens by itself as soon as it is here.' : '<b>The game did not open.</b> Your saved game is still on this device.') + '</p><p><button class="btn go" onclick="location.reload()">Try again</button></p><p class="small muted"></p></div>';
@@ -2182,6 +2208,61 @@ window.STUCK = function (why, waiting) {
 };
 window.addEventListener('error', function (e) { if (e.message) STUCK(e.message + ' (' + String(e.filename || '').split('/').pop() + ':' + e.lineno + ')'); });
 setTimeout(function () { STUCK(window.AT, !window.AT || window.AT === 'the rosters have not arrived'); }, 12000);
+</script>
+<script>
+// The loading screen: the record climbs towards 21-0 and only gets there when the game is on screen. The game does not know about
+// this and never waits for it. It leaves when the game draws (#app changes), when STUCK has something to say, and after 12 seconds
+// in any case, which the style sheet sees to alone.
+(function () {
+  var el = function (id) { return document.getElementById(id); }, b = el('boot'), over = false, tick, t0 = performance.now(), t = performance.timing;
+  // if anything in here goes wrong, the loading screen goes and the game carries on
+  function safe(f) { return function () { try { f(); } catch (e) { clearInterval(tick); b.remove(); } }; }
+  // how long this should take, going by the page itself: the round trip, its download, and how fast this phone read it
+  var page = Date.now() - t.responseStart, load = t.responseEnd >= t.responseStart ? t.responseEnd - t.responseStart : page;
+  var T = Math.min(11000, Math.max(500, 3.5 * (t.responseStart - t.requestStart) + 11 * load + 4 * (page - load))) || 1500;
+  // when each win is due, as a share of that: quick at the start, then slower and slower, but it never stands still
+  function due(n) { return n < 17 ? Math.log(18 / (18 - n)) / Math.log(9) : [1.6, 2.8, 5.5, 12, 60][n - 17]; }
+  function wins() { var x = (performance.now() - t0) / T, n = 0; while (n < 20 && due(n + 1) <= x) n++; return n + (x - due(n)) / (due(n + 1) - due(n)); }
+  // what moves, and where it is after n wins. The first two change over at once, the bar and the ball keep moving in between
+  var parts = [
+    [el('bootw'), function (n) { return 'translateY(' + -n * 100 / 22 + '%)'; }, 1],
+    [el('bootrec'), function (n) { return 'translateX(-' + (n < 10 ? .25 : n === 20 ? 0 : .11) + 'em)'; }, 1],     // the window is as wide as a 20: keep the rest centered
+    [el('bootfill'), function (n) { return 'scaleX(' + n / 21 + ')'; }],
+    [el('bootball'), function (n) { return 'translateX(' + n * 100 / 21 + '%)'; }]];
+  function move(frames, how) { parts.forEach(function (p) { if (p[0].animate) { var a = p[0].animate(frames(p[1], p[2]), how); if (!over) a.startTime = t0; } }); }
+  safe(function () { for (var all = '0', n = 1; n < 22; n++) all += '\n' + n; el('bootw').textContent = all; })();
+  var roll = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 90;     // how long a number takes to roll over: with Reduce Motion it just changes
+  // the whole climb is handed over in one go, so that it keeps moving while the phone is busy reading the game's code. It starts
+  // with the first picture, so that everyone sees it leave from 0-0
+  requestAnimationFrame(safe(function () {
+    if (over) return; T = Math.max(400, T - (performance.now() - t0)); t0 = performance.now();
+    move(function (at, jumps) {
+      for (var F = [], n = 0; n < 22; n++) { if (n && jumps) F.push({offset: (due(n) - Math.min(roll / T, (due(n) - due(n - 1)) * .6)) / 60, transform: at(n - 1)}); F.push({offset: due(n) / 60, transform: at(n)}); }
+      return F;
+    }, {duration: 60 * T, fill: 'forwards'});
+  }));
+  tick = setInterval(safe(function () {
+    if (!el('boot')) return clearInterval(tick);
+    var w = wins(), say = performance.now() - t0 > 7000 ? 'Slow connection, but it is still coming' : w >= 16 ? 'Almost there' : w >= 11 ? 'Getting close' : w >= 6 ? 'Players are reporting in' : 'Opening your front office';
+    if (el('bootmsg').textContent !== say) el('bootmsg').textContent = say;
+  }), 100);
+  // the game has drawn. When it has really been painted underneath, the last wins roll in and this fades. A tap goes to the game
+  // from the moment it shows through, and not before: nobody should press a button they cannot see
+  new MutationObserver(safe(function () {
+    if (over) return; over = true; clearInterval(tick); if (!el('boot')) return; el('bootmsg').textContent = 'Kickoff';
+    var done = false, finish = safe(function () {
+      if (done) return; done = true; var w = wins();
+      move(function (at, jumps) { return [{transform: at(jumps ? Math.floor(w) : w)}, {transform: at(21)}]; }, {duration: 120, easing: 'ease-out', fill: 'forwards'});
+      b.classList.add('off'); setTimeout(function () { b.style.pointerEvents = 'none'; }, 160); setTimeout(function () { b.remove(); }, 360);
+    });
+    requestAnimationFrame(function () { requestAnimationFrame(finish); }); setTimeout(finish, 500);
+  })).observe(el('app'), {childList: true});
+  // someone with a team already knows what is waiting for them. The line belongs to one save: written for another, it is not used
+  try {
+    var note = JSON.parse(localStorage.getItem('21-0-last') || 'null');
+    if (localStorage.getItem('21-0-save-v1')) el('booty').textContent = note && note.v && note.v === localStorage.getItem('21-0-save-v1-ver') ? note.t : 'Welcome back. Your team is waiting.';
+  } catch (e) { /* storage unavailable */ }
+})();
 </script>
 <div id="abar" hidden></div>
 <nav id="bnav" aria-label="Sections"></nav>
@@ -2193,7 +2274,7 @@ setTimeout(function () { STUCK(window.AT, !window.AT || window.AT === 'the roste
 (function () {
   var files = ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js'], page = Date.now() - performance.timing.responseStart, stalled = Math.min(30000, Math.max(8000, page * 10));
   files.forEach(function (f) { var l = document.createElement('link'); l.rel = 'preload'; l.as = 'script'; l.href = f; document.head.appendChild(l); });
-  (function load(i) {
+  function load(i) {
     if (i === files.length) return;
     var tries = 0, here = false;
     function ask() {
@@ -2205,7 +2286,11 @@ setTimeout(function () { STUCK(window.AT, !window.AT || window.AT === 'the roste
       document.body.appendChild(s);
     }
     ask(); setTimeout(ask, stalled);
-  })(0);
+  }
+  // two frames for the loading screen to set off, while the first file is on its way: after that it keeps moving by itself,
+  // however busy the phone is with the game
+  var off = false, start = function () { if (!off) { off = true; load(0); } };
+  requestAnimationFrame(function () { requestAnimationFrame(start); }); setTimeout(start, 100);
 })();
 </script>
 </body>
