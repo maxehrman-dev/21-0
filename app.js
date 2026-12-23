@@ -3490,7 +3490,7 @@ function careerTotals() {
   seasons.forEach(s => { T.w += s.w; T.l += s.l; });
   T.avg = T.done.length ? Math.round(T.done.reduce((s, r) => s + r.score, 0) / T.done.length) : null;
   T.best = T.done.slice().sort((a, b) => b.score - a.score)[0] || null;
-  const divs = new Set(Object.keys(T.teams).map(t => DATA.teams[t].div));
+  const divs = new Set(Object.keys(T.teams).filter(t => DATA.teams[t]).map(t => DATA.teams[t].div));
   const b2b = runs.some(r => r.seasons && r.seasons[2026] && r.seasons[2027] && r.seasons[2026].champ && r.seasons[2027].champ);
   T.ach = [
     ['First ring', 'Win a Super Bowl', T.titles.length >= 1, `${T.titles.length}/1`],
@@ -5414,7 +5414,7 @@ document.addEventListener('input', e => {
   if (e.target.id === 'tsq') { UI.tsq = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#tsq'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (err) { /* search inputs may not support it */ } } return; }
   if (e.target.id === 'faQ') { UI.faQ = e.target.value; const pos = e.target.selectionStart; render(); const i = $('#faQ'); if (i) { i.focus(); try { i.setSelectionRange(pos, pos); } catch (err) { /* search inputs may not support it */ } } return; } if (e.target.id && e.target.id.startsWith('apy-')) { const pid = e.target.id.slice(4); UI.faApy[pid] = +e.target.value; const p = G && G.players[pid], b = document.querySelector(`[data-act=faSubmit][data-id="${pid}"]`); if (p && b && G.fa) { const yrs = UI.faYrs[pid] || E.yearsFor(p); b.textContent = +e.target.value + .001 >= E.faPrice(p, yrs) ? 'Sign him now' : 'Make offer'; b.disabled = +e.target.value > E.capSpace(G.user) + .001; const o = document.getElementById('faodds-' + pid); if (o) { const od = +e.target.value > E.capSpace(G.user) ? 'Over your cap' : E.faOdds(p, +e.target.value, yrs); o.textContent = od; o.className = 'small ' + (od === 'Long shot' || od === 'Over your cap' ? 'bad' : od === 'He may counter' ? 'warn' : 'good'); } const m = document.getElementById('negm-' + pid); if (m) { const lo = +m.dataset.lo, hi = +m.dataset.hi, mk = m.querySelector('i'); if (mk) mk.style.left = Math.max(0, Math.min(100, (+e.target.value - lo) / (hi - lo) * 100)) + '%'; } } } if (e.target.id === 'tq' && !e.target.value && UI.tq) { UI.tq = ''; render(); } });
 
-loadLocalCareer(); xpLoad(); document.body.classList.toggle('calm', !FX.on);
+loadLocalCareer(); document.body.classList.toggle('calm', !FX.on);
 { const pi = document.createElement('input'); pi.type = 'file'; pi.accept = 'image/*'; pi.id = 'gmPhotoIn'; pi.hidden = true; document.body.appendChild(pi); }
 // a photo dropped or pasted while the photo spot is on screen
 { const zone = () => $('.photodrop'), img = L => [...(L || [])].find(f => /^image\//.test(f.type));
@@ -5442,6 +5442,8 @@ window.AT = 'the rosters have not arrived';
 getSure('data.json').then(async d => {
   DATA = d; window.AT = 'the start page did not finish';
   DAILY_RANK = CH.rankTeams(E, DATA);
+  // needs the rosters: players from before levels are paid for their old seasons, and that looks their teams up
+  try { xpLoad(); } catch (e) { console.error(e); }
   readVsLink();
   if (hasSave()) {
     try { await openSaved(); try { dailyHello(); } catch (e) { console.error(e); } } catch (e) { saveBroke(e); }
