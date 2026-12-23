@@ -1084,6 +1084,9 @@ function phaseLabel() {
 }
 // Trades are open before Week 1, at the Week 9 deadline and all offseason
 const noTrades = () => !!(G && G.rules && G.rules.noTrades);
+// a challenge's own rule (no trades) ends with the challenge: when you keep the team, or once its seasons are played
+function liftRules() { const n = G.vs ? G.vs.n : G.weekly ? WEEKLY_SEASONS : 0; if (G.rules && (!isSide(G) || (n && finishedN() >= n))) delete G.rules; }
+function toOffseason() { E.beginOffseason(); G.phase = 'offseason'; liftRules(); }
 function tradeOpen() { return G && !noTrades() && (G.phase === 'deadline' || G.phase === 'offseason' || ((G.phase === 'preseason' || G.phase === 'season') && G.week < E.DEADLINE_WEEK)); }
 // Weeks until the deadline, in words: "3 weeks left", "Deadline is now", or null once it has passed
 function deadlineLine() {
@@ -4836,7 +4839,7 @@ function switchSheet(pick) {
 }
 // Your staff runs the offseason: keep the starters you can afford, sign free agents for the real holes, draft, and hand you the review
 function autoOffseason() {
-  if (G.phase === 'seasondone') { E.beginOffseason(); G.phase = 'offseason'; }
+  if (G.phase === 'seasondone') { toOffseason(); }
   if (G.phase !== 'offseason') return;
   if (G.step === 'progress') G.step = 'resign';
   if (G.step === 'resign') {
@@ -4880,6 +4883,9 @@ function resetUI() {
 }
 function loadGame(str) {
   G = E.load(str); E.attachData(DATA); resetUI();
+  // the first daily (December 11) had no number and went on like any other game: it stays, as your own team
+  if (G.daily && G.daily.no == null) { G.kept = 1; if (G.mode === 'daily') G.mode = 'standard'; }
+  liftRules();
   if (G.phase === 'offseason' && G.step === 'camp') E.toCutdown();   // camp and the final roster are one screen now
   if (!G.start) G.start = E.snapshotFromData(DATA, G.user);
   G.offers = G.offers || []; if (!G.startedAt) G.startedAt = Date.now();
@@ -4989,7 +4995,7 @@ document.addEventListener('click', e => {
     case 'dayShow': dayShow(); return;
     case 'backMain': backToMain(); return;
     case 'firstDone': delete G.first; break;
-    case 'keepDaily': G.kept = 1; G.mode = 'standard'; E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); toast(`The ${G.teams[G.user].nick} are yours. On to ${G.season}.`); break;
+    case 'keepDaily': G.kept = 1; G.mode = 'standard'; toOffseason(); E.refreshOffers(); toast(`The ${G.teams[G.user].nick} are yours. On to ${G.season}.`); break;
     case 'vsShare': shareVs(); return;
     case 'vsStart': { const P = UI.vsIn; if (!P) return; UI.vsIn = null; beginSide(() => { startVs(P); return `Beat ${P.s}. Try ${G.tryN}.`; }); return; }
     case 'tagIt': { const r = E.tagPlayer(id, el.dataset.k); toast(r.msg); if (r.ok) { persist(); render(); } return; }
@@ -5136,8 +5142,8 @@ document.addEventListener('click', e => {
     }
     case 'poRun': simWithReel(`${G.season} playoffs`, () => { const P = G.playoffs[G.season]; while (!P.champ && P.round < 3 && !Object.prototype.hasOwnProperty.call(P.elim, G.user)) E.simPlayoffRound(); endSeasonIfDone(); }); return;
     case 'poSkip': simWithReel(`${G.season} playoffs`, () => { while (E.simPlayoffRound()); endSeasonIfDone(); }); return;
-    case 'keepGoing': G.reported = true; G.phase = 'seasondone'; UI.tview = null; E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); toast(`On to ${G.season}. Your report card is saved; you get a new one when this season ends.`); break;
-    case 'offseason': UI.tview = null; E.beginOffseason(); G.phase = 'offseason'; E.refreshOffers(); break;
+    case 'keepGoing': G.reported = true; G.phase = 'seasondone'; UI.tview = null; toOffseason(); E.refreshOffers(); toast(`On to ${G.season}. Your report card is saved; you get a new one when this season ends.`); break;
+    case 'offseason': UI.tview = null; toOffseason(); E.refreshOffers(); break;
     case 'final': G.reported = true; (G.reportedSeasons = G.reportedSeasons || {})[G.season] = 1; G.phase = 'final'; recordRun(true); if ([2026, 2027].some(y => G.history[y] && G.history[y].finish && G.history[y].finish.perfect)) UI.celebrate = true; break;
     case 'toResign': G.step = 'resign'; E.refreshOffers(); break;
     case 'rookieReport': draftRecap(); return;

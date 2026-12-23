@@ -5446,7 +5446,23 @@ function save() { return JSON.stringify({G, rs: R.state()}); }
 function load(str) {
   const o = JSON.parse(str); G = o.G; R.set(o.rs);
   for (const p of Object.values(G.players || {})) if (/^Depth [A-Z]+$/.test(p.n)) p.n = fillName();   // older saves: placeholder names
+  if (Array.isArray(G.news)) G.news = G.news.map(x => typeof x === 'string' ? x.replace(', undefined)', ')') : x);   // and an injury with no name
+  oldStaff();
   return G;
+}
+// saves from December 8 kept coaches in another shape: the same people come over, with their ratings and what they run
+const OLD_SCHEMES = {'Air Raid': 'Vertical', 'Wide Zone': 'Zone Run', 'Blitz': 'Pressure', '4-3 Attack': 'Pressure', 'Cover 2': 'Coverage', '3-4': 'Gap Control'};
+function oldStaff() {
+  for (const t of Object.keys(G.staff || {})) {
+    const S = G.staff[t]; if (S && !S.hc && !S.oc && !S.dc) continue;
+    delete G.staff[t]; const N = staffOf(t); if (!N || !S) continue;
+    for (const [role, o] of [['HC', S.hc], ['OC', S.oc], ['DC', S.dc]]) {
+      if (!o) continue;
+      const c = N[role], sch = OLD_SCHEMES[o.scheme] || o.scheme;
+      if (o.n) c.n = o.n; if (o.r) c.rat = o.r; if ((COACH_TR[role] || {})[o.trait]) c.tr = o.trait;
+      if ((role === 'OC' ? OFF_SCHEMES : role === 'DC' ? DEF_SCHEMES : {})[sch]) c.sch = sch;
+    }
+  }
 }
 
 const interestInC = cached(interestIn), onBlockC = cached(onBlock), marketBoardC = cached(marketBoard), valueRangeC = cached(valueRange), genOffersC = cached(genOffers), findPackagesC = cached(findPackages), shopPlayerC = cached(shopPlayer), draftOffersC = cached(draftOffers),

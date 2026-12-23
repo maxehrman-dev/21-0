@@ -11,14 +11,14 @@ const SCRIPTS = [...HTML.matchAll(/<script src="([^"]+)"/g)].map(m => m[1]);
 const CODE = SCRIPTS.map(f => [f, new vm.Script(read(f), { filename: f })]);
 
 function fakePage(stored = {}) {
-  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [];
+  const box = new Map(Object.entries(stored)), els = new Map(), stuck = [], errors = [], taps = [];
   const classes = () => { const s = new Set(); return { add: (...c) => c.forEach(x => s.add(x)), remove: (...c) => c.forEach(x => s.delete(x)), contains: c => s.has(c), toggle: (c, on) => { const v = on === undefined ? !s.has(c) : !!on; if (v) s.add(c); else s.delete(c); return v; } }; };
   const el = () => ({ innerHTML: '', textContent: '', value: '', style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: classes(), children: [], childNodes: [], scrollTop: 0, scrollLeft: 0, offsetWidth: 0, offsetHeight: 0,
     setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild: c => c, append() {}, remove() {}, focus() {}, click() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
     getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate: () => ({ finished: Promise.resolve(), cancel() {} }) });
   const only = /^#(app|hdr|bnav|abar|layer)$/;                    // the parts of the page that are always there
   const document = Object.assign(el(), { body: el(), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
-    createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
+    addEventListener: (k, f) => { if (k === 'click') taps.push(f); }, createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
     querySelector: s => { if (!only.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); }, querySelectorAll: () => [] });
   const localStorage = { getItem: k => box.has(k) ? box.get(k) : null, setItem: (k, v) => { box.set(k, String(v)); }, removeItem: k => { box.delete(k); }, key: i => [...box.keys()][i] ?? null, get length() { return box.size; } };
   const later = [];
@@ -29,7 +29,9 @@ function fakePage(stored = {}) {
     addEventListener() {}, removeEventListener() {}, scrollTo() {}, scrollY: 0, innerWidth: 390, innerHeight: 844, devicePixelRatio: 3, getComputedStyle: () => ({ getPropertyValue: () => '' }), alert() {}, confirm: () => true,
     fetch: async u => ({ ok: true, status: 200, json: async () => JSON.parse(read(String(u).split('?')[0])) }), Image: el, Blob, Response, URL, URLSearchParams, TextEncoder, TextDecoder, CompressionStream, DecompressionStream, atob, btoa, performance, structuredClone, STUCK: why => stuck.push(why) };
   win.window = win; win.self = win; win.globalThis = win;
-  return { win, stuck, errors, stored: box, html: s => document.querySelector(s).innerHTML, done: () => later.forEach(clearTimeout) };
+  // press a button or a tab: tap({act: 'offseason'}), tap({tab: 'trade'})
+  const tap = data => { const b = Object.assign(el(), { dataset: data, disabled: false, closest: q => (data.act && q.includes('[data-act]')) || (data.tab && q.includes('[data-tab]')) ? b : null }); for (const f of taps) f({ target: b, preventDefault() {}, stopPropagation() {} }); };
+  return { win, stuck, errors, tap, stored: box, html: s => document.querySelector(s).innerHTML, done: () => later.forEach(clearTimeout) };
 }
 async function open(stored) {
   const page = fakePage(stored), ctx = vm.createContext(page.win);
@@ -92,4 +94,53 @@ test('a save that will not open leaves the start page up and the save alone', as
     assert.match(p.html('#app'), /Go 21-0/, `start page for ${bad.slice(0, 8)}`);
     assert.equal(p.stored.get('21-0-save-v1'), bad, 'the save is untouched');
   }
+});
+
+const word = h => (h.match(/.{0,40}(undefined|NaN|\[object).{0,30}/) || [''])[0];
+const game = p => vm.runInContext('E.G', p.win);             // the game inside the opened page
+const trades = p => { p.tap({ tab: 'trade' }); const h = p.html('#app'); assert.deepEqual(p.errors, []); return /No trades/.test(h) ? 'locked' : /trades are open|Offers/.test(h) ? 'open' : h.slice(0, 200); };
+
+test('a game from December 8 opens with the same coaches', async () => {
+  const o = JSON.parse(seasonOver('NYJ', 7));
+  for (const t in o.G.staff) o.G.staff[t] = { hc: { n: 'Dan Weller', r: 70, role: 'hc', trait: 'Developer' }, oc: { n: 'Vic Holloway', r: 74, role: 'oc', scheme: 'Wide Zone' }, dc: { n: 'Shane Whitmore', r: 76, role: 'dc', scheme: '3-4' } };
+  delete o.G.coachPool; delete o.G.realCo;
+  const p = await open({ '21-0-save-v1': JSON.stringify(o), '21-0-onboard': '1' });
+  opened(p, 'December 8 game');
+  assert.match(p.win.document.title, /Jets/);
+  const { HC, OC, DC } = game(p).staff.NYJ;
+  assert.equal([HC.n, HC.rat, HC.tr].join(), 'Dan Weller,70,Developer');
+  assert.equal([OC.n, OC.rat, OC.sch].join(), 'Vic Holloway,74,Zone Run', 'the same man runs the same system under its new name');
+  assert.equal([DC.n, DC.rat, DC.sch].join(), 'Shane Whitmore,76,Gap Control');
+  p.tap({ act: 'offseason' });                                // and it plays on
+  assert.deepEqual(p.errors, []); assert.equal(game(p).season, 2027);
+  // a job that is open in today's version stays open: only the old shape is converted
+  const now = JSON.parse(seasonOver('NYJ', 7)); now.G.staff.NYJ.OC = null; E.load(JSON.stringify(now));
+  assert.equal(E.G.staff.NYJ.OC, null);
+});
+
+test('a daily from December 11 comes back as your own team', async () => {
+  const o = JSON.parse(seasonOver('SEA', 8));
+  Object.assign(o.G, { mode: 'daily', daily: { day: '2026-12-11', id: 'quiet', n: 'No phone calls', goal: 11, goalT: 'Win 11 games', official: true }, rules: { noTrades: 1 } });
+  o.G.news.unshift('Omarr Norman-Lott (questionable, undefined) is active for Week 6.');
+  const p = await open({ '21-0-save-v1': JSON.stringify(o), '21-0-onboard': '1' });
+  opened(p, 'December 11 daily');
+  assert.equal(word(p.html('#app') + p.html('#hdr') + p.html('#bnav')), '', 'no broken words on the screen');
+  assert.equal(game(p).news[0], 'Omarr Norman-Lott (questionable) is active for Week 6.');
+  p.tap({ act: 'offseason' }); assert.equal(trades(p), 'open');
+});
+
+test('a challenge without trades gives them back when it is over', async () => {
+  const one = JSON.parse(seasonOver('SEA', 9)), daily = { day: '2026-12-22', no: 1, id: 'quiet', n: 'No phone calls' };
+  E.beginOffseason(); E.G.phase = 'offseason'; E.G.step = 'resign'; E.finishResign(); E.finishFA(); E.finishDraft(); E.toCutdown(); E.startSeason2(); E.setExpectations(2027); E.simTo(18); E.startPlayoffs(); while (E.simPlayoffRound()); E.G.phase = 'seasondone';
+  const two = JSON.parse(E.save()), side = (o, x) => ({ '21-0-save-v1': JSON.stringify({ rs: o.rs, G: Object.assign({}, o.G, { rules: { noTrades: 1 } }, x) }), '21-0-onboard': '1' });
+  // the daily: locked until you keep the team
+  let p = await open(side(one, { mode: 'daily', daily: { ...daily, shown: 1, done: { score: 100, stars: 1, met: true, rec: '9-8', label: 'Missed playoffs' } } }));
+  opened(p, 'finished daily'); assert.equal(trades(p), 'locked');
+  p.tap({ act: 'keepDaily' }); assert.equal(trades(p), 'open', 'your team, your trades');
+  // the weekly is two seasons: still locked after one, open after both
+  const weekly = { mode: 'weekly', weekly: { wk: '2026-12-21', id: 'quiet', n: 'No phone calls', goal: 11, goalT: 'Win 11 games' } };
+  p = await open(side(one, weekly)); opened(p, 'weekly, one season played'); p.tap({ act: 'offseason' }); assert.equal(trades(p), 'locked');
+  p = await open(side(two, weekly)); opened(p, 'weekly, both seasons played'); p.tap({ act: 'offseason' }); assert.equal(trades(p), 'open');
+  // a team that was kept before this was fixed
+  p = await open(side(two, { kept: 1, mode: 'standard', daily })); opened(p, 'kept team'); p.tap({ act: 'offseason' }); assert.equal(trades(p), 'open');
 });
