@@ -190,3 +190,16 @@ test('the menu is not a way around free agency', async () => {
   E.finishResign(); assert.equal(E.G.step, 'fa'); assert.equal(cheap(), false);
   E.finishFA(); for (const id of E.cutPlan()) E.cutPlayer(id); assert.equal(cheap(), true);
 });
+
+test('sharing from the 21-0 screen opens the sheet on top of it, not behind it', async () => {
+  const p = await open({ '21-0-save-v1': seasonOver('KC', 5), '21-0-onboard': '1' }), make = p.win.document.createElement;
+  let show = null, press = null;                                  // the screen, and what it does with a tap
+  p.win.document.createElement = tag => Object.assign(make(tag), { querySelector: () => make('b'), addEventListener(k, f) { if (k === 'click' && !press) { show = this; press = f; } } });
+  p.tap({ act: 'relivePerfect' });
+  assert.equal(show.className, 'pfshow'); assert.equal(show.classList.contains('under'), false, 'it covers everything while it plays');
+  press({ target: { closest: () => ({ dataset: { pf: 'share' } }) } });
+  assert.equal(show.classList.contains('under'), true, 'it steps back for the share sheet');
+  const level = sel => +HTML.match(new RegExp(`^ *${sel} \\{[^}]*z-index: (\\d+)`, 'm'))[1], under = level('\\.pfshow\\.under');
+  for (const over of ['\\.modal', '\\.toast']) assert.ok(level(over) > under, `${over} shows above it`);
+  for (const bar of ['header', '#bnav', '\\.ddmenu']) assert.ok(level(bar) < under, `${bar} stays under it`);
+});

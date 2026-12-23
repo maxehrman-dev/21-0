@@ -222,7 +222,7 @@ function perfectShow(season) {
   setTimeout(tick, reduce ? 0 : 500);
   el.addEventListener('click', ev => {
     const b = ev.target.closest('[data-pf]'); if (!b) return;
-    if (b.dataset.pf === 'share') { openShare('final'); return; }
+    if (b.dataset.pf === 'share') { el.classList.add('under'); openShare('final'); return; }
     el.classList.add('out'); setTimeout(() => { el.remove(); if (dailyDue()) render(); }, 260);
   });
 }
