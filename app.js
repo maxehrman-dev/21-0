@@ -1319,7 +1319,7 @@ const todayD = () => { const day = dayKey(); return {day, no: BK.dayNo(day)}; };
 // the player answers (people.json) come after the rosters, so they never hold up the game
 let PEOPLE = null, peopleIn = null;
 const getPeople = () => peopleIn || (peopleIn = getJson('people.json').then(p => { BK.bank(DATA, p); PEOPLE = p; }).catch(e => { peopleIn = null; throw e; }));
-const todayLog = () => { const r = dailyLog()[dayKey()]; return r && r.g === 5 ? r : null; };      // an older kind of daily does not count as today's
+const todayLog = () => { const r = dailyLog()[dayKey()]; return r && r.g === 6 ? r : null; };      // an older kind of daily does not count as today's
 const starsOf = r => r ? (r.stars == null ? (r.met ? 1 : 0) : r.stars) : 0;
 const starRow = (n, cls) => `<span class="stars ${cls || ''}" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
 const dayName = (k, o) => new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', Object.assign({timeZone: 'UTC'}, o || {weekday: 'short', month: 'short', day: 'numeric'}));
@@ -1334,7 +1334,7 @@ function tickClock() {
 const GZ = {view: null, R: null};
 function gzSave() { const R = GZ.R; if (!R) return; try { localStorage.setItem(R.qs ? (R.day ? RUN_KEY : BALL_KEY) : R.tw === 'sudden' ? SUD_KEY : PRAC_KEY, JSON.stringify(R)); } catch (e) { /* private mode: it lasts as long as the page */ } }
 function gzRead(k, ok) { try { const R = JSON.parse(localStorage.getItem(k) || 'null'); return R && ok(R) ? R : null; } catch (e) { return null; } }
-const gzToday = () => gzRead(RUN_KEY, R => R.v === 5 && R.day === dayKey() && Array.isArray(R.qs) && R.qs.length === BK.QS && Array.isArray(R.ans));
+const gzToday = () => gzRead(RUN_KEY, R => R.v === 6 && R.day === dayKey() && Array.isArray(R.qs) && R.qs.length === BK.QS && Array.isArray(R.ans));
 const gauntSaved = k => gzRead(k, R => R.v === 1 && R.step !== 'over' && GT.twist(R.tw) && Array.isArray(R.shop) && Array.isArray(R.res) && Array.isArray(R.pool));
 // a friend's score from a link, kept for the day it belongs to
 const palFor = no => { const P = BK.unpack(localGet(PAL_KEY)); return P && P.no === no ? P : null; };
@@ -1347,7 +1347,7 @@ function gzShow(view) {
 }
 function gzDraw() {
   const el = $('#gz'); if (!el || !GZ.view) return;
-  el.innerHTML = GZ.view === 'menu' ? mainMenu() : GZ.R && GZ.R.qs ? bkRun() : gzRun(); const m = el.querySelector('.gz-mid'); if (m) m.scrollTop = 0; if (el.querySelector('.bk-stage')) bkScene();
+  el.innerHTML = GZ.view === 'menu' ? mainMenu() : GZ.R && GZ.R.qs ? bkRun() : gzRun(); const m = el.querySelector('.gz-mid'); if (m) m.scrollTop = 0; if (el.querySelector('.bk-stage') && !(GZ.view === 'run' && GZ.fly)) bkScene();
 }
 const suddenBest = () => { const n = parseInt(localGet(SUDB_KEY), 10); return n > 0 && n <= GT.GAMES ? `${plu(n, 'win', 'wins')} in a row` : ''; };
 // The first screen, every time: today's challenge, or your team
@@ -1356,8 +1356,8 @@ function mainMenu() {
   const what = !G ? '' : side ? (G.weekly ? 'Weekly challenge' : G.vs ? 'Friend challenge' : 'Challenge season') : 'Your team';
   return `<div class="gz-mid menu"><div class="mm">
     <div class="mm-logo">21<span>-</span>0</div>
-    <button class="mm-tile daily" data-act="gz" data-k="${mine ? 'show' : 'daily'}">${bkStage({ans: []}).replace('data-b="0"', `data-b="${mine ? BK.spot(+mine.score || 0) : 38}"`)}<span class="kicker">Daily challenge #${D.no}</span><b>Ball Knowledge</b>
-      <span class="mm-d">${mine ? `You scored <b class="num">${+mine.score}</b>. ${esc(mine.label)}. ${starRow(starsOf(mine))}` : half ? `You are on question ${Math.min(BK.QS, half.ans.length + 1)} of ${BK.QS}.` : pal ? `A friend scored <b class="num">${pal.score}</b> today. Beat it.` : 'Name seven things. Drive the field. Almost nobody scores.'}</span>
+    <button class="mm-tile daily" data-act="gz" data-k="${mine ? 'show' : 'daily'}">${bkStage('loop')}<span class="kicker">Daily challenge #${D.no}</span><b>Ball Knowledge</b>
+      <span class="mm-d">${mine ? `You scored <b class="num">${+mine.score}</b>. ${esc(mine.label)}. ${starRow(starsOf(mine))}` : half ? `You are on question ${Math.min(BK.QS, half.ans.length + 1)} of ${BK.QS}.` : pal ? `A friend scored <b class="num">${pal.score}</b> today. Beat it.` : 'Name seven things. Go rare, go far.'}</span>
       <span class="mm-go">${mine ? 'See your answers' : half ? 'Keep going' : 'Play'}</span>
       <span class="small mm-f">${mine ? 'Next one in' : 'Ends in'} <span class="dcount num">${clockLeft()}</span>${n ? ` · ${n} day streak` : ''}</span></button>
     ${G ? `<div class="mm-tile"><span class="kicker">${what}</span><span class="mm-team">${badge(G.user)}<b>${esc(G.teams[G.user].nick)}</b></span><span class="mm-d">${G.phase === 'offseason' ? '' : `${rec(G.user)} · `}${esc(phaseLabel())}</span><button class="mm-go alt" data-act="gz" data-k="close">Continue</button>${side ? '' : `<span class="mm-two"><button data-act="switchTeam">Change team</button><button data-act="switchPick" data-t="${G.user}">Start over</button></span>`}</div>`
@@ -1430,72 +1430,101 @@ function gzOver(R) {
 // ---------- Ball Knowledge ----------
 // ball.js counts grades up from the easy ones; the colours count down from the best
 const bkT = a => 't' + (a.g > 5 ? 6 : 5 - a.g);
-const bkRows = R => `<div class="bk-row" aria-hidden="true">${Array.from({length: BK.QS}, (_, i) => { const a = R.ans[i]; return `<i class="${a ? bkT(a) : i === R.i && R.step !== 'over' ? 'on' : ''}">${a ? a.y : i + 1}</i>`; }).join('')}</div>`;
+const bkRows = R => `<div class="bk-row" aria-hidden="true">${Array.from({length: BK.QS}, (_, i) => { const a = R.ans[i]; return `<i class="${a ? bkT(a) + (i === R.ans.length - 1 ? ' new' : '') : i === R.i && R.step !== 'over' ? 'on' : ''}">${a ? a.y : i + 1}</i>`; }).join('')}</div>`;
 const bkPage = (R, mid, foot, right) => `<div class="gz-top"><button class="gz-x" data-act="gz" data-k="menu">‹ Menu</button><b>${R.day ? `Daily #${BK.dayNo(R.day)}` : 'Practice'}</b><span class="bk-right">${right || ''}</span></div><div class="gz-mid"><div class="gz-in">${mid}</div></div>${foot ? `<div class="gz-foot"><div class="gz-in">${foot}</div></div>` : ''}`;
-// the drive: one night, one field for all seven answers. The scene is drawn by bkScene, and the ball flies when an answer lands
-const bkStage = (R, move) => { const to = BK.points(R), a = R.ans[R.ans.length - 1], from = move && a ? to - a.y : to, b = BK.spot(to);
-  return `<div class="bk-stage ${move ? 'tall' : ''}" role="img" aria-label="Ball at ${BK.where(b)}"><canvas data-a="${BK.spot(from)}" data-b="${b}" data-y="${move && a ? a.y : 0}" data-hot="${BK.hot(R)}"></canvas>${move && a ? `<b class="bk-call ${bkT(a)}">${a.y ? BK.GRADES[a.g][1] : 'Clock ran out'}</b>` : ''}</div>`; };
+// the run: every answer is its own run from the goal line, one yard a point. The camera sits behind the runner
+const BK_HUE = ['#eef4f0', '#ffd95a', '#5fe39c', '#6fa8ff', '#c08bff', '#7fe9ff'];
+const bkTime = y => y ? 750 + y * 25 : 520;      // how long a run takes, in ms
+const bkStage = (mode, a) => `<div class="bk-stage ${mode}" role="img" aria-label="${a ? `${a.y} yards. ${BK.GRADES[a.g][1]}` : 'A runner on a football field'}"><canvas data-mode="${mode}" data-y="${a ? a.y : 0}"></canvas>${a ? `<div class="bk-hud"><strong id="bkPts" class="num">${a.y}</strong><b id="bkCall" class="bk-call ${bkT(a)}">${BK.GRADES[a.g][1]}</b></div>` : ''}</div>`;
 let bkDraw = 0;
-function bkScene() {
+function bkScene(onGate) {
   cancelAnimationFrame(bkDraw); const cv = $('#gz .bk-stage canvas'), c = cv && cv.getContext && cv.getContext('2d'); if (!c) return;
-  const D = cv.dataset, a = +D.a, b = +D.b, y = +D.y, hot = +D.hot > 1, still = calm(), box = cv.parentNode.getBoundingClientRect(), W = box.width, H = box.height, k = Math.min(2, window.devicePixelRatio || 1); if (!W || !H) return;
-  cv.width = W * k; cv.height = H * k; c.scale(k, k);
-  const top = H * .5, X = (yd, d) => { const u = (yd + 9) / 118, l = W * .05 * (1 - d) - W * .03 * d; return l + u * (W - 2 * l); }, Y = d => top + d * (H - top), quad = (p, q, d1, d2, col) => { c.fillStyle = col; c.beginPath(); c.moveTo(X(p, d1), Y(d1)); c.lineTo(X(q, d1), Y(d1)); c.lineTo(X(q, d2), Y(d2)); c.lineTo(X(p, d2), Y(d2)); c.fill(); };
-  // the crowd: rows of people, the same ones every time
-  const step = Math.max(6, H / 20), rows = [], cols = ['#f3b52f', '#d8e6df', '#3fae78', '#8d9db5', '#2f6f58', '#e8d9b0', '#c2473c']; let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (let q = 0, yy = H * .17; yy < top - 2; q++, yy += step * .82) for (let x = (q % 2) * step / 2; x < W; x += step) rows.push([x + rnd() * 2, yy + rnd() * 2, cols[Math.floor(rnd() * cols.length)], rnd() * 6.28, rnd()]);
-  const man = (x, yy, h, shirt, helmet, run, arms) => { const s = h / 10; c.lineCap = 'round'; c.lineWidth = s * 1.7; c.strokeStyle = '#e9efe9'; const g = run === null ? .5 : Math.sin(run); for (const m of [g, -g]) { c.beginPath(); c.moveTo(x, yy - s * 4); c.lineTo(x + m * s * 2.4, yy); c.stroke(); }
-    c.strokeStyle = shirt; c.lineWidth = s * 3.4; c.beginPath(); c.moveTo(x, yy - s * 4.4); c.lineTo(x, yy - s * 6.6); c.stroke(); c.lineWidth = s * 1.3; for (const m of [1, -1]) { c.beginPath(); c.moveTo(x + m * s, yy - s * 6.6); c.lineTo(x + m * s * (arms ? 2.2 : 2.6), yy - s * (arms ? 10.5 : 5 + m * g)); c.stroke(); }
-    c.fillStyle = helmet; c.beginPath(); c.arc(x, yy - s * 9, s * 1.7, 0, 7); c.fill(); };
-  const t0 = performance.now(), fly = y ? 620 + y * 6 : 0; let last = 0, flash = [];
+  const {mode} = cv.dataset, goal = +cv.dataset.y, still = calm() || reducedMotion(), box = cv.parentNode.getBoundingClientRect(), W = box.width, H = box.height, k = Math.min(2, window.devicePixelRatio || 1); if (!W || !H) return;
+  cv.width = W * k; cv.height = H * k;
+  const run = mode === 'run', loop = mode === 'loop', T = bkTime(goal), F = H * 1.07, HY = H * .37, BACK = 9, SIDE = 15, G = BK.GRADES.slice(0, 6).map(g => g[0]), pts = $('#bkPts');
+  let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, crowd = Array.from({length: 997}, () => [['#f3b52f', '#d8e6df', '#3fae78', '#8d9db5', '#e8d9b0', '#c2473c', '#45608a'][Math.floor(rnd() * 7)], rnd()]);
+  // the men in the way, and the one who makes the tackle
+  const men = []; for (let d = 7, i = 0; d < (loop ? 100 : goal - 5); d += 8 + rnd() * 5, i++) men.push([d, i % 2 ? 1 : -1]); const hit = run && goal < 100;
+  const dodge = at => men.reduce((x, [d, s]) => x - s * 2.1 * Math.exp(-(((at - d) / 3) ** 2)), 0);
+  let cx = 0, cz = 0, near = 1; const P = (x, z, h = 0) => { const q = F / Math.max(near, z - cz); return [W / 2 + (x - cx) * q, HY + (4.2 - h) * q, q]; };
+  const quad = (x1, x2, z1, z2, col) => { const a = P(x1, z1), b = P(x2, z1), d = P(x2, z2), e = P(x1, z2); c.fillStyle = col; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.fill(); };
+  const bar = (a, b, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
+  // a player: legs that run, a lean, arms up or a ball tucked away
+  const man = (x, z, shirt, hat, step, lean, up, ball, lift = 0) => {
+    const [sx, sy, q] = P(x, z, lift); if (z - cz < 2) return; const u = q * .21, sw = Math.sin(step); c.save(); c.translate(sx, sy); c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(0, lift * q, u * 3, u * .8, 0, 0, 7); c.fill(); c.rotate(lean); c.lineCap = 'round';
+    c.strokeStyle = '#eef3ee'; c.lineWidth = u * 1.7; for (const m of [1, -1]) { c.beginPath(); c.moveTo(m * u * .8, -u * 4.4); c.lineTo(m * u * 1.1, -u * 2.3 - Math.max(0, m * sw) * u * 1.3); c.lineTo(m * u * .9, -Math.max(0, m * sw) * u * 2.6); c.stroke(); }
+    c.strokeStyle = shirt; c.lineWidth = u * 1.5; for (const m of [1, -1]) { c.beginPath(); c.moveTo(m * u * 1.9, -u * 7.4); if (up) c.lineTo(m * u * 3.1, -u * 11); else { c.lineTo(m * u * 3, -u * 5.6); c.lineTo(m * u * (2.2 + m * sw * .5), -u * (4.6 + m * sw)); } c.stroke(); }
+    c.fillStyle = shirt; c.beginPath(); c.moveTo(-u * 2.5, -u * 8); c.lineTo(u * 2.5, -u * 8); c.lineTo(u * 1.5, -u * 4); c.lineTo(-u * 1.5, -u * 4); c.fill();
+    if (ball) { c.fillStyle = '#1b1203'; c.font = `800 ${u * 2.7}px sans-serif`; c.textAlign = 'center'; c.fillText('21', 0, -u * 5); }
+    c.fillStyle = hat; c.beginPath(); c.arc(0, -u * 9.5, u * 1.65, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(-u * .25, -u * 11.1, u * .5, u * 2.6);
+    if (ball) { c.fillStyle = '#9c4f22'; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, u * .22); c.beginPath(); c.ellipse(u * (up ? 3.2 : 2.7), -u * (up ? 12 : 5.2), u * 1.25, u * .8, -.5, 0, 7); c.fill(); c.stroke(); } c.restore(); };
+  const t0 = performance.now(); let last = 0, passed = -1;
   const frame = now => {
     if (!cv.isConnected) return; if (!still) bkDraw = requestAnimationFrame(frame);
-    const t = still ? 1e5 : now - t0, p = fly ? Math.min(1, t / fly) : 1, since = t - fly, busy = fly && since < 1800; if (!still && now - last < (busy ? 15 : 70)) return; last = now;
-    const joy = !fly || still ? .12 : p < 1 ? .3 : Math.max(.12, (y / 100) * (1 - since / 2600)), at = a + (b - a) * (1 - Math.pow(1 - p, 1.6));
-    let g = c.createLinearGradient(0, 0, 0, top); g.addColorStop(0, '#0a1638'); g.addColorStop(1, '#1c2b4a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
-    for (const [x, yy, col, ph, r] of rows) { const hop = Math.max(0, Math.sin(t / (joy > .4 ? 90 : 420) + ph)) * joy * step * .9; c.globalAlpha = .45 + r * .45; c.fillStyle = col; c.beginPath(); c.arc(x, yy - hop, step * .27, 0, 7); c.fill(); c.globalAlpha *= .8; c.fillRect(x - step * .3, yy - hop + step * .24, step * .6, step * .4); }
-    c.globalAlpha = 1; if (!still && Math.random() < joy * .8) flash.push([Math.random() * W, H * .16 + Math.random() * (top - H * .2), now]); flash = flash.filter(f => now - f[2] < 160);
-    for (const f of flash) { c.fillStyle = '#fff'; c.beginPath(); c.arc(f[0], f[1], step * .42, 0, 7); c.fill(); }
-    for (const u of [.1, .37, .63, .9]) { const x = W * u, r = H * .55, l = c.createRadialGradient(x, H * .05, 0, x, H * .05, r); l.addColorStop(0, 'rgba(225,238,255,.5)'); l.addColorStop(.15, 'rgba(190,215,255,.17)'); l.addColorStop(1, 'rgba(190,215,255,0)'); c.fillStyle = l; c.fillRect(x - r, 0, r * 2, H); c.fillStyle = '#f4f9ff'; for (let q = -2; q < 3; q++) c.fillRect(x + q * 5 - 1.5, H * .035, 3.2, 3.2); }
-    c.fillStyle = '#0c1a2c'; c.fillRect(0, top - 4, W, 5);
-    for (let q = 0; q < 10; q++) quad(q * 10, q * 10 + 10, 0, 1, q % 2 ? '#1f8a55' : '#1a7a4a'); quad(-9, 0, 0, 1, '#123d6b'); quad(100, 109, 0, 1, '#e0a01c');
-    if (b > 0) quad(0, at, .0, 1, hot ? 'rgba(255,122,34,.3)' : 'rgba(255,214,90,.24)');
-    c.strokeStyle = 'rgba(255,255,255,.75)'; for (let q = 0; q <= 10; q++) { c.lineWidth = q % 10 ? 1.1 : 2.2; c.beginPath(); c.moveTo(X(q * 10, 0), Y(0)); c.lineTo(X(q * 10, 1), Y(1)); c.stroke(); }
-    c.fillStyle = 'rgba(255,255,255,.8)'; c.textAlign = 'center'; c.font = `800 ${Math.max(10, H * .085)}px sans-serif`; for (const [q, w] of [[20, 20], [50, 50], [80, 20]]) c.fillText(w, X(q, .86), Y(.93));
-    c.fillStyle = '#1b1203'; c.fillText('TD', X(104.5, .5), Y(.62));
-    c.strokeStyle = '#ffd34d'; c.lineWidth = 2.4; const gx = X(109, .3), gy = Y(.3); c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, gy - H * .16); c.moveTo(gx - H * .05, gy - H * .12); c.lineTo(gx - H * .05, gy - H * .36); c.moveTo(gx - H * .05, gy - H * .16); c.lineTo(gx + H * .03, gy - H * .2); c.lineTo(gx + H * .03, gy - H * .42); c.stroke();
-    // the first-down line, the receiver, the man chasing, and the ball
-    c.strokeStyle = hot ? '#ff8a2b' : '#ffe04a'; c.lineWidth = 3; c.beginPath(); c.moveTo(X(at, 0), Y(0)); c.lineTo(X(at, 1), Y(1)); c.stroke();
-    const run = p < 1 ? t / 55 : null, mh = H * .2, up = p === 1 && y >= 30 && (still || since < 2200), hop = up && !still ? Math.abs(Math.sin(since / 130)) * mh * .3 : 0, mx = Math.max(X(at, .55), mh * .5);
-    man(Math.max(4, X(at - 5 - (y > 59 ? 4 * p : 0), .4)), Y(.4), mh * .92, '#b3352b', '#7d1f18', run, false); man(mx, Y(.62) - hop, mh, '#f3b52f', '#fff3cf', run, up || p < 1);
-    const lift = p < 1 ? Math.sin(p * Math.PI) * H * (.22 + y / 330) : 0, bx = p < 1 ? X(a + (b - a) * p, .55) : mx + mh * .22, by = Y(.62) - mh * (up ? 1.1 : .55) - hop - lift;
-    if (p < 1 || hot) { const tail = hot ? ['#ff5a1f', '#ffb02e'] : ['#ffffff', '#ffffff']; for (let q = 1; q < 9; q++) { c.globalAlpha = (hot ? .5 : .28) * (1 - q / 9); c.fillStyle = tail[q % 2]; const pp = Math.max(0, p - q * .025); c.beginPath(); c.arc(p < 1 ? X(a + (b - a) * pp, .55) : bx - q * 2.4, p < 1 ? Y(.62) - mh * .55 - Math.sin(pp * Math.PI) * H * (.22 + y / 330) : by - Math.sin(t / 60 + q) * 1.5, mh * .13 * (1 - q / 12), 0, 7); c.fill(); } c.globalAlpha = 1; }
-    c.save(); c.translate(bx, by); c.rotate(p < 1 ? -.7 + p * 1.4 : -.3); c.fillStyle = '#9c4f22'; c.strokeStyle = '#fff'; c.lineWidth = 1.2; c.beginPath(); c.ellipse(0, 0, mh * .24, mh * .14, 0, 0, 7); c.fill(); c.stroke(); c.beginPath(); c.moveTo(-mh * .1, 0); c.lineTo(mh * .1, 0); c.stroke(); c.restore();
+    const t = still ? 1e6 : now - t0, since = t - T, moving = loop || (run && since < 0); if (!still && now - last < (moving || (run && since < 1600) ? 12 : 60)) return; last = now;
+    // where he is: a quick start, then flat out
+    const p = Math.min(1, t / T), at = loop ? (still ? 24 : (t / 105) % 100) : run ? goal * (p < .15 ? p * p / .3 : p - .075) / .925 : 0, speed = moving ? Math.min(1, .35 + at / 70) : 0, rx = dodge(at);
+    const td = run && goal === 100 && since >= 0, down = hit && since >= 0 ? Math.min(1, since / 260) : 0, jolt = hit && since > 0 && since < 380 ? (1 - since / 380) * H * .035 : td && since < 500 ? (1 - since / 500) * H * .02 : 0;
+    let tier = -1; for (let i = 0; i < 6; i++) if (at >= G[i] - .01) tier = i; const hue = tier < 0 ? '#ffffff' : BK_HUE[tier];
+    if (run && !still) { if (pts) pts.textContent = Math.round(at); if (tier > passed) { passed = tier; if (onGate) onGate(tier); } }
+    const walk = td ? Math.min(5, since / 90) : 0, z = at + walk; cx = rx * .55; cz = z - BACK;
+    c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); c.translate(W / 2 + Math.sin(t / 17) * jolt, H / 2 + Math.cos(t / 13) * jolt + (moving ? Math.abs(Math.sin(at * .75)) * H * .012 : 0)); c.rotate(-rx * .014); c.scale(1.04, 1.04); c.translate(-W / 2, -H / 2);
+    let g = c.createLinearGradient(0, 0, 0, HY); g.addColorStop(0, '#070f2b'); g.addColorStop(1, '#25406e'); c.fillStyle = g; c.fillRect(-20, -20, W + 40, HY + 21); c.fillStyle = '#0d3b27'; c.fillRect(-20, HY, W + 40, H);
+    for (const u of [.12, .36, .64, .88]) { const x = W * u, l = c.createRadialGradient(x, H * .06, 0, x, H * .06, H * .4); l.addColorStop(0, 'rgba(230,240,255,.55)'); l.addColorStop(.2, 'rgba(190,215,255,.16)'); l.addColorStop(1, 'rgba(190,215,255,0)'); c.fillStyle = l; c.fillRect(x - H * .4, 0, H * .8, H * .5); }
+    // the stands: behind the end zone, then both sides, everybody on their feet when he goes by
+    const wild = td ? 1 : moving ? .45 + speed * .5 : run && since < 900 ? .6 : .12, fan = (i, x, zz, h) => { const [col, r] = crowd[((i % 997) + 997) % 997], [sx, sy, q] = P(x, zz, h + Math.max(0, Math.sin(t / 95 + r * 40)) * wild * .7); if (sx < -20 || sx > W + 20 || sy < -20) return; c.fillStyle = td && Math.sin(t / 60 + r * 90) > .93 ? '#fff' : col; const w = Math.max(1.3, q * .75); c.fillRect(sx - w / 2, sy - w, w, w * 1.15); };
+    { const a = P(-SIDE - 18, 116, 0), b = P(SIDE + 18, 116, 13); c.fillStyle = '#101d38'; c.fillRect(a[0], b[1], b[0] - a[0], a[1] - b[1]); for (let q = 5; q >= 0; q--) for (let x = -32; x <= 32; x += 1.7) fan(Math.round(x * 13) + q * 71, x + (q % 2) * .8, 116 + q * .5, 2 + q * 1.8); }
+    for (const s of [1, -1]) { near = 1.5; const a = P(s * (SIDE + 4), cz + 1.5, 0), b = P(s * (SIDE + 4), 116, 0), d = P(s * (SIDE + 18), 116, 14), e = P(s * (SIDE + 18), cz + 1.5, 14); c.fillStyle = '#101d38'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.fill();
+      for (let i = Math.floor(Math.min(116, cz + 75) / 1.8); i * 1.8 > cz + 5; i--) for (let q = 5; q >= 0; q--) fan(i * 7 + q * 131 + s * 50, s * (SIDE + 5 + q * 2.2), i * 1.8 + (q % 2) * .8, 1.5 + q * 2); }
+    // the grass, the lines, the numbers
+    near = 1; quad(-SIDE - 4, SIDE + 4, cz + 1, 116, '#0f4a30'); for (let y = Math.max(-20, Math.floor((cz + 1) / 5) * 5); y < 110; y += 5) { const a = Math.max(y, cz + 1); if (y + 5 <= a) continue; quad(-SIDE, SIDE, a, y + 5, y >= 100 ? '#e0a01c' : y < 0 ? '#123d6b' : (y / 5) % 2 ? '#1f8f58' : '#19794a'); }
+    for (const s of [1, -1]) quad(s * SIDE, s * (SIDE + .7), cz + 1, 110, '#f4f8f4');
+    for (let y = Math.max(0, Math.ceil((cz + 1) / 5) * 5); y <= 100; y += 5) { quad(-SIDE, SIDE, y - .14, y + .14, 'rgba(255,255,255,.85)'); if (y % 10 === 0 && y && y < 100 && y - cz > 3) for (const x of [-8, 8]) { const [sx, sy, q] = P(x, y + 1); c.save(); c.translate(sx, sy); c.scale(1, .5); c.fillStyle = 'rgba(255,255,255,.85)'; c.textAlign = 'center'; c.font = `800 ${q * 3.4}px sans-serif`; c.fillText(y > 50 ? 100 - y : y, 0, 0); c.restore(); } }
+    for (let y = Math.max(0, Math.ceil(cz + 2)); y < Math.min(100, cz + 40); y++) for (const x of [-3, 3]) quad(x - .35, x + .35, y - .05, y + .05, 'rgba(255,255,255,.55)');
+    if (102 - cz > 3) { const [sx, sy, q] = P(0, 102); c.save(); c.translate(sx, sy); c.scale(1, .5); c.fillStyle = '#1b1203'; c.textAlign = 'center'; c.font = `900 ${q * 8}px sans-serif`; c.fillText('21-0', 0, 0); c.restore(); }
+    { const a = P(0, 110, 0), b = P(0, 110, 3.3), w = Math.max(1.5, b[2] * .28); bar(a, b, w, '#ffd34d'); bar(P(-3, 110, 3.3), P(3, 110, 3.3), w, '#ffd34d'); for (const x of [-3, 3]) bar(P(x, 110, 3.3), P(x, 110, 11), w, '#ffd34d'); }
+    // a gate for every rarity, far to near, with the men between them
+    const things = G.map((y, i) => [y, 1, i]).concat(men.map((m, i) => [m[0], 2, i]), [[z, 3, 0]], hit ? [[goal + .4, 4, 0]] : []).sort((a, b) => b[0] - a[0]);
+    for (const [y, kind, i] of things) {
+      const far = y - cz; if (far < 2.2) continue;
+      if (kind === 1 && (run || loop) && far < 62) {
+        const on = at >= y - .01, a = P(-5.6, y, 0), b = P(-5.6, y, 5.4), d = P(5.6, y, 5.4), e = P(5.6, y, 0), q = a[2]; c.globalAlpha = Math.min(1, (62 - far) / 14) * (on ? 1 : .8); c.shadowColor = BK_HUE[i]; c.shadowBlur = on ? 14 : 5; bar(a, b, q * .3, BK_HUE[i]); bar(d, e, q * .3, BK_HUE[i]); bar(b, d, q * .3, BK_HUE[i]); c.shadowBlur = 0;
+        c.globalAlpha *= Math.max(0, Math.min(1, (far - 11) / 8)); if (c.globalAlpha < .02) c.globalAlpha = 0;      // the name goes as he gets there: the big one says it
+        c.fillStyle = BK_HUE[i]; c.fillRect(b[0], b[1] - q * .2, d[0] - b[0], q * 1.75); c.fillStyle = '#07130f'; c.textAlign = 'center'; c.font = `900 ${q * 1.45}px sans-serif`; c.fillText(BK.GRADES[i][1].toUpperCase(), (b[0] + d[0]) / 2, b[1] + q * 1.2, (d[0] - b[0]) * .94); c.globalAlpha = 1; quad(-SIDE, SIDE, y - .3, y + .3, BK_HUE[i]);
+      } else if (kind === 2) { const s = men[i][1], gap = y - z, dive = Math.max(0, Math.min(1, (4 - gap) / 4)); if (gap < 45) man(s * (1 + Math.max(0, Math.min(6, gap * .35))), y, '#b3352b', '#7d1f18', now / 60 + i, -s * dive * 1.35, dive > .3, false); }
+      else if (kind === 3) man(rx, z, '#f3b52f', '#fff3cf', moving || (td && walk < 5) ? at * 1.5 : .6, down * 1.4 + (moving ? -rx * .05 : 0), td, true, td && !still ? Math.abs(Math.sin(since / 170)) * .8 : 0);
+      else if (kind === 4) { const gap = still || since >= 0 ? 0 : (T - t) / 90; if (gap < 12) man(rx + 1.6 + gap * .5, goal + .4 + gap, '#b3352b', '#7d1f18', now / 60, -down * 1.2 - .1, true, false); }
+    }
+    // speed, and the colour of the gate he has just gone through
+    if (moving && speed > .55) { c.strokeStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 16 * speed; i++) { const an = Math.random() * 6.28, r1 = W * (.42 + Math.random() * .2), r2 = r1 + W * .2 * speed; c.lineWidth = 1 + Math.random() * 2; c.beginPath(); c.moveTo(W / 2 + Math.cos(an) * r1, HY + Math.sin(an) * r1); c.lineTo(W / 2 + Math.cos(an) * r2, HY + Math.sin(an) * r2); c.stroke(); } }
+    if (run && tier >= 0) { g = c.createRadialGradient(W / 2, H * .5, H * .35, W / 2, H * .5, Math.max(W, H) * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hue); c.globalAlpha = tier < 2 ? .16 : .42; c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40); c.globalAlpha = 1; }
+    if (hit && since >= 0 && since < 600 && !still) { const [sx, sy, q] = P(rx, z); c.fillStyle = `rgba(225,235,220,${.5 * (1 - since / 600)})`; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(sx + (i - 4) * q * .5 * (1 + since / 300), sy - (i % 3) * q * .3 - since / 30, q * (.3 + since / 900), 0, 7); c.fill(); } }
+    if (run && !still && since >= 0 && since < 170) { c.fillStyle = `rgba(255,255,255,${(goal === 100 ? .8 : .3) * (1 - since / 170)})`; c.fillRect(-20, -20, W + 40, H + 40); }
   };
   if (still) frame(performance.now()); else bkDraw = requestAnimationFrame(frame);
 }
 function bkRun() {
   const R = GZ.R;
-  if (R.step === 'intro') { const pal = R.day && palFor(BK.dayNo(R.day)); return bkPage(R, `${bkStage(R)}<h2>Ball Knowledge</h2>${pal ? `<p class="gz-lead">Your friend scored <b class="num gold">${pal.score}</b>. Your turn.</p>` : ''}
-    <ol class="gz-how"><li><b>Seven football prompts</b><span>Like "Name a penalty". ${BK.SECS} seconds each.</span></li><li><b>Keep trying until one counts</b><span>Wrong answers only cost time. The first right one is locked in.</span></li><li><b>Go rare to go far</b><span>The obvious answer is worth 10. The rarest are worth up to 100. Almost nobody scores a touchdown.</span></li></ol>
+  if (R.step === 'intro') { const pal = R.day && palFor(BK.dayNo(R.day)); return bkPage(R, `${bkStage('loop')}<h2>Ball Knowledge</h2>${pal ? `<p class="gz-lead">Your friend scored <b class="num gold">${pal.score}</b>. Your turn.</p>` : ''}
+    <ol class="gz-how"><li><b>Seven football prompts</b><span>Like "Name a penalty". ${BK.SECS} seconds each.</span></li><li><b>Keep trying until one counts</b><span>Wrong answers only cost time. The first right one is locked in.</span></li><li><b>Go rare to go far</b><span>Every answer is a run. An obvious one goes 10 yards. The rarest goes all 100.</span></li></ol>
     <p class="small muted">${R.day ? 'Same prompts for everyone. One try a day. ' : ''}The clock keeps going if you leave.</p>`, gzBtn('start', 'Start')); }
   const l = BK.left(R, Date.now());
-  if (R.step === 'ask') return bkPage(R, `${bkRows(R)}${bkStage(R)}<div class="bk-time" style="--t:${l}s;--w:${l / BK.SECS}"><i></i></div><div><span class="kicker">${BK.forTD(R) ? '<b class="gold">For the touchdown.</b> ' : ''}Name</span><h2 class="bk-q">${esc(R.qs[R.i])}</h2></div>
-      <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="text" maxlength="60" autocomplete="off" ${/player|quarterback|coach|someone/.test(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
+  if (R.step === 'ask') return bkPage(R, `${bkRows(R)}${bkStage('wait')}<div class="bk-time" style="--t:${l}s;--w:${l / BK.SECS}"><i></i></div><div><span class="kicker">Name</span><h2 class="bk-q">${esc(R.qs[R.i])}</h2></div>
+      <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="${/^(a number|the length)/.test(R.qs[R.i]) ? 'numeric' : 'text'}" maxlength="60" autocomplete="off" ${/player|quarterback|coach|someone/.test(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
   return R.step === 'over' ? bkOver(R) : bkShown(R);
 }
 function bkShown(R) {
   const a = R.ans[R.ans.length - 1], end = R.ans.length === BK.QS, h = BK.hype(R);
   const w = a.n && BK.why(R.qs[R.i], a.n);
-  return bkPage(R, `${bkRows(R)}${bkStage(R, 1)}<div class="bk-card ${bkT(a)}">${a.n ? `<h2>${esc(a.n)}</h2>` : '<h2>No answer</h2>'}${a.from ? `<span class="small">You typed "${esc(a.from)}"</span>` : ''}<strong id="bkPts" class="num">${a.y}</strong>${w ? `<span class="bk-why">${esc(w[0].toUpperCase() + w.slice(1))}</span>` : ''}<span class="small">${a.y ? `Ball at ${BK.where(BK.spot(BK.points(R)))}` : 'No gain'}</span>${h ? `<b class="bk-hype">${/in a row/.test(h) ? flameIco(3) : ''}${h}</b>` : ''}</div>
+  return bkPage(R, `${bkRows(R)}${bkStage('run', a)}<div class="bk-card ${bkT(a)}"><h2>${a.n ? esc(a.n) : 'No answer'}</h2>${a.from ? `<span class="small">You typed "${esc(a.from)}"</span>` : ''}${w ? `<span class="bk-why">${esc(w[0].toUpperCase() + w.slice(1))}</span>` : ''}${h ? `<b class="bk-hype">${/in a row/.test(h) ? flameIco(3) : ''}${h}</b>` : ''}</div>
     <div class="bk-ans"><h3>You could have said</h3>${a.also.map(([g, n]) => { const w = BK.why(R.qs[R.i], n); return `<div><span>${esc(n)}<em>${w ? esc(w) : BK.GRADES[g][1]}</em></span><b class="num ${'t' + (5 - g)}">${BK.GRADES[g][0]}</b></div>`; }).join('')}</div>`,
-    `<div class="gz-odds"><b class="num gold">${BK.points(R)}</b><span class="small muted">so far</span></div>${end ? gzBtn('finish', 'See your score') : gzBtn('start', 'Next prompt')}`);
+    `<div class="gz-odds"><b id="bkSum" class="num gold">${BK.points(R)}</b><span class="small muted">so far</span></div>${end ? gzBtn('finish', 'See your score') : gzBtn('start', 'Next prompt')}`);
 }
 // the best daily so far, other than this one
-function bkBest(R, score) { const L = Object.entries(dailyLog()).filter(([d, x]) => d !== R.day && x && x.g === 5).map(x => x[1].score || 0); return !!R.day && L.length > 0 && score > Math.max(...L); }
+function bkBest(R, score) { const L = Object.entries(dailyLog()).filter(([d, x]) => d !== R.day && x && x.g >= 5).map(x => x[1].score || 0); return !!R.day && L.length > 0 && score > Math.max(...L); }
 function bkOver(R) {
   const r = BK.result(R), n = CH.streak(dailyLog(), dayKey()), pal = R.day && palFor(BK.dayNo(R.day)), d = pal ? r.score - pal.score : 0;
-  return bkPage(R, `<div class="gz-big"><h2>${esc(r.label)}</h2><strong id="bkEnd" class="num gold">${r.score}</strong><span>points out of 700</span>${bkBest(R, r.score) ? '<b class="bk-hype">New personal best!</b>' : ''}${starRow(r.stars, 'big')}<span class="bk-emoji">${BK.emoji(r.grid)}</span></div>${bkStage(R)}
+  return bkPage(R, `<div class="gz-big"><h2>${esc(r.label)}</h2><strong id="bkEnd" class="num gold">${r.score}</strong><span>points out of 700</span>${bkBest(R, r.score) ? '<b class="bk-hype">New personal best!</b>' : ''}${starRow(r.stars, 'big')}<span class="bk-emoji">${BK.emoji(r.grid)}</span></div>
     ${pal ? `<div class="bk-vs ${d > 0 ? 'up' : ''}"><b>${d > 0 ? `You beat your friend by ${d}` : d < 0 ? `Your friend beat you by ${-d}` : 'Dead even with your friend'}</b><div><span>You</span>${r.pts.map((x, i) => `<b class="num ${x > pal.pts[i] ? 'good' : ''}">${x}</b>`).join('')}</div><div><span>Them</span>${pal.pts.map((x, i) => `<b class="num ${x > r.pts[i] ? 'good' : ''}">${x}</b>`).join('')}</div></div>` : ''}
     ${r.best ? `<p class="bk-best">Best answer: <b>${esc(r.best.n)}</b>, for ${r.best.y} points.</p>` : ''}
     <div class="bk-ans">${R.ans.map((a, i) => `<div><span>${esc(R.qs[i][0].toUpperCase() + R.qs[i].slice(1))}<em>${a.n ? esc(a.n) : 'No answer'}</em></span><b class="num ${bkT(a)}">${a.y}</b></div>`).join('')}</div>
@@ -1504,9 +1533,9 @@ function bkOver(R) {
 }
 // the day's daily is over: it is written down once
 function bkFinish(R) {
-  const r = BK.result(R), L = dailyLog(); if (r.score >= BK.TD) { confetti(); setTimeout(confetti, 700); setTimeout(confetti, 1400); } else if (r.stars > 1 || bkBest(R, r.score)) confetti(); else sfx('win');
-  if (!R.day || (L[R.day] && L[R.day].g === 5)) return;
-  L[R.day] = {g: 5, n: 'Ball Knowledge', score: r.score, stars: r.stars, rec: r.rec, label: r.label, grid: r.grid, pts: r.pts};
+  const r = BK.result(R), L = dailyLog(); if (r.score >= 600) { confetti(); setTimeout(confetti, 700); setTimeout(confetti, 1400); } else if (r.stars > 1 || bkBest(R, r.score)) confetti(); else sfx('win');
+  if (!R.day || (L[R.day] && L[R.day].g === 6)) return;
+  L[R.day] = {g: 6, n: 'Ball Knowledge', score: r.score, stars: r.stars, rec: r.rec, label: r.label, grid: r.grid, pts: r.pts};
   try { localStorage.setItem(DAILY_KEY, JSON.stringify(L)); } catch (e) { /* private mode */ }
   const n = CH.streak(L, R.day);
   announce(give([{t: 'Daily finished', xp: 50, n: 1}, ...(r.stars ? [{t: 'Daily stars', xp: 40 * r.stars, n: r.stars}] : [])], [...(r.stars === 3 ? ['stars3'] : []), ...(n && n % 7 === 0 ? ['week'] : [])], {side: 1}), n > 1 ? `${n} day streak` : 'Daily finished');
@@ -1529,20 +1558,20 @@ function bkAct(k) {
   } else if (k === 'start') { GZ.maybe = null; ok = BK.start(R, now); } else if (k === 'finish') ok = BK.finish(R);
   if (!ok) return;
   gzSave(); if (k === 'finish') bkFinish(R);
-  gzDraw(); if (R.ans.length > had) bkReveal(R); else if (k === 'finish') { const e = $('#bkEnd'); if (e) countUp(e, 0, BK.result(R).score, 1100, v => String(v)); }
+  const run = R.ans.length > had; GZ.fly = run; gzDraw(); GZ.fly = false; if (run) bkReveal(R); else if (k === 'finish') { const e = $('#bkEnd'); if (e) countUp(e, 0, BK.result(R).score, 1100, v => String(v)); }
   const i = $('#bkIn'); if (i) i.focus({preventScroll: true});
 }
-// the reveal: the points count up, the notes climb with them, and the rarer the answer the bigger the finish
+// the reveal: he runs, a note higher at every gate, and the rest of the page waits until he is down or in
 function bkReveal(R) {
-  const n = R.ans.length, a = R.ans[n - 1], e = $('#bkPts'), here = () => GZ.R === R && GZ.view === 'run' && R.ans.length === n && R.step === 'shown';
-  if (!a.y) { sfx('loss'); return; }
-  const up = a.g + 1, wait = reducedMotion() ? 0 : 90 * up; if (e && wait) countUp(e, 0, a.y, wait + 120, v => String(v));
-  if (wait) for (let i = 0; i < up; i++) setTimeout(() => { if (here()) sfx('win', i * 2 + BK.hot(R)); }, i * 90);
+  const n = R.ans.length, a = R.ans[n - 1], el = $('#gz'), wait = calm() || reducedMotion() || !el ? 0 : bkTime(a.y), here = () => GZ.R === R && GZ.view === 'run' && R.ans.length === n && R.step === 'shown', call = $('#bkCall'), sum = $('#bkSum');
+  if (wait) { el.classList.add('running'); if (sum) sum.textContent = BK.points(R) - a.y; if (call) call.textContent = ''; }
+  bkScene(i => { if (!wait || !here()) return; if (call) { call.textContent = BK.GRADES[i][1]; call.className = `bk-call t${5 - i} go${i % 2}`; } sfx('win', i * 2); buzz(12); });
   setTimeout(() => {
-    if (!here()) return; const td = BK.points(R) >= BK.TD && BK.points(R) - a.y < BK.TD, c = $('#gz .bk-card'); if (c) c.classList.add('hit');
-    if (td) { sfx('td'); confetti(); setTimeout(() => { if (here()) confetti(); }, 700); buzz([60, 40, 60, 40, 120]); }
-    else if (a.y === 100) { sfx('level'); if (!calm()) party(200); buzz([50, 40, 50, 40, 90]); } else if (a.y === 85) { sfx('big'); if (!calm()) party(70); buzz([30, 30, 50]); } else if (a.y === 60) { sfx('medal', BK.hot(R)); if (!calm()) party(25); buzz(30); } else buzz(12);
-  }, wait + 140);
+    if (el) el.classList.remove('running'); if (!here()) return; const p = $('#bkPts'), c = $('#gz .bk-card');
+    if (p) p.textContent = a.y; if (call) { call.textContent = BK.GRADES[a.g][1]; call.className = `bk-call ${bkT(a)} land`; } if (c) c.classList.add('hit'); if (sum && wait && a.y) countUp(sum, BK.points(R) - a.y, BK.points(R), 500, v => String(v));
+    if (!a.y) { sfx('loss'); buzz(60); } else if (a.y === 100) { sfx('td'); if (!calm()) { party(200); confetti(); setTimeout(() => { if (here()) confetti(); }, 700); } buzz([60, 40, 60, 40, 120]); }
+    else if (a.y === 85) { sfx('big'); if (!calm()) party(90); buzz([40, 30, 60]); } else if (a.y === 60) { sfx('medal', BK.hot(R)); if (!calm()) party(35); buzz(40); } else buzz(30);
+  }, wait);
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target && e.target.id === 'bkIn') { e.preventDefault(); bkAct('say'); } });
 // the question clock. It runs on the real time, so closing the page does not stop it
@@ -1660,7 +1689,7 @@ async function shareDaily() {
   const own = !GZ.view && G && G.daily && !G.kept && G.daily.done, r = own ? Object.assign({n: G.daily.n, day: G.daily.day}, G.daily.done) : Object.assign({}, dailyLog()[(GZ.R && GZ.R.day) || dayKey()], {day: (GZ.R && GZ.R.day) || dayKey()});
   if (!r.rec) { toast('Finish a daily first.'); return; }
   const n = CH.streak(dailyLog(), dayKey());
-  if (!own && r.g === 5) { await bkShare(r, n); return; }
+  if (!own && r.g >= 5) { await bkShare(r, n); return; }
   const box = k => ((r.grid || '').match(/../g) || []).filter(x => x[0] === k).map(x => x[1] === '1' ? '🟩' : '🟥').join('');
   const text = [`21-0 Daily #${CH.dayNo(r.day)}: ${r.n}`, `${box('r')}${box('p')} ${r.rec} ${'⭐'.repeat(starsOf(r))}`.trim(), `${r.score} points${n > 1 && !own ? ` · ${n} day streak` : ''}`, SITE_URL].join('\n');
   try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
@@ -1676,7 +1705,7 @@ function dailyBoard() {
     ${C.cloud === 'on' ? `<h4 class="sub">Today's leaderboard</h4>${rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Record</th><th>Stars</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num">${esc(x.daily.rec)}</td><td>${starRow(+x.daily.stars || 0)}</td><td class="num"><b>${+x.daily.score || 0}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet today. Be the first.</p>'}` : ''}
     <h4 class="sub">Lately</h4>${all.length ? all.slice(0, 14).map(([d, r]) => `<div class="hofrow"><span>${esc(dayName(d))} <span class="small muted">${esc(r.n || (CH.byId(r.id) || {}).n || '')}${DATA.teams[r.t] ? ` · ${esc(DATA.teams[r.t].nick)}` : ''} · ${esc(r.rec)}</span></span><span class="row nowrap">${starRow(starsOf(r))}<b class="num">${+r.score || 0}</b></span></div>`).join('') : '<p class="small muted">Nothing yet. Today is a good day to start.</p>'}
     ${C.cloud === 'on' ? '' : boardOff()}
-    <p class="small muted">Each answer is worth 10 to 100 points, and 600 points is a touchdown. How rare an answer is: our own ranking, not a count of what other players typed.</p>
+    <p class="small muted">Each answer is worth 10 to 100 points. Where something can be counted, rarity is that count, like games played at a stadium. The rest is our own ranking, not a count of what other players typed.</p>
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
 
