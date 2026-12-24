@@ -307,7 +307,7 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   go('menu'); go('sudden'); assert.match(gz(p), /One loss ends it/); go('seen'); const sd = () => run('21-0-sudden'); assert.equal(sd().lives, 1); assert.equal(gr().step, 'over', 'the other run is untouched');
   while (sd().step === 'draft') go('draft', { i: '2' }); go('begin'); go('menu'); assert.match(gz(p), /Sudden Death[\s\S]*Keep going/); go('sudden');
   for (let i = 0; sd().step !== 'over'; i++) { assert.ok(i < 90); const R = sd(); if (R.step === 'call') { go('call', { s: 'a', c: R.opp[R.g].strong }); go('call', { s: 'd', c: 'run' }); go('play'); } else if (R.step === 'clutch') go('hold'); else if (R.step === 'reward') go('take', { i: '0' }); else assert.fail(R.step); }
-  assert.ok(sd().lives === 0 || sd().g === 6);
+  assert.ok(sd().lives === 0 || sd().g === 7);
   assert.equal(p.stored.get('21-0-daily'), undefined, 'the Gauntlet never counts as the daily');
   // the daily
   go('menu'); go('daily'); assert.match(gz(p), /Seven football prompts/); go('start');

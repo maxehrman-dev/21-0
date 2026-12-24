@@ -29,14 +29,26 @@ test('every day has seven different prompts, and none comes back within five day
   const last = {};
   for (let i = 0; i < 400; i++) {
     const L = BK.forDay(day(i), D, P).qs; assert.equal(new Set(L).size, 7);
-    for (const [d, n] of [['list', 3], ['number', 1], ['did', 1], ['men', 1]]) assert.equal(L.filter(q => B.decks[d].includes(q)).length, n, d);
+    for (const [d, n] of [['list', 5], ['number', 1]]) assert.equal(L.filter(q => B.decks[d].includes(q)).length, n, d);
+    assert.equal(L.filter(q => ['men', 'did', 'start', 'college', 'draft'].some(d => B.decks[d].includes(q))).length, 1, 'one about people');
     for (const q of L) { assert.ok(last[q] == null || i - last[q] >= 5, `${q}: ${i - last[q]} days`); last[q] = i; }
   }
   assert.deepEqual(BK.forDay(day(20), D, P), BK.forDay(day(20), D, P));
 });
 
+test('every fact belongs to an answer, and everything worth 100 on a written list has one', () => {
+  const W = all.filter(p => p.F); assert.ok(W.length > 35);
+  for (const p of W) {
+    assert.deepEqual(Object.keys(p.F).filter(n => n[0] === '?'), [], p.q);
+    for (const x of BK.answers(p).filter(x => x.r === 5)) { const f = BK.fact(p.q, x.n); assert.ok(f.length > 10 && f.length < 100, `${p.q}: ${x.n}`); }
+  }
+  assert.match(BK.fact('a kind of kick in football', 'Fair catch kick'), /57 yards/); assert.equal(BK.fact('a kind of kick in football', 'Punt'), ''); assert.equal(BK.fact('nothing', 'x'), '');
+  const R = BK.forDay(day(6), D, P); R.qs[0] = 'something the NFL has banned'; BK.start(R, 0); BK.answer(R, 'drugs', D, P, 1);
+  for (const [g, n] of R.ans[0].also.filter(a => a[0] > 3)) assert.ok(BK.fact(R.qs[0], n), `${n}, worth ${BK.GRADES[g][0]}, is shown with its fact`);
+});
+
 test('answers count however they are typed', () => {
-  for (const [q, t, n] of [['won by', '3', '3'], ['won by', 'by 7 points', '7'], ['made NFL field goal', '52 yards', '52'], ['caught a touchdown', 'jamarr chase', "Ja'Marr Chase"], ['video game', 'tecmo bowl', 'Tecmo Bowl'], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
+  for (const [q, t, n] of [['play can end', 'td', 'Touchdown'], ['points on the board', 'fg', 'Field goal'], ['can do wrong', 'step out of the back of the endzone', 'Run out of the end zone'], ['past a tackler', 'jump backwards', 'Backward hurdle'], ['has banned', 'head slaps', 'Head slap'], ['famous football quote', 'clear eyes', "Clear eyes full hearts can't lose"], ['every year', 'loser shirts', "Losing team's champion shirts"], ['won by', '3', '3'], ['won by', 'by 7 points', '7'], ['made NFL field goal', '52 yards', '52'], ['caught a touchdown', 'jamarr chase', "Ja'Marr Chase"], ['video game', 'tecmo bowl', 'Tecmo Bowl'], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
     ['went to Michigan', 'brady', 'Tom Brady'], ['went to Michigan', 'tom bradey', 'Tom Brady'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['hosted an NFL game', 'stub hub', 'StubHub Center'], ['hosted an NFL game', 'azteca', 'Estadio Azteca'], ['hosted an NFL game', 'jerry world', 'AT&T Stadium'], ['hosted an NFL game', 'rfk', 'RFK Stadium'], ['hosted an NFL game', 'the astrodome', 'Astrodome'], ['hosted an NFL game', 'connie mack stadium', 'Shibe Park'], ['hosted an NFL game', 'triangle park', 'Triangle Park'], ['hosted an NFL game', 'croke park', 'Croke Park'], ['hosted an NFL game', 'tiger stadium', 'Tiger Stadium'], ['hosted an NFL game', 'lsu', 'Tiger Stadium in Baton Rouge'], ['score of an NFL game', '17-20', '20-17'], ['score of an NFL game', '24 to 21', '24-21'], ['started for the Browns', 'manziel', 'Johnny Manziel'], ['halftime', 'beyonce', 'Beyoncé'], ['halftime', 'the weekend', 'The Weeknd'],
     ['a position', 'QB', 'Quarterback'], ['a football play', 'statue of liberty play', 'Statue of Liberty'], ['Ole Miss', 'dk metcalf', 'DK Metcalf'], ['Ole Miss', 'aj brown', 'A.J. Brown'], ['to Notre Dame', 'Joe Montana', 'Joe Montana']]) assert.equal(says(q, t), n, `${q}: ${t}`);
   const how = (q, t) => (BK.read(Q(q), t) || {}).how || null;
