@@ -7,7 +7,7 @@ import vm from 'node:vm';
 
 const read = f => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
 const HTML = read('index.html');
-const FILES = ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'app.js'];
+const FILES = ['engine.js', 'challenges.js', 'fun.js', 'tags.js', 'gauntlet.js', 'app.js'];
 const CODE = Object.fromEntries(FILES.map(f => [f, new vm.Script(read(f), { filename: f })]));
 const OWN = [...HTML.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => new vm.Script(m[1], { filename: 'index.html' }));   // the page's own, run for real. The last one loads the game
 
@@ -23,7 +23,7 @@ function fakePage(stored = {}, { net = () => {}, speed = 1, screen = false } = {
   const el = () => ({ innerHTML: '', textContent: '', value: '', style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: classes(), children: [], childNodes: [], scrollTop: 0, scrollLeft: 0, offsetWidth: 0, offsetHeight: 0,
     setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild: c => c, append() {}, remove() {}, focus() {}, click() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
     getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate(...how) { (this.moves ||= []).push(how); return { finished: Promise.resolve(), cancel() {} }; } });
-  const only = screen ? /^#(app|hdr|bnav|abar|layer|stuck|boot\w*)$/ : /^#(app|hdr|bnav|abar|layer)$/;                    // the parts of the page that are always there
+  const only = screen ? /^#(app|hdr|bnav|abar|gz|layer|stuck|boot\w*)$/ : /^#(app|hdr|bnav|abar|gz|layer)$/;                    // the parts of the page that are always there
   const document = Object.assign(el(), { body: Object.assign(el(), { appendChild: c => c.src ? script(c) : c }), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
     addEventListener: (k, f) => { if (k === 'click') taps.push(f); }, createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
     querySelector: s => { if (!only.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); }, querySelectorAll: () => [] });
@@ -285,4 +285,29 @@ test('the loading screen greets a returning player with their own record', async
   assert.equal(note.v, kept['21-0-save-v1-ver'], 'it carries the stamp of the save it is about'); assert.match(note.t, /^Welcome back\. Your Chiefs are (\d+-\d+|waiting for 2027)\.$/);
   assert.equal(await hello(kept), note.t);
   assert.equal(await hello({ ...kept, '21-0-save-v1-ver': '1' }), 'Welcome back. Your team is waiting.', 'written for another save');
+});
+
+test('the main menu is the first screen, and the daily leaves your team alone', async () => {
+  const gz = p => p.html('#gz'), save = seasonOver('KC', 5), at = p => p.win.document.querySelector('#gz').hidden;
+  let p = await open({}); opened(p, 'new player'); assert.match(gz(p), /Daily challenge[\s\S]*Pick a team/);
+  p.tap({ act: 'gz', k: 'close' }); assert.equal(at(p), true); assert.match(p.html('#app'), /Pick your team/);
+  p = await open({ '21-0-save-v1': save, '21-0-onboard': '1' }); opened(p, 'returning player');
+  assert.match(gz(p), /Chiefs[\s\S]*Continue/); const before = p.win.E.save();
+  const go = (k, o = {}) => { p.tap({ act: 'gz', k, ...o }); assert.deepEqual(p.errors, []); assert.equal(word(gz(p)), ''); };
+  go('daily'); assert.match(gz(p), /Build your squad/); go('seen');
+  const run = () => JSON.parse(p.stored.get('21-0-gauntlet'));
+  for (let i = 0; run().step !== 'over'; i++) {
+    assert.ok(i < 90, 'it ends'); const R = run();
+    if (R.step === 'draft') go('draft', { i: '2' }); else if (R.step === 'ready') go('begin');
+    else if (R.step === 'call') { go('call', { s: 'a', c: R.opp[R.g].weak }); go('call', { s: 'd', c: R.opp[R.g].likes }); go('play'); }
+    else if (R.step === 'clutch') { go('big'); go('go'); } else if (R.step === 'reward') go('take', { i: '0' }); else go('on');
+  }
+  const [day, r] = Object.entries(JSON.parse(p.stored.get('21-0-daily')))[0]; assert.equal(day, run().day); assert.match(r.rec, /^\d-\d$/);
+  assert.equal(p.win.E.save(), before, 'the season game is exactly as it was');
+  go('menu'); assert.match(gz(p), /See your run/); go('show'); assert.match(gz(p), /Score/); assert.equal(run().step, 'over', 'one run a day');
+  // closed halfway: it picks up where it was
+  const half = run(); half.step = 'call'; half.res = []; half.g = 0; half.lives = 2;
+  p = await open({ '21-0-save-v1': save, '21-0-onboard': '1', '21-0-gauntlet': JSON.stringify(half) }); assert.match(gz(p), /Keep going/);
+  p = await open({ '21-0-gauntlet': '{oops', '21-0-daily': JSON.stringify({ [day]: { score: 300, stars: 2, rec: '12-6', label: 'x', t: 'KC', id: 'cap', grid: 'r1' } }) });
+  opened(p, 'a season-style daily from this morning'); assert.match(gz(p), /mm-go">Play</);
 });

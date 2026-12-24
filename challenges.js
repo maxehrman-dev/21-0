@@ -19,7 +19,7 @@ const LIST = [
   {id: 'seat', n: 'Hot seat', d: 'The owner is out of patience. Make the playoffs or you are fired.', tip: 'Next year does not matter. Spend the future.', band: [15, 22], goal: 'po', goalT: 'Make the playoffs', stars: [W(9), PW(1), PW(3)],
     setup: (E, G) => { G.conf = 22; G.mandate = {season: G.season, goal: 'Make the playoffs'}; }},
   {id: 'crown', n: 'Defend the crown', d: 'The best roster in football. Anything less than a title is a failure.', tip: 'Win the division for home field, then win it all.', band: [1, 2], goal: 'sb', goalT: 'Win the Super Bowl', stars: [W(12), PW(2), SB]},
-  // the daily only
+  // only from older dailies and friend links
   {id: 'chest', daily: 1, n: 'War chest', d: 'You hold four extra first-round picks and one season to spend them.', tip: 'Call teams with a star at your weakest spot. Offer the picks.', band: [17, 26], stars: [W(9), PW(1), PW(3)],
     setup: (E, G) => { G.picks.filter(p => p.rd === 1 && p.owner !== G.user && p.orig === p.owner).sort((a, b) => hashS(a.id + G.user) - hashS(b.id + G.user)).filter((p, i, L) => L.findIndex(x => x.owner === p.owner) === i).slice(0, 4).forEach(p => { p.owner = G.user; }); }},
   {id: 'ward', daily: 1, n: 'Injury ward', d: 'Four of your best starters are out until Week 7.', tip: 'Patch the holes in free agency and stay close.', band: [2, 9], stars: [W(10), PW(1), PW(3)],
@@ -34,7 +34,7 @@ const byId = id => LIST.find(c => c.id === id) || null;
 const WEEKLY = LIST.filter(c => !c.daily);
 
 // ---------- which one is on ----------
-// The daily turns over at midnight where you are. No scenario repeats until all of them have been played.
+// The daily turns over at midnight where you are. 
 const DAY0 = Date.UTC(2026, 11, 22);
 const pad = n => String(n).padStart(2, '0');
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
@@ -42,12 +42,6 @@ const dayMs = k => Date.parse(k + 'T00:00:00Z');
 const dayNo = k => Math.round((dayMs(k) - DAY0) / 864e5) + 1;
 const shiftDay = (k, n) => new Date(dayMs(k) + n * 864e5).toISOString().slice(0, 10);
 const nextDayAt = (d = new Date()) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1).getTime();
-function order(cycle) { return LIST.slice().sort((a, b) => hashS(`c${cycle}:${a.id}`) - hashS(`c${cycle}:${b.id}`)); }
-function dailyMeta(day) {
-  const i = dayNo(day) - 1, n = LIST.length, c = Math.floor(i / n), L = order(c), prev = order(c - 1);
-  if (L[0].id === prev[n - 1].id) [L[0], L[1]] = [L[1], L[0]];   // never the same one two days running
-  return L[i - c * n];
-}
 // Monday of this week (UTC): the key every player shares
 const weekKey = (d = new Date()) => { const x = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); x.setUTCDate(x.getUTCDate() - ((x.getUTCDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
 const weeklyMeta = wk => WEEKLY[hashS('weekly' + wk) % WEEKLY.length];
@@ -59,7 +53,6 @@ function rankTeams(E, DATA) {
   return out;
 }
 function situation(C0, h, rank) { const band = rank.slice(C0.band[0] - 1, C0.band[1]); return {...C0, t: band[(h >>> 8) % band.length], seed: (h % 2000000000) || 1}; }
-const dailyFor = (day, rank) => ({day, no: dayNo(day), ...situation(dailyMeta(day), hashS('daily' + day), rank)});
 const weeklyFor = (wk, rank) => ({wk, ...situation(weeklyMeta(wk), hashS('weekly' + wk), rank)});
 
 // ---------- stars and score ----------
@@ -87,6 +80,6 @@ function house(E, DATA, t, seed, id) {
 // how many days in a row, ending today or yesterday
 function streak(log, today) { let k = log[today] ? today : shiftDay(today, -1), n = 0; while (log[k]) { n++; k = shiftDay(k, -1); } return n; }
 
-const api = {LIST, WEEKLY, byId, hashS, dayKey, dayNo, shiftDay, nextDayAt, dailyMeta, dailyFor, weekKey, weeklyMeta, weeklyFor, rankTeams, stars, starText, result, house, streak, STAR_PTS};
+const api = {LIST, WEEKLY, byId, hashS, dayKey, dayNo, shiftDay, nextDayAt, weekKey, weeklyMeta, weeklyFor, rankTeams, stars, starText, result, house, streak, STAR_PTS};
 if (typeof module !== 'undefined') module.exports = api; else root.CH = api;
 })(typeof self !== 'undefined' ? self : this);

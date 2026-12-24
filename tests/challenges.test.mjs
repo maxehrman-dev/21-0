@@ -10,19 +10,6 @@ const CH = require('../challenges.js');
 const DATA = JSON.parse(readFileSync(new URL('../data.json', import.meta.url)));
 const rank = CH.rankTeams(E, DATA);
 
-test('the daily is the same for everyone and never repeats two days running', () => {
-  let last = null; const seen = new Set();
-  for (let i = -3; i < 400; i++) {
-    const day = CH.shiftDay('2026-12-22', i), D = CH.dailyFor(day, rank);
-    assert.deepEqual([D.t, D.seed, D.id], (x => [x.t, x.seed, x.id])(CH.dailyFor(day, rank)));
-    assert.ok(DATA.teams[D.t] && D.seed > 0 && D.stars.length === 3);
-    assert.notEqual(D.id, last, `${day} repeats ${last}`);
-    last = D.id; seen.add(D.id);
-  }
-  assert.equal(seen.size, CH.LIST.length);
-  assert.equal(CH.dayNo('2026-12-22'), 1);
-});
-
 test('the daily turns over at local midnight', () => {
   assert.equal(CH.dayKey(new Date(2026, 11, 31, 23, 59)), '2026-12-31');
   assert.equal(CH.dayKey(new Date(2027, 0, 1, 0, 0)), '2027-01-01');
