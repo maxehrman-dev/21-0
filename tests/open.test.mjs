@@ -312,12 +312,11 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   // the daily
   go('menu'); go('daily'); assert.match(gz(p), /Seven football prompts/); go('start');
   const D = JSON.parse(read('data.json')), P = JSON.parse(read('people.json')), BK = p.win.BK, B = BK.bank(D, P), b = () => run('21-0-ball'), type = t => { p.win.document.querySelector('#bkIn').value = t; go('say'); };
-  type('zzzzzz'); assert.equal(b().step, 'ask', 'a miss only costs time');
-  for (let i = 0; i < 7; i++) { const L = BK.answers(B.all[b().qs[i]]); type(L[L.length - 1].n); assert.equal(b().ans.length, i + 1); assert.match(gz(p), /You could have said/); go(i < 6 ? 'start' : 'finish'); }
+  for (let i = 0; i < 7; i++) { const L = BK.answers(B.all[b().qs[i]]); type(L.find(x => x.r === 5).n); assert.equal(b().ans.length, i + 1); assert.match(gz(p), /You could have said/); go(i < 6 ? 'start' : 'finish'); }
   assert.match(gz(p), /Challenge a friend/);
-  const [day, r] = Object.entries(run('21-0-daily'))[0]; assert.equal(day, b().day); assert.equal(r.score, r.pts.reduce((a, x) => a + x, 0)); assert.equal(r.grid.length, 7); assert.equal(r.score, 700);
+  const [day, r] = Object.entries(run('21-0-daily'))[0]; assert.equal(day, b().day); assert.equal(r.score, r.pts.reduce((a, x) => a + x, 0)); assert.equal(r.grid.length, 7); assert.equal(r.score, 700); assert.equal(r.label, 'Touchdown');
   assert.equal(p.win.E.save(), before, 'the season game is exactly as it was');
-  go('menu'); assert.match(gz(p), /See your answers/); go('show'); assert.match(gz(p), /yards out of 700/); assert.equal(b().step, 'over', 'one try a day');
+  go('menu'); assert.match(gz(p), /See your answers/); go('show'); assert.match(gz(p), /points out of 700/); assert.equal(b().step, 'over', 'one try a day');
   // closed halfway: it picks up where it was
   const half = { ...b(), step: 'shown', i: 1, ans: b().ans.slice(0, 2) };
   p = await open({ '21-0-save-v1': save, '21-0-onboard': '1', '21-0-ball': JSON.stringify(half) }); assert.match(gz(p), /question 3 of 7[\s\S]*Keep going/);
