@@ -5,7 +5,7 @@
   "description": "Build the first NFL team to go 21-0.",
   "scripts": {
     "dev": "node tools/serve.mjs",
-    "check": "node --check engine.js && node --check app.js && node --check challenges.js && node --check fun.js && node --check tags.js && node --check gauntlet.js",
+    "check": "node --check engine.js && node --check app.js && node --check challenges.js && node --check fun.js && node --check tags.js && node --check gauntlet.js && node --check ball.js",
     "test": "npm run check && node --test tests/*.test.mjs"
   },
   "engines": { "node": ">=20" }
