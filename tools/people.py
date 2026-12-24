@@ -23,7 +23,8 @@ for p in P:
     n, pos = p['display_name'], p['position']; d = draft.get(p['gsis_id']); last = num(p['last_season']); yrs = num(p['years_of_experience'])
     if not n or not p['gsis_id']: continue
     on = p['gsis_id'] in cur
-    if not on and not (d and num(d['games']) > 0) and yrs < 2 and n not in KNOWN: continue
+    # anyone who made it on to an NFL roster counts. The ones nobody remembers just come last
+    fringe = not on and not (d and num(d['games']) > 0) and yrs < 2 and n not in KNOWN
     f = LOUD.get(pos, 0) + min(yrs, 12)
     if d: f += num(d['w_av']) * .75 + num(d['probowls']) * 6 + num(d['allpro']) * 7 + (35 if d['hof'] == 'TRUE' else 0) + (8 if d['round'] == '1' else 0)
     if on: a = cur[p['gsis_id']]; f = max(f, (a[5] - 60) * 2.6 + LOUD.get(a[2], 0) * 1.5) + 28
@@ -31,6 +32,7 @@ for p in P:
     elif last >= 2008: f += 10
     elif last < 1998: f -= 12
     if n in KNOWN: f = max(f, KNOWN[n])
+    if fringe: f -= 200
     cols = [c.strip() for c in (p['college_name'] or '').split(';') if c.strip()]
     rows.append({'n': n, 'f': f, 'pos': pos, 'cols': cols, 'd': d, 'first': p['common_first_name'] or p['first_name'], 'sur': p['last_name']})
 for n, c, pos, f in OLD: rows.append({'n': n, 'f': f, 'pos': pos, 'cols': [c], 'd': None, 'first': n.split()[0], 'sur': n.split(' ', 1)[1]})
@@ -44,7 +46,7 @@ def out(L):
         k = norm(x['n'])
         if k not in seen: seen.add(k); r.append(x['n'])
     return r
-Q = {'college': [], 'draft': [], 'name': []}
+Q = {'college': [], 'draft': []}
 by = defaultdict(list)
 for x in rows:
     for c in set(x['cols']): by[c].append(x)
@@ -66,10 +68,6 @@ for x in rows:
 for t in sorted(T): Q['draft'].append([f"a first-round pick by the {TEAMS[t]['nick']} since 2000", out(T[t])])
 for k, w in names.items():
     Q['draft'].append([f'a {w} drafted in the first round since 2000', out(TOP[k])]); Q['draft'].append([f'a {w} drafted since 2000 who has made a Pro Bowl', out(PB[k])])
-F, L = defaultdict(list), defaultdict(list)
-for x in rows: F[x['n'].split()[0]].append(x); L[x['sur']].append(x)
-for f in ['Josh','Mike','Chris','Matt','Ryan','Justin','Brandon','Kevin','Tyler','James','David','Marcus','Jason','Antonio','Eric','Aaron','Jordan','Nick','Joe','Steve','Brian','Derrick','Terrell','Sam']: Q['name'].append([f'an NFL player with the first name {f}', out(F[f])])
-for l in ['Smith','Johnson','Williams','Brown','Jones','Davis','Jackson','Harris','Thomas','Robinson','Moore','Allen','Wilson','Taylor','Green','Lewis','White','Young','Henry','Hill']: Q['name'].append([f'an NFL player with the last name {l}', out(L[l])])
 for k in Q:
     for q, a in Q[k]:
         if len(a) < 12: print('SHORT', q, len(a))
