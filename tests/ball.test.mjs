@@ -1,69 +1,57 @@
-// The daily challenge: the same for everyone, always answerable, and it always says why an answer is wrong.
+// The daily challenge: the same for everyone, a fair list behind every prompt, and answers read the way people type them.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
 const BK = createRequire(import.meta.url)('../ball.js');
-const DATA = JSON.parse(readFileSync(new URL('../data.json', import.meta.url)));
+const json = f => JSON.parse(readFileSync(new URL('../' + f, import.meta.url)));
+const D = json('data.json'), P = json('people.json'), B = BK.bank(D, P), all = Object.values(B.all);
 const day = i => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10);
-const P = BK.ctx(DATA).L, copy = x => JSON.parse(JSON.stringify(x));
+const Q = s => { const p = all.find(p => p.q.includes(s)); assert.ok(p, s); return p; }, says = (s, t) => (BK.find(Q(s), t) || {}).n || null;
 
-test('every day has six answerable questions, a new rule, and nothing asked twice in two weeks', () => {
-  let last = null;
-  for (let b = 0; b < 12; b++) {
-    const seen = new Set();
-    for (let i = b * 14; i < b * 14 + 14; i++) {
-      const R = BK.forDay(day(i), DATA); assert.notEqual(R.rule, last); last = R.rule; assert.equal(R.qs.length, 6, day(i));
-      R.qs.forEach((q, k) => { assert.ok(!seen.has(q.t), q.t); seen.add(q.t); assert.ok(q.n >= 6, `${day(i)} ${q.t} ${q.n}`); assert.equal(BK.board(R, k, DATA).length, q.n); });
-    }
-  }
-  assert.deepEqual(BK.forDay(day(20), DATA), BK.forDay(day(20), DATA));
-});
-
-test('famous answers are worth 10, forgotten ones 100, and a double doubles', () => {
-  const R = BK.forDay(day(6), DATA); assert.equal(BK.answer(R, P[0].id, DATA, 0), false, 'not before it starts');
-  R.rule = 'nfc'; BK.start(R, 1000); const B = BK.board(R, 0, DATA); assert.ok(BK.double(R)); BK.answer(R, B[0].id, DATA, 2000);
-  assert.equal(R.ans[0].pts, 20); BK.start(R, 3000); assert.equal(BK.double(R), false, 'one double a day');
-  const C = BK.board(R, 1, DATA); BK.answer(R, C.filter(p => p.id !== B[0].id).at(-1).id, DATA, 4000); assert.ok(R.ans[1].base >= 90);
-  assert.equal(BK.answer(R, C[0].id, DATA, 4000), false, 'the question is closed');
-});
-
-test('a wrong answer says why, gives one more try for half, and then closes', () => {
-  const R = BK.forDay(day(6), DATA); R.rule = 'nfc'; BK.start(R, 0); const B = BK.board(R, 0, DATA), no = P.filter(p => !B.includes(p));
-  BK.answer(R, no[0].id, DATA, 1); assert.equal(R.step, 'ask'); assert.ok(R.oops.startsWith(no[0].n)); BK.answer(R, B[0].id, DATA, 2); assert.equal(R.ans[0].pts, 5);
-  BK.start(R, 0); BK.answer(R, no[5].id, DATA, 1); BK.answer(R, no[6].id, DATA, 1); assert.equal(R.step, 'shown'); assert.equal(R.ans[1].pts, 0); assert.ok(R.ans[1].miss);
-  for (let i = 0; i < 40; i++) { const X = BK.forDay(day(i), DATA); for (let q = 0; q < 6; q++) { X.i = q; X.step = 'ask'; X.at = 0; X.tries = 0; const f = new Set(BK.board(X, q, DATA)); for (const p of P.filter((p, k) => k % 97 === i % 97 && !f.has(p))) { X.tries = 0; X.step = 'ask'; X.ans = []; BK.answer(X, p.id, DATA, 1); assert.ok(X.oops && !/undefined|NaN/.test(X.oops), X.oops); } } }
-});
-
-test('the house rules that look back at earlier answers hold', () => {
-  for (const [id, same] of [['teams', (a, b) => a.tm === b.tm], ['letters', (a, b) => a.l[0] === b.l[0]]]) {
-    const R = BK.forDay(day(6), DATA); R.rule = id; BK.start(R, 0); const A = BK.board(R, 0, DATA), B = BK.board(R, 1, DATA); const a = A.find(x => B.some(b => b !== x && same(x, b)));
-    BK.answer(R, a.id, DATA, 1); BK.start(R, 1); BK.answer(R, B.find(b => b !== a && same(a, b)).id, DATA, 2); assert.match(R.oops, /already used/);
+test('every prompt has answers at all six grades, and no answer stands twice', () => {
+  assert.ok(all.length > 160);
+  for (const p of all) {
+    const L = BK.answers(p); assert.ok(L.length >= 10, p.q); for (let r = 0; r < 6; r++) assert.ok(L.some(x => x.r === r), `${p.q}: grade ${r}`);
+    assert.equal(new Set(L.map(x => x.keys[0])).size, L.length, p.q); assert.ok(L.every(x => x.n && x.keys[0] && x.r < 6), p.q);
+    for (const x of L.filter((_, i) => i % 9 === 0)) assert.equal(BK.find(p, x.n), x, `${p.q}: ${x.n}`);
   }
 });
 
-test('time runs out on the real clock, even through a reload', () => {
-  let R = BK.forDay(day(6), DATA); R.rule = 'nfc'; BK.start(R, 0); R = copy(R); assert.equal(BK.expire(R, DATA, 44000), false); assert.equal(Math.ceil(BK.left(R, 44500)), 1);
-  BK.answer(R, BK.board(R, 0, DATA)[0].id, DATA, 46000); assert.equal(R.ans[0].pts, 0); assert.equal(R.ans[0].late, 1);
+test('every day has seven different prompts, and none comes back within five days', () => {
+  const last = {};
+  for (let i = 0; i < 400; i++) {
+    const L = BK.forDay(day(i), D, P).qs; assert.equal(new Set(L).size, 7);
+    assert.ok(L.filter(q => q.startsWith('a football term')).length < 2, 'one "starts with" a day'); assert.ok(L.filter(q => q.startsWith('an NFL team')).length < 2);
+    for (const q of L) { assert.ok(last[q] == null || i - last[q] > 5, `${q}: ${i - last[q]} days`); last[q] = i; }
+  }
+  assert.deepEqual(BK.forDay(day(20), D, P), BK.forDay(day(20), D, P));
 });
 
-test('the finale: land on 21, stop short, or go over', () => {
-  const go = ids => { const R = BK.forDay(day(6), DATA); R.rule = 'nfc'; R.fin = 'sk'; for (let i = 0; i < 6; i++) { BK.start(R, 0); BK.skip(R, DATA); } BK.start(R, 0); for (const id of ids) BK.answer(R, id, DATA, 1); return R; };
-  const sk = p => (p.s && p.s.sk) || 0, by = v => P.find(p => p.pos === 'EDGE' && sk(p) === v), big = P.filter(p => p.pos === 'EDGE').sort((a, b) => sk(b) - sk(a));
-  let R = go([P.find(p => p.pos === 'QB').id]); assert.equal(R.picks.length, 0); assert.equal(R.step, 'ask', 'the wrong position is free');
-  R = go([big[0].id]); assert.equal(R.ans[6].sum, 23); assert.equal(R.ans[6].pts, 0);
-  R = go([big[1].id]); assert.equal(R.step, 'ask'); const need = 21 - BK.total(R), y = big.slice(2).find(a => big.some(b => b !== a && b !== big[1] && sk(a) + sk(b) === need)), z = big.find(b => b !== y && b !== big[1] && sk(y) + sk(b) === need);
-  R = go([big[1].id, y.id, z.id]); assert.equal(R.ans[6].pts, 100); assert.ok(BK.finish(R)); assert.equal(R.step, 'over'); assert.equal(BK.result(R).score, 100); assert.equal(BK.finish(R), false);
-  R = go([by(8).id]); assert.ok(BK.stand(R, DATA)); assert.equal(R.ans[6].pts, 9);
+test('answers count however they are typed', () => {
+  for (const [q, t, n] of [['named after an animal', 'the eagles', 'Eagles'], ['named after an animal', 'Philadelphia Eagles', 'Eagles'], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
+    ['went to Michigan', 'brady', 'Tom Brady'], ['went to Michigan', 'tom bradey', 'Tom Brady'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['tailgate', 'burger', 'Burgers'], ['halftime', 'beyonce', 'Beyoncé'], ['halftime', 'the weekend', 'The Weeknd'],
+    ['a position', 'QB', 'Quarterback'], ['a football play', 'statue of liberty play', 'Statue of Liberty'], ['name Smith', 'emmitt smith', 'Emmitt Smith'], ['Ole Miss', 'dk metcalf', 'DK Metcalf'], ['Ole Miss', 'aj brown', 'A.J. Brown'], ['name Joe', 'joe namath', 'Joe Namath'], ['to Notre Dame', 'Joe Montana', 'Joe Montana']]) assert.equal(says(q, t), n, `${q}: ${t}`);
+  for (const [q, t] of [['named after an animal', 'cowboys'], ['went to Michigan', 'Peyton Manning'], ['name Smith', 'smith'], ['a penalty', ''], ['a penalty', '<b>x'], ['no NFL team', 'texas'], ['a position', 'x']]) assert.equal(says(q, t), null, `${q}: ${t}`);
 });
 
-test('search finds people however they are typed, and hides who is famous', () => {
-  const R = BK.forDay(day(6), DATA), f = t => BK.search(R, t, DATA, 6).L.map(p => p.n);
-  assert.deepEqual(f('jj mcc'), ['J.J. McCarthy']); assert.ok(f("ja'marr ch").includes("Ja'Marr Chase")); assert.ok(f('jamarr chase').includes("Ja'Marr Chase")); assert.deepEqual(f('j'), []); assert.deepEqual(f('<b>zzz'), []);
-  assert.ok(f('st brown').includes('Amon-Ra St. Brown'));
+test('what everyone says is worth little, what nobody says is worth 100', () => {
+  const g = (q, t) => BK.GRADES[BK.find(Q(q), t).r][0];
+  assert.equal(g('a penalty', 'holding'), 10); assert.equal(g('a penalty', 'palpably unfair act') >= 85, true); assert.equal(g('to Alabama', 'Derrick Henry'), 10); assert.equal(g('a quarterback drafted in the first', 'Mahomes'), 10); assert.ok(g('a quarterback drafted in the first', 'Johnny Manziel') < 85, 'a famous bust is not a deep cut');
+});
+
+test('one answer each, a miss only costs time, and the clock runs through a reload', () => {
+  let R = BK.forDay(day(6), D, P); assert.equal(BK.answer(R, 'x', D, P, 0), false, 'not before it starts'); BK.start(R, 0);
+  assert.equal(BK.answer(R, 'zzzzzz', D, P, 1000), 'no'); assert.equal(R.step, 'ask');
+  const L = BK.answers(B.all[R.qs[0]]), x = L[L.length - 1]; assert.equal(BK.answer(R, x.n, D, P, 2000), true); assert.equal(R.ans[0].y, 100); assert.ok(R.ans[0].also.length >= 5 && R.ans[0].also.every(a => a[1] !== x.n));
+  assert.equal(BK.answer(R, L[0].n, D, P, 2000), false, 'locked in');
+  BK.start(R, 10000); R = JSON.parse(JSON.stringify(R)); assert.ok(BK.ok(R, D, P)); assert.equal(BK.expire(R, D, P, 34000), false); assert.equal(Math.ceil(BK.left(R, 34500)), 1);
+  BK.answer(R, BK.answers(B.all[R.qs[1]])[0].n, D, P, 36000); assert.equal(R.ans[1].y, 0); assert.equal(R.ans[1].late, 1);
+  while (R.ans.length < 7) { BK.start(R, 0); BK.skip(R, D, P); } assert.equal(BK.start(R, 0), false); assert.ok(BK.finish(R)); assert.equal(BK.finish(R), false);
+  const r = BK.result(R); assert.deepEqual([r.score, r.rec, r.grid, r.pts.length], [100, '1/7', '5666666', 7]); assert.equal(BK.emoji(r.grid), '💎⬛⬛⬛⬛⬛⬛');
 });
 
 test('a friend link carries the score and nothing else', () => {
-  const u = BK.unpack(BK.pack(5, [10, 0, 100, 40, 200, 33, 76])); assert.deepEqual([u.no, u.score], [5, 459]);
-  for (const x of ['', 'a.b', '5.1.2', '5.10.0.100.40.200.33.9999', '5.10.0.100.40.200.33.<b>', null]) assert.equal(BK.unpack(x), null);
+  const u = BK.unpack(BK.pack(5, [10, 0, 100, 60, 85, 30, 15])); assert.deepEqual([u.no, u.score], [5, 300]);
+  for (const x of ['', 'a.b', '5.1.2', '5.10.0.100.40.60.30.10', '5.10.0.100.60.85.30.<b>', null]) assert.equal(BK.unpack(x), null);
 });

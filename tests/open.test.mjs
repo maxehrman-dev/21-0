@@ -23,7 +23,7 @@ function fakePage(stored = {}, { net = () => {}, speed = 1, screen = false } = {
   const el = () => ({ innerHTML: '', textContent: '', value: '', style: { setProperty() {}, removeProperty() {} }, dataset: {}, classList: classes(), children: [], childNodes: [], scrollTop: 0, scrollLeft: 0, offsetWidth: 0, offsetHeight: 0,
     setAttribute() {}, getAttribute: () => null, removeAttribute() {}, appendChild: c => c, append() {}, remove() {}, focus() {}, click() {}, addEventListener() {}, removeEventListener() {}, querySelector: () => null, querySelectorAll: () => [], closest: () => null, contains: () => false,
     getBoundingClientRect: () => ({ top: 0, left: 0, right: 0, bottom: 0, width: 0, height: 0 }), animate(...how) { (this.moves ||= []).push(how); return { finished: Promise.resolve(), cancel() {} }; } });
-  const only = screen ? /^#(app|hdr|bnav|abar|gz|layer|stuck|boot\w*)$/ : /^#(app|hdr|bnav|abar|gz|layer)$/;                    // the parts of the page that are always there
+  const only = screen ? /^#(app|hdr|bnav|abar|gz|layer|stuck|boot\w*)$/ : /^#(app|hdr|bnav|abar|gz|layer|bkIn)$/;                    // the parts of the page that are always there
   const document = Object.assign(el(), { body: Object.assign(el(), { appendChild: c => c.src ? script(c) : c }), head: el(), documentElement: el(), title: '', hidden: false, visibilityState: 'visible', readyState: 'complete', fonts: { ready: Promise.resolve(), load: () => Promise.resolve([]) },
     addEventListener: (k, f) => { if (k === 'click') taps.push(f); }, createElement: el, createTextNode: el, createTreeWalker: () => ({ nextNode: () => null }), getElementById: id => document.querySelector('#' + id),
     querySelector: s => { if (!only.test(s)) return null; if (!els.has(s)) els.set(s, el()); return els.get(s); }, querySelectorAll: () => [] });
@@ -70,7 +70,7 @@ test('the page loads the scripts the game needs, once each and in order', async 
 
 test('a file that is cut off or stalls on the way is asked for again', async () => {
   const save = seasonOver('KC', 5), mine = { '21-0-save-v1': save, '21-0-onboard': '1' };
-  for (const lost of [...FILES, 'data.json', 'heads.json']) for (const how of ['cut', 'stall']) {
+  for (const lost of [...FILES, 'data.json', 'heads.json', 'people.json']) for (const how of ['cut', 'stall']) {
     const p = await open(mine, { net: (f, n) => f === lost && n <= (how === 'cut' ? 2 : 1) && how, speed: 100 });
     opened(p, `${lost} ${how}`); assert.match(p.win.document.title, /Chiefs/, `${lost} ${how}: the saved game is on screen`);
     assert.deepEqual(p.ran, FILES, `${lost} ${how}: once each and in order`);
@@ -303,21 +303,27 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
     else if (R.step === 'call') { go('call', { s: 'a', c: R.opp[R.g].weak }); go('call', { s: 'd', c: R.opp[R.g].likes }); go('play'); }
     else if (R.step === 'clutch') { go('big'); go('go'); } else if (R.step === 'reward') go('take', { i: '0' }); else go('on');
   }
+  // Sudden Death: its own run, next to the Gauntlet's, and one loss ends it
+  go('menu'); go('sudden'); assert.match(gz(p), /One loss ends it/); go('seen'); const sd = () => run('21-0-sudden'); assert.equal(sd().lives, 1); assert.equal(gr().step, 'over', 'the other run is untouched');
+  while (sd().step === 'draft') go('draft', { i: '2' }); go('begin'); go('menu'); assert.match(gz(p), /Sudden Death[\s\S]*Keep going/); go('sudden');
+  for (let i = 0; sd().step !== 'over'; i++) { assert.ok(i < 90); const R = sd(); if (R.step === 'call') { go('call', { s: 'a', c: R.opp[R.g].strong }); go('call', { s: 'd', c: 'run' }); go('play'); } else if (R.step === 'clutch') go('hold'); else if (R.step === 'reward') go('take', { i: '0' }); else assert.fail(R.step); }
+  assert.ok(sd().lives === 0 || sd().g === 6);
   assert.equal(p.stored.get('21-0-daily'), undefined, 'the Gauntlet never counts as the daily');
   // the daily
-  go('menu'); go('daily'); assert.match(gz(p), /Today's rule/); go('start'); go('double');
-  const D = JSON.parse(readFileSync(new URL('../data.json', import.meta.url))), BK = p.win.BK, b = () => run('21-0-ball');
-  for (let i = 0; i < 6; i++) { const L = BK.board(b(), i, D).filter(x => !b().ans.some(a => a.tm === x.tm || a.l === x.l[0])); go('name', { i: L[L.length - 1].id }); assert.equal(b().ans.length, i + 1); assert.match(gz(p), /You could have said/); go('start'); }
-  assert.match(gz(p), /Land on 21/); go('skip'); go('finish'); assert.match(gz(p), /Challenge a friend/);
-  const [day, r] = Object.entries(run('21-0-daily'))[0]; assert.equal(day, b().day); assert.equal(r.score, r.pts.reduce((a, x) => a + x, 0)); assert.equal(r.grid.length, 7); assert.ok(r.score > 400);
+  go('menu'); go('daily'); assert.match(gz(p), /Seven football prompts/); go('start');
+  const D = JSON.parse(read('data.json')), P = JSON.parse(read('people.json')), BK = p.win.BK, B = BK.bank(D, P), b = () => run('21-0-ball'), type = t => { p.win.document.querySelector('#bkIn').value = t; go('say'); };
+  type('zzzzzz'); assert.equal(b().step, 'ask', 'a miss only costs time');
+  for (let i = 0; i < 7; i++) { const L = BK.answers(B.all[b().qs[i]]); type(L[L.length - 1].n); assert.equal(b().ans.length, i + 1); assert.match(gz(p), /You could have said/); go(i < 6 ? 'start' : 'finish'); }
+  assert.match(gz(p), /Challenge a friend/);
+  const [day, r] = Object.entries(run('21-0-daily'))[0]; assert.equal(day, b().day); assert.equal(r.score, r.pts.reduce((a, x) => a + x, 0)); assert.equal(r.grid.length, 7); assert.equal(r.score, 700);
   assert.equal(p.win.E.save(), before, 'the season game is exactly as it was');
-  go('menu'); assert.match(gz(p), /See your answers/); go('show'); assert.match(gz(p), /You are a/); assert.equal(b().step, 'over', 'one try a day');
+  go('menu'); assert.match(gz(p), /See your answers/); go('show'); assert.match(gz(p), /yards out of 700/); assert.equal(b().step, 'over', 'one try a day');
   // closed halfway: it picks up where it was
   const half = { ...b(), step: 'shown', i: 1, ans: b().ans.slice(0, 2) };
   p = await open({ '21-0-save-v1': save, '21-0-onboard': '1', '21-0-ball': JSON.stringify(half) }); assert.match(gz(p), /question 3 of 7[\s\S]*Keep going/);
   p = await open({ '21-0-ball': '{oops', '21-0-ball-friend': 'zz', '21-0-daily': JSON.stringify({ [day]: { g: 1, score: 300, stars: 2, rec: '5-2', label: 'x', id: 'snow', n: 'Snow game', grid: 'r1' } }) });
   opened(p, 'an older kind of daily from this morning'); assert.match(gz(p), /mm-go">Play</);
-  p = await open({ '21-0-ball-friend': BK.pack(BK.dayNo(day), [100, 50, 50, 50, 50, 50, 100]) }); assert.match(gz(p), /A friend scored <b class="num">450/);
+  p = await open({ '21-0-ball-friend': BK.pack(BK.dayNo(day), [100, 60, 60, 60, 60, 10, 100]) }); assert.match(gz(p), /A friend scored <b class="num">450/);
 });
 
 test('the main menu can carry on, change team or start over', async () => {

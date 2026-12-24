@@ -75,8 +75,8 @@
 - **Scout ahead.** The next draft class is in League › More, well before draft day.
 - **Box scores for every game.** Tap any result for passing, rushing, receiving, defense and kicking lines and a player of the game. Season stats (completions, carries, targets, tackles, pass breakups, field goals) are built play by play and land in real NFL ranges.
 - **A draft you can follow.** The draft shows who is on the clock, a ticker of the picks around now, the big board, and the full order round by round.
-- **A daily challenge that is its own game.** Ball Knowledge: six questions built from real rosters and 2025 stats, a new house rule every day, and a clock. Name one player who fits; the less famous he is among everyone who fits, the more he scores, from 10 to 100. Then land on 21 with real stats without going over. Everyone gets the same questions, one try a day. Share a link and a friend plays the same day against your score, question by question.
-- **The Gauntlet.** Spend a budget on eight players, then get past seven opponents by calling one attack and one defense a game. Play it any time. Neither game touches your season team.
+- **A daily challenge that is its own game.** Ball Knowledge: seven "name something" football prompts, 25 seconds and one typed answer each. Anything that fits counts; what everyone says is worth 10 yards, what nobody thinks of is worth 100. Everyone gets the same prompts, one try a day. Share a link and a friend plays the same day against your score, prompt by prompt.
+- **Sudden Death and the Gauntlet.** Sudden Death ends with your first loss; the Gauntlet gives you lives and a new twist each time. Spend a budget on eight players, then get past seven opponents by calling one attack and one defense a game. Play it any time. Neither game touches your season team.
 - **A weekly challenge.** One scenario over two seasons, with as many tries as you like.
 - **Watch any game live.** Every regular-season game can be watched play by play, not only the playoffs, and an unbeaten start puts the count to 21 on screen.
 - **Fast without giving anything up.** Play runs the season week after week and stops only when something needs you: a starter hurt, two straight losses, a national TV game next, or the trade deadline. You choose what stops it, and one week at a time is always one tap away. In the offseason your staff fills in a plan on each screen (who to keep, one free-agent upgrade per need, who to release); change anything, then confirm it all in one tap.
@@ -127,7 +127,8 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `challenges.js` | Weekly and friend challenges: scenarios, stars and scoring, plus the calendar and streaks |
 | `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
 | `tags.js` | Player style tags (Deep threat, Run stuffer...) picked from each player's real numbers. Display only |
-| `ball.js` | The daily challenge: writing the questions, how famous a player is, scoring and friend links |
+| `ball.js` | The daily challenge: its prompts and answers, reading what people type, scoring and friend links |
+| `people.json` | Every player who fits each player prompt, most famous first (built from nflverse data by `tools/people.py`) |
 | `gauntlet.js` | The Gauntlet: its shop, opponents, calls and scoring |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |

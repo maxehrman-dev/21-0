@@ -157,9 +157,12 @@ function result(R) {
 }
 const open = (key, day, tw, DATA) => { const R = start(key, day, tw, DATA); R.pool = pool(key, DATA); return R; };
 const forDay = (day, DATA) => open('day' + day, day, twistFor(day).id, DATA);
+// one loss ends it
+const sudden = (n, DATA) => open('sudden' + n, null, 'sudden', DATA);
 // practice: a different squad and different teams every time, and it never counts
-const practice = (n, DATA) => open('practice' + n, null, TWISTS[hashS('p' + n) % TWISTS.length].id, DATA);
+const ANY = TWISTS.filter(t => t.id !== 'sudden');
+const practice = (n, DATA) => open('practice' + n, null, ANY[hashS('p' + n) % ANY.length].id, DATA);
 
-const api = {SLOTS, ATK, DEF, KINDS, GAMES, TWISTS, STARS, BIG, twist, twistFor, dayNo, forDay, practice, canPay, draft, undraft, begin, worth, odds, call, play, clutchOdds, clutch, rewards, take, carryOn, wins, result};
+const api = {SLOTS, ATK, DEF, KINDS, GAMES, TWISTS, STARS, BIG, twist, twistFor, dayNo, forDay, practice, sudden, canPay, draft, undraft, begin, worth, odds, call, play, clutchOdds, clutch, rewards, take, carryOn, wins, result};
 if (typeof module !== 'undefined') module.exports = api; else root.GT = api;
 })(typeof self !== 'undefined' ? self : this);
