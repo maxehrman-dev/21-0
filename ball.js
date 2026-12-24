@@ -427,7 +427,7 @@ function look(P, raw) {
   const yes = x => x ? {x, how: 'yes'} : null, by = f => L.find(x => x.keys.some(f));
   let x = by(k => k === t) || by(k => glue(k) === glue(t)); if (x || t.length < 2) return yes(x);
   if (isMen(P)) {
-    x = !/last name/.test(P.q) && L.find(x => lastName(x) === t); if (x) return yes(x);
+    const same = /last name/.test(P.q) ? [] : L.filter(x => lastName(x) === t); if (same.length) return {x: same[0], how: same.length > 1 ? 'close' : 'yes'};      // which Manning?
     if (!who) { const u = nameKey(raw).join(' '); x = L.find(x => nameKey(x.n).join(' ') === u); if (x) return yes(x); }
   } else { const s = stems(t); if (s.length > 2) x = by(k => stems(k) === s); if (x) return yes(x); }
   if (real(t)) return null;
@@ -578,12 +578,16 @@ function start(R, now) {
 function shelf(P, key, not) { const L = answers(P); return [5, 4, 3, 2, 1, 0].map(r => { let M = L.filter(x => x.r === r && x.n !== not); if (r > 3 && P.F) { const K = M.filter(x => P.F[x.n]); if (K.length) M = K; } return M.length ? [r, M[Math.floor(roll(key, P.q, r) * M.length)].n] : null; }).filter(Boolean); }
 function close(R, a, DATA, PEOPLE) { a.y = GRADES[a.g][0]; a.also = shelf(bank(DATA, PEOPLE).all[R.qs[R.i]], R.key, a.n); R.ans.push(a); R.step = 'shown'; return true; }
 // The first answer that fits is locked in. Anything else costs nothing but time: {no: what was typed, real: it is an answer to
-// something else}. If it is close to something, it asks: {maybe: the answer}
+// something else}. An answer under any other name than the one typed is never locked in without asking: {maybe: the answer}.
+// Sending that name confirms it. Whoever is asked gets five seconds to do so, once a prompt
+const ASK = 5;
+const same = (P, t, n) => { const a = clean(t), b = clean(n); return stem(glue(a)) === stem(glue(b)) || stems(a) === stems(b) || (isMen(P) && nameKey(t).join(' ') === nameKey(n).join(' ')); };
 function answer(R, text, DATA, PEOPLE, now) {
   if (R.step !== 'ask') return false; if (left(R, now) <= 0) return expire(R, DATA, PEOPLE, now);
   const P = bank(DATA, PEOPLE).all[R.qs[R.i]], t = String(text).trim().slice(0, 60); if (!clean(t)) return false;
-  const m = read(P, t); if (!m) return {no: t, real: real(clean(t)) || real(nameKey(t).join(' '))}; if (m.how === 'maybe') return {maybe: m.x.n};
-  return close(R, Object.assign({n: m.x.n, g: m.x.r}, m.how !== 'yes' ? {from: t} : null), DATA, PEOPLE);
+  const its = answers(P).find(x => clean(x.n) === clean(t)), m = its ? {x: its, how: 'yes'} : read(P, t); if (!m) return {no: t, real: real(clean(t)) || real(nameKey(t).join(' '))}; 
+  if (m.how !== 'yes' || (!P.x && !same(P, t, m.x.n))) { if (left(R, now) < ASK && R.ext !== R.i) { R.ext = R.i; R.at = now - (SECS - ASK) * 1000; } return {maybe: m.x.n}; }
+  return close(R, {n: m.x.n, g: m.x.r}, DATA, PEOPLE);
 }
 function expire(R, DATA, PEOPLE, now) { if (R.step !== 'ask' || left(R, now) > 0) return false; close(R, {n: '', g: 6, late: 1}, DATA, PEOPLE); return true; }
 const finish = R => { if (R.step !== 'shown' || R.ans.length < QS) return false; R.step = 'over'; return true; };
