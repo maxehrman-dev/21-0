@@ -1435,17 +1435,18 @@ const bkPage = (R, mid, foot, right) => `<div class="gz-top"><button class="gz-x
 // the run: every answer is its own run from the goal line, one yard a point. The camera sits behind the runner
 const BK_HUE = ['#eef4f0', '#ffd95a', '#5fe39c', '#6fa8ff', '#c08bff', '#7fe9ff'];
 const bkTime = y => y ? 750 + y * 25 : 520;      // how long a run takes, in ms
-const bkStage = (mode, a) => `<div class="bk-stage ${mode}" role="img" aria-label="${a ? `${a.y} yards. ${BK.GRADES[a.g][1]}` : 'A runner on a football field'}"><canvas data-mode="${mode}" data-y="${a ? a.y : 0}"></canvas>${a ? `<div class="bk-hud"><strong id="bkPts" class="num">${a.y}</strong><b id="bkCall" class="bk-call ${bkT(a)}">${BK.GRADES[a.g][1]}</b></div>` : ''}</div>`;
+const bkStage = (mode, a) => `<div class="bk-stage ${mode}" role="img" aria-label="${a ? `${a.y} yards. ${BK.GRADES[a.g][1]}` : 'A runner on a football field'}"><canvas data-mode="${mode}" data-y="${a ? a.y : 0}"></canvas>${a ? `<div class="bk-hud"><span class="bk-said">${esc(a.n)}</span><strong id="bkPts" class="num">${a.y}</strong><b id="bkCall" class="bk-call ${bkT(a)}">${BK.GRADES[a.g][1]}</b></div>` : ''}</div>`;
 let bkDraw = 0;
 function bkScene(onGate) {
   cancelAnimationFrame(bkDraw); const cv = $('#gz .bk-stage canvas'), c = cv && cv.getContext && cv.getContext('2d'); if (!c) return;
-  const {mode} = cv.dataset, goal = +cv.dataset.y, still = calm() || reducedMotion(), box = cv.parentNode.getBoundingClientRect(), W = box.width, H = box.height, k = Math.min(2, window.devicePixelRatio || 1); if (!W || !H) return;
-  cv.width = W * k; cv.height = H * k;
-  const run = mode === 'run', loop = mode === 'loop', T = bkTime(goal), F = H * 1.07, HY = H * .37, BACK = 9, SIDE = 15, G = BK.GRADES.slice(0, 6).map(g => g[0]), pts = $('#bkPts');
+  const {mode} = cv.dataset, goal = +cv.dataset.y, still = calm() || reducedMotion(), a0 = cv.getBoundingClientRect(); if (!a0.width || !a0.height) return;
+  // the run fills the screen, then shrinks into the page: the picture is measured again whenever its size changes
+  let W = 0, H = 0, k = 1, F = 0, F0 = 0, HY = 0; const size = () => { const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h || (w === W && h === H)) return; W = w; H = h; k = Math.min(2, window.devicePixelRatio || 1, Math.sqrt(2.4e6 / (w * h))); cv.width = W * k; cv.height = H * k; F0 = Math.min(H * 1.07, W * 1.75); HY = H * (F0 < H ? .42 : .37); }; size();
+  const run = mode === 'run', loop = mode === 'loop', T = bkTime(goal), BACK = 9, SIDE = 15, G = BK.GRADES.slice(0, 6).map(g => g[0]), pts = $('#bkPts');
   let seed = 11; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647, crowd = Array.from({length: 997}, () => [['#f3b52f', '#d8e6df', '#3fae78', '#8d9db5', '#e8d9b0', '#c2473c', '#45608a'][Math.floor(rnd() * 7)], rnd()]);
   // the men in the way, and the one who makes the tackle
-  const men = []; for (let d = 7, i = 0; d < (loop ? 100 : goal - 5); d += 8 + rnd() * 5, i++) men.push([d, i % 2 ? 1 : -1]); const hit = run && goal < 100;
-  const dodge = at => men.reduce((x, [d, s]) => x - s * 2.1 * Math.exp(-(((at - d) / 3) ** 2)), 0);
+  const men = []; for (let d = 7, i = 0; d < (loop ? 100 : goal - 5); d += 8 + rnd() * 5, i++) men.push([d, i % 2 ? 1 : -1, i % 3 === 2]); const hit = run && goal < 100;
+  const over = at => men.reduce((h, [d, , low]) => low ? Math.max(h, 2 * (1 - ((at - d) / 3.6) ** 2)) : h, 0), dodge = at => men.reduce((x, [d, s, low]) => low ? x : x - s * 2.1 * Math.exp(-(((at - d) / 3) ** 2)), 0);
   let cx = 0, cz = 0, near = 1; const P = (x, z, h = 0) => { const q = F / Math.max(near, z - cz); return [W / 2 + (x - cx) * q, HY + (4.2 - h) * q, q]; };
   const quad = (x1, x2, z1, z2, col) => { const a = P(x1, z1), b = P(x2, z1), d = P(x2, z2), e = P(x1, z2); c.fillStyle = col; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.fill(); };
   const bar = (a, b, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
@@ -1458,21 +1459,22 @@ function bkScene(onGate) {
     if (ball) { c.fillStyle = '#1b1203'; c.font = `800 ${u * 2.7}px sans-serif`; c.textAlign = 'center'; c.fillText('21', 0, -u * 5); }
     c.fillStyle = hat; c.beginPath(); c.arc(0, -u * 9.5, u * 1.65, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.75)'; c.fillRect(-u * .25, -u * 11.1, u * .5, u * 2.6);
     if (ball) { c.fillStyle = '#9c4f22'; c.strokeStyle = '#fff'; c.lineWidth = Math.max(1, u * .22); c.beginPath(); c.ellipse(u * (up ? 3.2 : 2.7), -u * (up ? 12 : 5.2), u * 1.25, u * .8, -.5, 0, 7); c.fill(); c.stroke(); } c.restore(); };
-  const t0 = performance.now(); let last = 0, passed = -1;
+  const t0 = performance.now(); let last = 0, passed = -1, kick = -1e6, bits = [];
   const frame = now => {
     if (!cv.isConnected) return; if (!still) bkDraw = requestAnimationFrame(frame);
-    const t = still ? 1e6 : now - t0, since = t - T, moving = loop || (run && since < 0); if (!still && now - last < (moving || (run && since < 1600) ? 12 : 60)) return; last = now;
+    const t = still ? 1e6 : now - t0, since = t - T, moving = loop || (run && since < 0); if (!still && now - last < (moving || (run && since < 1600) ? 12 : 60)) return; last = now; size();
+    F = F0 * (1 + .2 * Math.exp(-(now - kick) / 150));
     // where he is: a quick start, then flat out
     const p = Math.min(1, t / T), at = loop ? (still ? 24 : (t / 105) % 100) : run ? goal * (p < .15 ? p * p / .3 : p - .075) / .925 : 0, speed = moving ? Math.min(1, .35 + at / 70) : 0, rx = dodge(at);
     const td = run && goal === 100 && since >= 0, down = hit && since >= 0 ? Math.min(1, since / 260) : 0, jolt = hit && since > 0 && since < 380 ? (1 - since / 380) * H * .035 : td && since < 500 ? (1 - since / 500) * H * .02 : 0;
     let tier = -1; for (let i = 0; i < 6; i++) if (at >= G[i] - .01) tier = i; const hue = tier < 0 ? '#ffffff' : BK_HUE[tier];
-    if (run && !still) { if (pts) pts.textContent = Math.round(at); if (tier > passed) { passed = tier; if (onGate) onGate(tier); } }
+    if (run && !still) { if (pts) pts.textContent = Math.round(at); if (tier > passed) { passed = tier; kick = now; for (let i = 0; i < 26 + tier * 9; i++) bits.push([Math.random() * 6.28, .5 + Math.random(), now, hue, 2 + Math.random() * 5]); if (onGate) onGate(tier); } }
     const walk = td ? Math.min(5, since / 90) : 0, z = at + walk; cx = rx * .55; cz = z - BACK;
     c.setTransform(k, 0, 0, k, 0, 0); c.clearRect(0, 0, W, H); c.translate(W / 2 + Math.sin(t / 17) * jolt, H / 2 + Math.cos(t / 13) * jolt + (moving ? Math.abs(Math.sin(at * .75)) * H * .012 : 0)); c.rotate(-rx * .014); c.scale(1.04, 1.04); c.translate(-W / 2, -H / 2);
     let g = c.createLinearGradient(0, 0, 0, HY); g.addColorStop(0, '#070f2b'); g.addColorStop(1, '#25406e'); c.fillStyle = g; c.fillRect(-20, -20, W + 40, HY + 21); c.fillStyle = '#0d3b27'; c.fillRect(-20, HY, W + 40, H);
     for (const u of [.12, .36, .64, .88]) { const x = W * u, l = c.createRadialGradient(x, H * .06, 0, x, H * .06, H * .4); l.addColorStop(0, 'rgba(230,240,255,.55)'); l.addColorStop(.2, 'rgba(190,215,255,.16)'); l.addColorStop(1, 'rgba(190,215,255,0)'); c.fillStyle = l; c.fillRect(x - H * .4, 0, H * .8, H * .5); }
     // the stands: behind the end zone, then both sides, everybody on their feet when he goes by
-    const wild = td ? 1 : moving ? .45 + speed * .5 : run && since < 900 ? .6 : .12, fan = (i, x, zz, h) => { const [col, r] = crowd[((i % 997) + 997) % 997], [sx, sy, q] = P(x, zz, h + Math.max(0, Math.sin(t / 95 + r * 40)) * wild * .7); if (sx < -20 || sx > W + 20 || sy < -20) return; c.fillStyle = td && Math.sin(t / 60 + r * 90) > .93 ? '#fff' : col; const w = Math.max(1.3, q * .75); c.fillRect(sx - w / 2, sy - w, w, w * 1.15); };
+    const wild = td ? 1 : moving ? .45 + speed * .5 : run && since < 900 ? .6 : .12, fan = (i, x, zz, h) => { const [col, r] = crowd[((i % 997) + 997) % 997], [sx, sy, q] = P(x, zz, h + Math.max(0, Math.sin(t / 95 + r * 40)) * wild * .7); if (sx < -20 || sx > W + 20 || sy < -20) return; c.fillStyle = td && Math.sin(t / 60 + r * 90) > .93 ? '#fff' : col; const w = Math.max(1.3, q * .75); c.fillRect(sx - w / 2, sy - w * .5, w, w * 1.3); if (w > 3.5) { c.fillStyle = ['#8a5a3c', '#c98f68', '#e8bd98', '#5c3a26'][i & 3]; c.beginPath(); c.arc(sx, sy - w * .85, w * .36, 0, 7); c.fill(); if (r > .55 && wild > .3) { c.lineWidth = w * .2; c.strokeStyle = c.fillStyle; c.beginPath(); c.moveTo(sx - w * .4, sy - w * .3); c.lineTo(sx - w * .6, sy - w * 1.5); c.moveTo(sx + w * .4, sy - w * .3); c.lineTo(sx + w * .6, sy - w * 1.5); c.stroke(); } } };
     { const a = P(-SIDE - 18, 116, 0), b = P(SIDE + 18, 116, 13); c.fillStyle = '#101d38'; c.fillRect(a[0], b[1], b[0] - a[0], a[1] - b[1]); for (let q = 5; q >= 0; q--) for (let x = -32; x <= 32; x += 1.7) fan(Math.round(x * 13) + q * 71, x + (q % 2) * .8, 116 + q * .5, 2 + q * 1.8); }
     for (const s of [1, -1]) { near = 1.5; const a = P(s * (SIDE + 4), cz + 1.5, 0), b = P(s * (SIDE + 4), 116, 0), d = P(s * (SIDE + 18), 116, 14), e = P(s * (SIDE + 18), cz + 1.5, 14); c.fillStyle = '#101d38'; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.lineTo(d[0], d[1]); c.lineTo(e[0], e[1]); c.fill();
       for (let i = Math.floor(Math.min(116, cz + 75) / 1.8); i * 1.8 > cz + 5; i--) for (let q = 5; q >= 0; q--) fan(i * 7 + q * 131 + s * 50, s * (SIDE + 5 + q * 2.2), i * 1.8 + (q % 2) * .8, 1.5 + q * 2); }
@@ -1481,7 +1483,7 @@ function bkScene(onGate) {
     for (const s of [1, -1]) quad(s * SIDE, s * (SIDE + .7), cz + 1, 110, '#f4f8f4');
     for (let y = Math.max(0, Math.ceil((cz + 1) / 5) * 5); y <= 100; y += 5) { quad(-SIDE, SIDE, y - .14, y + .14, 'rgba(255,255,255,.85)'); if (y % 10 === 0 && y && y < 100 && y - cz > 3) for (const x of [-8, 8]) { const [sx, sy, q] = P(x, y + 1); c.save(); c.translate(sx, sy); c.scale(1, .5); c.fillStyle = 'rgba(255,255,255,.85)'; c.textAlign = 'center'; c.font = `800 ${q * 3.4}px sans-serif`; c.fillText(y > 50 ? 100 - y : y, 0, 0); c.restore(); } }
     for (let y = Math.max(0, Math.ceil(cz + 2)); y < Math.min(100, cz + 40); y++) for (const x of [-3, 3]) quad(x - .35, x + .35, y - .05, y + .05, 'rgba(255,255,255,.55)');
-    if (102 - cz > 3) { const [sx, sy, q] = P(0, 102); c.save(); c.translate(sx, sy); c.scale(1, .5); c.fillStyle = '#1b1203'; c.textAlign = 'center'; c.font = `900 ${q * 8}px sans-serif`; c.fillText('21-0', 0, 0); c.restore(); }
+    if (102 - cz > 15) { const [sx, sy, q] = P(0, 101.5); c.save(); c.translate(sx, sy); c.scale(1, (sy - P(0, 108.5)[1]) / (q * 5.8)); c.fillStyle = '#1b1203'; c.textAlign = 'center'; c.font = `900 ${q * 8}px sans-serif`; c.fillText('21-0', 0, 0); c.restore(); }
     { const a = P(0, 110, 0), b = P(0, 110, 3.3), w = Math.max(1.5, b[2] * .28); bar(a, b, w, '#ffd34d'); bar(P(-3, 110, 3.3), P(3, 110, 3.3), w, '#ffd34d'); for (const x of [-3, 3]) bar(P(x, 110, 3.3), P(x, 110, 11), w, '#ffd34d'); }
     // a gate for every rarity, far to near, with the men between them
     const things = G.map((y, i) => [y, 1, i]).concat(men.map((m, i) => [m[0], 2, i]), [[z, 3, 0]], hit ? [[goal + .4, 4, 0]] : []).sort((a, b) => b[0] - a[0]);
@@ -1489,15 +1491,20 @@ function bkScene(onGate) {
       const far = y - cz; if (far < 2.2) continue;
       if (kind === 1 && (run || loop) && far < 62) {
         const on = at >= y - .01, a = P(-5.6, y, 0), b = P(-5.6, y, 5.4), d = P(5.6, y, 5.4), e = P(5.6, y, 0), q = a[2]; c.globalAlpha = Math.min(1, (62 - far) / 14) * (on ? 1 : .8); c.shadowColor = BK_HUE[i]; c.shadowBlur = on ? 14 : 5; bar(a, b, q * .3, BK_HUE[i]); bar(d, e, q * .3, BK_HUE[i]); bar(b, d, q * .3, BK_HUE[i]); c.shadowBlur = 0;
-        c.globalAlpha *= Math.max(0, Math.min(1, (far - 11) / 8)); if (c.globalAlpha < .02) c.globalAlpha = 0;      // the name goes as he gets there: the big one says it
+        c.globalAlpha *= i > tier + 1 ? 0 : Math.max(0, Math.min(1, (far - 11) / 8)); if (c.globalAlpha < .02) c.globalAlpha = 0;      // the name goes as he gets there: the big one says it
         c.fillStyle = BK_HUE[i]; c.fillRect(b[0], b[1] - q * .2, d[0] - b[0], q * 1.75); c.fillStyle = '#07130f'; c.textAlign = 'center'; c.font = `900 ${q * 1.45}px sans-serif`; c.fillText(BK.GRADES[i][1].toUpperCase(), (b[0] + d[0]) / 2, b[1] + q * 1.2, (d[0] - b[0]) * .94); c.globalAlpha = 1; quad(-SIDE, SIDE, y - .3, y + .3, BK_HUE[i]);
-      } else if (kind === 2) { const s = men[i][1], gap = y - z, dive = Math.max(0, Math.min(1, (4 - gap) / 4)); if (gap < 45) man(s * (1 + Math.max(0, Math.min(6, gap * .35))), y, '#b3352b', '#7d1f18', now / 60 + i, -s * dive * 1.35, dive > .3, false); }
-      else if (kind === 3) man(rx, z, '#f3b52f', '#fff3cf', moving || (td && walk < 5) ? at * 1.5 : .6, down * 1.4 + (moving ? -rx * .05 : 0), td, true, td && !still ? Math.abs(Math.sin(since / 170)) * .8 : 0);
+      } else if (kind === 2) { const s = men[i][1], gap = y - z, dive = Math.max(0, Math.min(1, (4 - gap) / 4)); if (men[i][2]) { if (gap < 45) man(s * Math.min(5, Math.max(.3, gap * .2)), y, '#b3352b', '#7d1f18', now / 60 + i, -s * Math.max(0, Math.min(1, (9 - gap) / 5)) * 1.5, gap < 8, false); } else if (gap < 45) man(s * (1 + Math.max(0, Math.min(6, gap * .35))), y, '#b3352b', '#7d1f18', now / 60 + i, -s * dive * 1.35, dive > .3, false); }
+      else if (kind === 3) man(rx, z, '#f3b52f', '#fff3cf', moving || (td && walk < 5) ? at * 1.5 : .6, down * 1.4 + (moving ? -rx * .05 : 0), td, true, td && !still ? Math.abs(Math.sin(since / 170)) * .8 : moving ? over(at) : 0);
       else if (kind === 4) { const gap = still || since >= 0 ? 0 : (T - t) / 90; if (gap < 12) man(rx + 1.6 + gap * .5, goal + .4 + gap, '#b3352b', '#7d1f18', now / 60, -down * 1.2 - .1, true, false); }
     }
     // speed, and the colour of the gate he has just gone through
     if (moving && speed > .55) { c.strokeStyle = 'rgba(255,255,255,.35)'; for (let i = 0; i < 16 * speed; i++) { const an = Math.random() * 6.28, r1 = W * (.42 + Math.random() * .2), r2 = r1 + W * .2 * speed; c.lineWidth = 1 + Math.random() * 2; c.beginPath(); c.moveTo(W / 2 + Math.cos(an) * r1, HY + Math.sin(an) * r1); c.lineTo(W / 2 + Math.cos(an) * r2, HY + Math.sin(an) * r2); c.stroke(); } }
     if (run && tier >= 0) { g = c.createRadialGradient(W / 2, H * .5, H * .35, W / 2, H * .5, Math.max(W, H) * .75); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, hue); c.globalAlpha = tier < 2 ? .16 : .42; c.fillStyle = g; c.fillRect(-20, -20, W + 40, H + 40); c.globalAlpha = 1; }
+    // the gate breaks into pieces as he goes through it
+    bits = bits.filter(b => now - b[2] < 620); for (const [an, v, t1, col, sz] of bits) { const q = (now - t1) / 620, d = q * v * Math.max(W, H) * .75; c.globalAlpha = 1 - q; c.fillStyle = col; c.save(); c.translate(W / 2 + Math.cos(an) * d, HY + H * .12 + Math.sin(an) * d + q * q * H * .15); c.rotate(an + q * 9); const z1 = sz * (1 + q * 2.5); c.fillRect(-z1, -z1 / 2, z1 * 2, z1); c.restore(); } c.globalAlpha = 1;
+    { const q = (now - kick) / 420; if (q < 1 && passed >= 0) { c.globalAlpha = 1 - q; c.strokeStyle = BK_HUE[passed]; c.lineWidth = 10 * (1 - q) + 1; c.beginPath(); c.arc(W / 2, HY + H * .12, q * Math.max(W, H) * .7, 0, 7); c.stroke(); c.globalAlpha = 1; } }
+    // fireworks over the stadium when he goes all the way
+    if (td && !still && since < 5200) for (let j = 0; j < 9; j++) { const q = (since - j * 420) / 1100; if (q < 0 || q > 1) continue; const x = W * (.12 + crowd[j * 31][1] * .76), y = H * (.08 + crowd[j * 47][1] * .26), d = Math.sqrt(q) * Math.min(W, H) * .24; c.globalAlpha = 1 - q; c.fillStyle = ['#7fe9ff', '#ffd95a', '#ff8f86', '#c99bff', '#5fe39c'][j % 5]; for (let i = 0; i < 30; i++) { const an = i * .2094 + j; for (const m of [1, .62]) { c.beginPath(); c.arc(x + Math.cos(an) * d * m, y + Math.sin(an) * d * m + q * q * 40, 2.6 * (1 - q * .6), 0, 7); c.fill(); } } c.globalAlpha = 1; }
     if (hit && since >= 0 && since < 600 && !still) { const [sx, sy, q] = P(rx, z); c.fillStyle = `rgba(225,235,220,${.5 * (1 - since / 600)})`; for (let i = 0; i < 9; i++) { c.beginPath(); c.arc(sx + (i - 4) * q * .5 * (1 + since / 300), sy - (i % 3) * q * .3 - since / 30, q * (.3 + since / 900), 0, 7); c.fill(); } }
     if (run && !still && since >= 0 && since < 170) { c.fillStyle = `rgba(255,255,255,${(goal === 100 ? .8 : .3) * (1 - since / 170)})`; c.fillRect(-20, -20, W + 40, H + 40); }
   };
@@ -1564,14 +1571,20 @@ function bkAct(k) {
 // the reveal: he runs, a note higher at every gate, and the rest of the page waits until he is down or in
 function bkReveal(R) {
   const n = R.ans.length, a = R.ans[n - 1], el = $('#gz'), wait = calm() || reducedMotion() || !el ? 0 : bkTime(a.y), here = () => GZ.R === R && GZ.view === 'run' && R.ans.length === n && R.step === 'shown', call = $('#bkCall'), sum = $('#bkSum');
+  const st = $('#gz .bk-stage'), sound = () => { if (!a.y) { sfx('loss'); buzz(60); } else if (a.y === 100) { sfx('td'); if (!calm()) confetti(); buzz([60, 40, 60, 40, 120]); } else { sfx('stamp'); if (a.y === 85) { sfx('big'); buzz([40, 30, 60]); } else if (a.y === 60) { sfx('medal', BK.hot(R)); buzz(40); } else buzz(30); } };
   if (wait) { el.classList.add('running'); if (sum) sum.textContent = BK.points(R) - a.y; if (call) call.textContent = ''; }
-  bkScene(i => { if (!wait || !here()) return; if (call) { call.textContent = BK.GRADES[i][1]; call.className = `bk-call t${5 - i} go${i % 2}`; } sfx('win', i * 2); buzz(12); });
-  setTimeout(() => {
-    if (el) el.classList.remove('running'); if (!here()) return; const p = $('#bkPts'), c = $('#gz .bk-card');
-    if (p) p.textContent = a.y; if (call) { call.textContent = BK.GRADES[a.g][1]; call.className = `bk-call ${bkT(a)} land`; } if (c) c.classList.add('hit'); if (sum && wait && a.y) countUp(sum, BK.points(R) - a.y, BK.points(R), 500, v => String(v));
-    if (!a.y) { sfx('loss'); buzz(60); } else if (a.y === 100) { sfx('td'); if (!calm()) { party(200); confetti(); setTimeout(() => { if (here()) confetti(); }, 700); } buzz([60, 40, 60, 40, 120]); }
-    else if (a.y === 85) { sfx('big'); if (!calm()) party(90); buzz([40, 30, 60]); } else if (a.y === 60) { sfx('medal', BK.hot(R)); if (!calm()) party(35); buzz(40); } else buzz(30);
-  }, wait);
+  let landed = false, shut = false;
+  bkScene(i => { if (!wait || landed || !here()) return; if (call) { call.textContent = BK.GRADES[i][1]; call.className = `bk-call t${5 - i} go${i % 2}`; } sfx('win', i * 2); buzz(12); });
+  // down, or in: the name is stamped on the whole screen, then the picture shrinks into the page with the answers under it
+  const land = () => { if (landed) return; landed = true; if (!here()) return; const p = $('#bkPts'); if (p) p.textContent = a.y; if (call) { call.textContent = BK.GRADES[a.g][1]; call.className = `bk-call ${bkT(a)} land`; } sound(); };
+  const done = () => {
+    if (shut) return; shut = true; land(); if (st) st.onclick = null; if (!wait || !el.classList.contains('running')) return; const from = st.getBoundingClientRect(); el.classList.remove('running'); if (!here()) return;
+    const to = st.getBoundingClientRect(), c = $('#gz .bk-card'); if (st.animate && to.width) st.animate([{transformOrigin: '0 0', transform: `translate(${from.left - to.left}px, ${from.top - to.top}px) scale(${from.width / to.width}, ${from.height / to.height})`}, {transformOrigin: '0 0', transform: 'none'}], {duration: 380, easing: 'cubic-bezier(.3,1.25,.5,1)'});
+    if (c) c.classList.add('hit'); if (sum && a.y) countUp(sum, BK.points(R) - a.y, BK.points(R), 500, v => String(v));
+  };
+  if (!wait) { done(); return; }
+  if (st) st.onclick = done;      // a tap skips ahead
+  setTimeout(land, wait); setTimeout(done, wait + (a.y === 100 ? 1900 : a.y ? 850 : 600));
 }
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target && e.target.id === 'bkIn') { e.preventDefault(); bkAct('say'); } });
 // the question clock. It runs on the real time, so closing the page does not stop it
