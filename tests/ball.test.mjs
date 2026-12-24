@@ -10,9 +10,9 @@ const day = i => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10)
 const Q = s => { const p = all.find(p => p.q.includes(s)); assert.ok(p, s); return p; }, says = (s, t) => (BK.find(Q(s), t) || {}).n || null;
 
 test('every prompt has plenty of answers, the rarest worth the most, and no answer stands twice', () => {
-  assert.ok(Object.values(B.decks).flat().length > 160);
+  assert.ok(Object.values(B.decks).flat().length > 140); assert.ok(!all.some(p => /^an? (NFL team|college|US state)|mascot|^a city/.test(p.q) && !/bowl game/.test(p.q)), 'no plain lists of teams, colleges or places');
   for (const p of all) {
-    const L = BK.answers(p); assert.ok(L.length >= 8, p.q); assert.ok(new Set(L.map(x => x.r)).size >= 4, p.q); assert.ok(L.some(x => x.r === 0), p.q); assert.ok(L.some(x => x.r > 3), p.q);
+    const L = BK.answers(p); assert.ok(L.length >= 8, p.q); assert.ok(new Set(L.map(x => x.r)).size >= 4, p.q); assert.ok(L.some(x => x.r === 0), p.q); assert.ok(L.some(x => x.r === 5), `${p.q}: something is worth 100`);
     if (!p.u && p.k === 'thing') for (let r = 0; r < 6; r++) assert.ok(L.some(x => x.r === r), `${p.q}: grade ${r}`);
     assert.equal(new Set(L.map(x => x.keys[0])).size, L.length, p.q); assert.ok(L.every(x => x.n && x.keys[0] && x.r < 6), p.q);
     for (const x of L.filter((_, i) => i % 9 === 0)) assert.equal(BK.find(p, x.n), x, `${p.q}: ${x.n}`);
@@ -20,28 +20,28 @@ test('every prompt has plenty of answers, the rarest worth the most, and no answ
 });
 
 test('where something is counted, a rarer answer is never worth less, and the count is shown', () => {
-  const F = all.filter(p => p.u); assert.ok(F.length > 60);
+  const F = all.filter(p => p.u); assert.ok(F.length > 45);
   for (const p of F) { const L = BK.answers(p); for (let i = 1; i < L.length; i++) { assert.ok((p.N[L[i].n] ?? 1) <= (p.N[L[i - 1].n] ?? 1), p.q); assert.ok(L[i].r >= L[i - 1].r, `${p.q}: ${L[i].n}`); if (p.N[L[i].n] === p.N[L[i - 1].n]) assert.equal(L[i].r, L[i - 1].r, `${p.q}: the same count, the same points`); } assert.match(BK.why(p.q, L[0].n), /\d/); }
   assert.equal(BK.answers(Q('hosted an NFL game')).length > 170, true); const s = 'a stadium that has hosted an NFL game'; assert.equal(BK.why(s, 'Santiago Bernabéu'), '2 games played there'); assert.match(BK.why('a penalty in the NFL', 'Clipping'), /^called \d+ times? since/); assert.equal(BK.why('a football play', 'Screen'), '');
 });
 
-test('every day has seven different prompts, and none comes back for a week', () => {
+test('every day has seven different prompts, and none comes back within five days', () => {
   const last = {};
   for (let i = 0; i < 400; i++) {
     const L = BK.forDay(day(i), D, P).qs; assert.equal(new Set(L).size, 7);
-    for (const [d, n] of [['list', 2], ['team', 1], ['school', 1], ['count', 1], ['men', 1]]) assert.equal(L.filter(q => B.decks[d].includes(q)).length, n, d);
-    for (const q of L) { assert.ok(last[q] == null || i - last[q] >= 7, `${q}: ${i - last[q]} days`); last[q] = i; }
+    for (const [d, n] of [['list', 3], ['number', 1], ['did', 1], ['men', 1]]) assert.equal(L.filter(q => B.decks[d].includes(q)).length, n, d);
+    for (const q of L) { assert.ok(last[q] == null || i - last[q] >= 5, `${q}: ${i - last[q]} days`); last[q] = i; }
   }
   assert.deepEqual(BK.forDay(day(20), D, P), BK.forDay(day(20), D, P));
 });
 
 test('answers count however they are typed', () => {
-  for (const [q, t, n] of [['named after an animal', 'the eagles', 'Eagles'], ['named after an animal', 'Philadelphia Eagles', 'Eagles'], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
-    ['went to Michigan', 'brady', 'Tom Brady'], ['went to Michigan', 'tom bradey', 'Tom Brady'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['hosted an NFL game', 'stub hub', 'StubHub Center'], ['hosted an NFL game', 'azteca', 'Estadio Azteca'], ['hosted an NFL game', 'jerry world', 'AT&T Stadium'], ['hosted an NFL game', 'rfk', 'RFK Stadium'], ['hosted an NFL game', 'the astrodome', 'Astrodome'], ['hosted an NFL game', 'connie mack stadium', 'Shibe Park'], ['hosted an NFL game', 'triangle park', 'Triangle Park'], ['hosted an NFL game', 'croke park', 'Croke Park'], ['hosted an NFL game', 'tiger stadium', 'Tiger Stadium'], ['hosted an NFL game', 'lsu', 'Tiger Stadium in Baton Rouge'], ['score of an NFL game', '17-20', '20-17'], ['score of an NFL game', '24 to 21', '24-21'], ['a first-round pick since', 'bama', 'Alabama'], ['started for the Browns', 'manziel', 'Johnny Manziel'], ['halftime', 'beyonce', 'Beyoncé'], ['halftime', 'the weekend', 'The Weeknd'],
+  for (const [q, t, n] of [['won by', '3', '3'], ['won by', 'by 7 points', '7'], ['made NFL field goal', '52 yards', '52'], ['caught a touchdown', 'jamarr chase', "Ja'Marr Chase"], ['video game', 'tecmo bowl', 'Tecmo Bowl'], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
+    ['went to Michigan', 'brady', 'Tom Brady'], ['went to Michigan', 'tom bradey', 'Tom Brady'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['hosted an NFL game', 'stub hub', 'StubHub Center'], ['hosted an NFL game', 'azteca', 'Estadio Azteca'], ['hosted an NFL game', 'jerry world', 'AT&T Stadium'], ['hosted an NFL game', 'rfk', 'RFK Stadium'], ['hosted an NFL game', 'the astrodome', 'Astrodome'], ['hosted an NFL game', 'connie mack stadium', 'Shibe Park'], ['hosted an NFL game', 'triangle park', 'Triangle Park'], ['hosted an NFL game', 'croke park', 'Croke Park'], ['hosted an NFL game', 'tiger stadium', 'Tiger Stadium'], ['hosted an NFL game', 'lsu', 'Tiger Stadium in Baton Rouge'], ['score of an NFL game', '17-20', '20-17'], ['score of an NFL game', '24 to 21', '24-21'], ['started for the Browns', 'manziel', 'Johnny Manziel'], ['halftime', 'beyonce', 'Beyoncé'], ['halftime', 'the weekend', 'The Weeknd'],
     ['a position', 'QB', 'Quarterback'], ['a football play', 'statue of liberty play', 'Statue of Liberty'], ['Ole Miss', 'dk metcalf', 'DK Metcalf'], ['Ole Miss', 'aj brown', 'A.J. Brown'], ['to Notre Dame', 'Joe Montana', 'Joe Montana']]) assert.equal(says(q, t), n, `${q}: ${t}`);
   const how = (q, t) => (BK.read(Q(q), t) || {}).how || null;
-  for (const [q, t, h] of [['a position', 'quaterback', 'fixed'], ['a position', 'tite end', 'fixed'], ['Super Bowl MVP', 'patrik mahomez', 'fixed'], ['Super Bowl MVP', 'jalin herts', 'fixed'], ['a penalty', 'grabbing the facemask', 'close'], ['a penalty', 'touchdown', null], ['named after an animal', 'bills', null], ['a position', 'goalie', null], ['score of an NFL game', '1-0', null], ['score of an NFL game', '20-1', null]]) assert.equal(how(q, t), h, `${q}: ${t}`);
-  for (const [q, t] of [['named after an animal', 'cowboys'], ['went to Michigan', 'Peyton Manning'], ['a penalty', ''], ['a penalty', '<b>x'], ['no NFL team', 'texas'], ['a position', 'x']]) assert.equal(says(q, t), null, `${q}: ${t}`);
+  for (const [q, t, h] of [['a position', 'quaterback', 'fixed'], ['a position', 'tite end', 'fixed'], ['Super Bowl MVP', 'patrik mahomez', 'fixed'], ['Super Bowl MVP', 'jalin herts', 'fixed'], ['a penalty', 'grabbing the facemask', 'close'], ['a penalty', 'touchdown', null], ['a position', 'goalie', null], ['score of an NFL game', '1-0', null], ['score of an NFL game', '20-1', null]]) assert.equal(how(q, t), h, `${q}: ${t}`);
+  for (const [q, t] of [['went to Michigan', 'Peyton Manning'], ['a penalty', ''], ['a penalty', '<b>x'], ['won by', '99'], ['a stadium', 'michigan stadium'], ['a position', 'x']]) assert.equal(says(q, t), null, `${q}: ${t}`);
 });
 
 test('what everyone says is worth little, what nobody says is worth 100', () => {
@@ -58,8 +58,8 @@ test('a wrong answer costs nothing but time, the first right one is locked in, a
   BK.start(R, 10000); R = JSON.parse(JSON.stringify(R)); assert.ok(BK.ok(R, D, P)); assert.equal(BK.expire(R, D, P, 34000), false); assert.equal(Math.ceil(BK.left(R, 34500)), 1);
   BK.answer(R, list(1)[0].n, D, P, 36000); assert.equal(R.ans[1].y, 0); assert.equal(R.ans[1].late, 1);
   while (R.ans.length < 7) { BK.start(R, 0); BK.expire(R, D, P, 26000); } assert.equal(BK.start(R, 0), false); assert.ok(BK.finish(R)); assert.equal(BK.finish(R), false);
-  const r = BK.result(R); assert.deepEqual([r.score, r.rec, r.grid, r.pts.length, r.label], [100, '1/7', '5666666', 7, 'Drove to your 13']); assert.equal(BK.emoji(r.grid), '💎⬛⬛⬛⬛⬛⬛');
-  const W = BK.forDay(day(6), D, P); W.qs[0] = 'an NFL team in the AFC'; BK.start(W, 0); assert.deepEqual(BK.answer(W, 'Cowboys', D, P, 1), { no: 'Cowboys', real: true });
+  const r = BK.result(R); assert.deepEqual([r.score, r.rec, r.grid, r.pts.length, r.label], [100, '1/7', '5666666', 7, 'Common day']); assert.equal(BK.emoji(r.grid), '💎⬛⬛⬛⬛⬛⬛');
+  const W = BK.forDay(day(6), D, P); W.qs[0] = 'a football play'; BK.start(W, 0); assert.deepEqual(BK.answer(W, 'Tom Brady', D, P, 1), { no: 'Tom Brady', real: true });
 });
 
 test('something close is asked about, and nothing is locked until you say yes', () => {
@@ -67,16 +67,14 @@ test('something close is asked about, and nothing is locked until you say yes', 
   assert.equal(BK.answer(R, m.maybe, D, P, 2), true); assert.ok(R.ans[0].y > 0);
 });
 
-test('a touchdown takes nearly everything', () => {
+test('the day is named by its score', () => {
   const end = pts => BK.result({ qs: Array(7).fill('x'), ans: pts.map(y => ({ n: 'x', y, g: BK.GRADES.findIndex(g => g[0] === y) })) }).label;
-  assert.equal(end([85, 85, 85, 85, 85, 85, 85]), 'Drove to their 21'); assert.equal(end([100, 85, 85, 85, 85, 85, 85]), 'Touchdown'); assert.equal(end([100, 100, 85, 85, 85, 85, 60]), 'Touchdown'); assert.equal(end([100, 85, 85, 85, 85, 85, 60]), 'Drove to their 22');
-  assert.equal(end([60, 60, 60, 30, 30, 30, 30]), 'Drove to your 40'); assert.equal(end([0, 0, 0, 0, 0, 0, 0]), 'Went nowhere');
+  assert.equal(end([100, 85, 85, 85, 85, 85, 85]), 'Legendary day'); assert.equal(end([85, 85, 85, 85, 85, 85, 85]), 'Epic day'); assert.equal(end([60, 60, 60, 60, 30, 30, 30]), 'Rare day'); assert.equal(end([30, 30, 30, 30, 30, 15, 10]), 'Uncommon day'); assert.equal(end([10, 0, 0, 0, 0, 0, 0]), 'Common day'); assert.equal(end([0, 0, 0, 0, 0, 0, 0]), 'Blank day');
 });
 
 test('the shout after an answer is true, and quiet when there is nothing to shout', () => {
   const R = (...pts) => ({ ans: pts.map(y => ({ y })) });
-  for (const [p, h] of [[[10], ''], [[60, 0], ''], [[60], ''], [[60, 60], '2 in a row. Heating up!'], [[60, 60, 60], '3 in a row. On fire!'], [[0, 85], 'Bounced right back!'], [[100], 'As rare as it gets!'], [[85, 85, 85, 30, 100], 'As rare as it gets!'], [[85, 85, 85, 85, 30, 15], 'Across midfield!'], [[85, 85, 85, 85, 85, 85, 100], 'Touchdown!']]) assert.equal(BK.hype(R(...p)), h, p.join());
-  assert.ok(BK.forTD(R(85, 85, 85, 85, 85, 85))); assert.ok(!BK.forTD(R(85, 85, 85, 85, 85, 60))); assert.ok(!BK.forTD(R(85, 85)));
+  for (const [p, h] of [[[10], ''], [[60, 0], ''], [[60], ''], [[60, 60], '2 in a row. Heating up!'], [[60, 60, 60], '3 in a row. On fire!'], [[0, 85], 'Bounced right back!'], [[100], 'As rare as it gets!'], [[85, 85, 85, 30, 100], 'As rare as it gets!'], [[85, 85, 85, 85, 30, 15], '']]) assert.equal(BK.hype(R(...p)), h, p.join());
 });
 
 test('a friend link carries the score and nothing else', () => {

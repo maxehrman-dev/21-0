@@ -1,12 +1,12 @@
 """Adds the counted prompts to people.json: every answer comes with the number that decides how rare it is.
-Data: nflverse games.csv, draft_picks.csv and play_by_play_YEAR.csv.gz (CC BY 4.0). Run after people.py:
-python3 tools/facts.py games.csv draft_picks.csv play_by_play_*.csv.gz"""
+Data: nflverse games.csv, players.csv and play_by_play_YEAR.csv.gz (CC BY 4.0). Run after people.py:
+python3 tools/facts.py games.csv players.csv play_by_play_*.csv.gz"""
 import csv, gzip, json, os, re, sys
 from collections import Counter, defaultdict
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); OUT = os.path.join(root, 'people.json')
 TEAMS = json.load(open(os.path.join(root, 'data.json'), encoding='utf8'))['teams']
 ALL = [g for g in csv.DictReader(open(sys.argv[1], encoding='utf8')) if g['home_score'] not in ('', 'NA')]
-D = list(csv.DictReader(open(sys.argv[2], encoding='utf8'))); PBP = sys.argv[3:]
+MAN = {p['gsis_id']: p for p in csv.DictReader(open(sys.argv[2], encoding='utf8'))}; PBP = sys.argv[3:]
 years = sorted(re.search(r'(\d{4})', os.path.basename(p)).group(1) for p in PBP)
 MOVED = {'OAK': 'LV', 'SD': 'LAC', 'STL': 'LA', 'GNB': 'GB', 'KAN': 'KC', 'NWE': 'NE', 'NOR': 'NO', 'SFO': 'SF', 'TAM': 'TB', 'SDG': 'LAC', 'RAM': 'LA', 'LAR': 'LA', 'RAI': 'LV', 'LVR': 'LV', 'PHO': 'ARI'}
 T = lambda t: MOVED.get(t, t)
@@ -15,36 +15,11 @@ for g in ALL:
     g['h'], g['a'], g['hs'], g['as'], g['y'] = T(g['home_team']), T(g['away_team']), int(g['home_score']), int(g['away_score']), int(g['season'])
     g['prime'] = g['gametime'] >= '19:00'; g['win'] = g['h'] if g['hs'] > g['as'] else g['a'] if g['as'] > g['hs'] else None; g['lose'] = g['a'] if g['win'] == g['h'] else g['h'] if g['win'] else None
 FACTS, STARTS = [], []
-# rows: [name, count, other ways to say it...], most common first; u says what was counted
-def put(q, u, rows, where=FACTS, **more):
-    rows = [r for r in rows if r]; assert len(rows) >= 8, (q, len(rows)); where.append(dict(q=q, u=u, a=rows, **more))
+# rows: [name, count, other ways to say it...], most common first; u says what was counted, d is the deck
+def put(d, q, u, rows, where=FACTS, **more):
+    rows = [r for r in rows if r]; assert len(rows) >= 8, (q, len(rows)); where.append(dict(d=d, q=q, u=u, a=rows, **more))
 
-# ---- teams: by how often the whole country sees them ----
-prime = Counter(); [prime.update([g['h'], g['a']]) for g in ALL if g['y'] >= 2015 and g['prime'] and g['game_type'] == 'REG']
 POST = [g for g in ALL if g['game_type'] != 'REG']; SB = [g for g in POST if g['game_type'] == 'SB']
-wins = Counter(g['win'] for g in ALL if g['win']); won = lambda c: {t: wins[t] for t in c}; WU = '# win~ since 1999'
-# teams go by how often the whole country sees them, or by how much they win: few teams tie on either
-def team(q, c, u='# prime-time game~ since 2015'):
-    c = c if isinstance(c, dict) else {t: prime[t] for t in c}; put('an NFL team ' + q, u, [[TEAMS[t]['nick'], c[t]] for t in sorted(c, key=lambda t: (-c[t], -prime[t]))])
-TITLES = dict(PIT=6, NE=6, SF=5, DAL=5, GB=4, NYG=4, KC=4, LV=3, WAS=3, DEN=3, BAL=2, TB=2, MIA=2, IND=2, LA=2, PHI=2, SEA=2, CHI=1, NO=1, NYJ=1)
-assert sum(TITLES.values()) == SB[-1]['y'] - 1965, 'a new champion: add it to TITLES'
-team('named after an animal', 'PHI CHI DET MIA BAL ATL CAR DEN CIN IND SEA ARI JAX LA'.split())
-team('named after a kind of person', 'DAL NE MIN LV KC NO NYG TB GB PIT SF HOU WAS TEN BUF'.split())
-team('that plays home games under a roof', 'DAL NO DET MIN ATL LV IND HOU LA LAC ARI'.split())
-team('that used to play in another city', 'LV LA LAC IND TEN ARI WAS KC BAL CHI DET'.split())
-team('that has won a Super Bowl', won(TITLES), WU); team('that has never won a Super Bowl', won(t for t in TEAMS if t not in TITLES), WU)
-team('in the AFC', {t: wins[t] for t in TEAMS if TEAMS[t]['conf'] == 'AFC'}, '# win~ since 1999'); team('in the NFC', [t for t in TEAMS if TEAMS[t]['conf'] == 'NFC'])
-team('that has played in a Super Bowl since 2000', Counter(t for g in SB if g['y'] >= 2000 for t in (g['h'], g['a'])).keys())
-team('that has lost a Super Bowl since 2000', won({g['lose'] for g in SB if g['y'] >= 2000}), WU)
-team('that has had the first pick in the draft since 2000', Counter(T(d['team']) for d in D if d['pick'] == '1' and int(d['season']) >= 2000).keys())
-P25 = {t for g in POST if g['y'] == 2025 for t in (g['h'], g['a'])}
-team('that made the playoffs in the 2025 season', P25)
-qb = lambda g, n: g['h'] if g['home_qb_name'] == n else g['a'] if g['away_qb_name'] == n else None
-team('Tom Brady has beaten in the playoffs', Counter(g['lose'] for g in POST if qb(g, 'Tom Brady') and g['win'] == qb(g, 'Tom Brady')).keys())
-team('that has beaten Patrick Mahomes', won({g['win'] for g in ALL if qb(g, 'Patrick Mahomes') and g['lose'] == qb(g, 'Patrick Mahomes')}), WU)
-rec = defaultdict(Counter); [rec[(t, g['y'])].update(['W' if g['win'] == t else 'L' if g['win'] else 'T']) for g in ALL if g['game_type'] == 'REG' for t in (g['h'], g['a'])]
-team('that has won 14 or more games in a regular season since 1999', {t for (t, y), c in rec.items() if c['W'] >= 14})
-team('that has lost 14 or more games in a season since 1999', won({t for (t, y), c in rec.items() if c['L'] >= 14}), WU)
 
 # ---- penalties: by how often they are called ----
 PEN = {'False Start': 'False start', 'Offensive Holding': 'Holding=Offensive holding', 'Defensive Holding': 'Defensive holding', 'Defensive Pass Interference': 'Pass interference=Defensive pass interference=DPI=PI', 'Offensive Pass Interference': 'Offensive pass interference=OPI=Pass interference on the offense',
@@ -55,22 +30,36 @@ PEN = {'False Start': 'False start', 'Offensive Holding': 'Holding=Offensive hol
  'Tripping': 'Tripping', 'Fair Catch Interference': 'Fair catch interference', 'Kick Catch Interference': 'Kick catch interference', 'Illegal Forward Pass': 'Illegal forward pass', 'Chop Block': 'Chop block', 'Roughing the Kicker': 'Roughing the kicker=Roughing the punter', 'Running Into the Kicker': 'Running into the kicker=Running into the punter', 'Ineligible Downfield Kick': 'Ineligible man downfield on a kick',
  'Illegal Touch Kick': 'Illegal touching of a kick', 'Illegal Touch Pass': 'Illegal touching=Illegal touch', 'Leverage': 'Leverage', 'Lowering the Head to Make Forcible Contact': 'Lowering the head=Lowering the helmet=Use of helmet=Leading with the helmet', 'Illegal Substitution': 'Illegal substitution', 'Illegal Bat': 'Illegal bat=Illegal batting=Batting', 'Illegal Double-Team Block': 'Illegal double-team block',
  'Illegal Crackback': 'Crackback block=Illegal crackback', 'Hip Drop Tackle': 'Hip-drop tackle=Hip drop', 'Leaping': 'Leaping', 'Illegal Kick/Kicking Loose Ball': 'Illegal kick=Kicking a loose ball', 'Clipping': 'Clipping', 'Illegal Peelback': 'Peel-back block', 'Invalid Fair Catch Signal': 'Invalid fair catch signal', 'Offside on Free Kick': 'Offside on a kickoff'}
-pen = {'': Counter(), 'off': Counter(), 'def': Counter()}
+pen = Counter()
+did = defaultdict(Counter); yards = defaultdict(Counter)      # who did what, and how far
+def by(what, r, *cols):
+    for c in cols:
+        p = MAN.get(r[c]); 
+        if p: did[what][p['display_name']] += 1
 for p in PBP:
     for r in csv.DictReader(gzip.open(p, 'rt', encoding='utf8')):
+        n = lambda c: int(float(r[c])) if r[c] not in ('', 'NA') else None
+        if r['play_type'] in ('pass', 'run') and '1' in (r['pass_touchdown'][:1], r['rush_touchdown'][:1]):
+            if r['pass_touchdown'][:1] == '1': by('threw', r, 'passer_player_id'); by('caught', r, 'receiver_player_id')
+            else: by('ran', r, 'rusher_player_id')
+            if n('yards_gained'): yards['td'][n('yards_gained')] += 1
+        if r['play_type'] != 'no_play':
+            if r['interception'][:1] == '1': by('picked', r, 'interception_player_id')
+            if r['sack'][:1] == '1': by('sacked', r, 'sack_player_id', 'half_sack_1_player_id', 'half_sack_2_player_id')
+            if r['field_goal_result'] == 'made': by('kicked', r, 'kicker_player_id'); yards['fg'][n('kick_distance')] += 1
+            if r['play_type'] == 'punt' and (n('kick_distance') or 0) > 0: yards['punt'][n('kick_distance')] += 1
         k = r['penalty_type']
         if k in ('', 'NA'): continue
         if 'Too Many Men' in k: k = 'Too Many'
-        pen[''][k] += 1
-        if r['play_type'] not in ('kickoff', 'punt', 'extra_point', 'field_goal'): pen['off' if r['penalty_team'] == r['posteam'] else 'def'][k] += 1
+        pen[k] += 1
 def pens(c, least, extra=()): return [[PEN[k].split('=')[0], n, *PEN[k].split('=')[1:]] for k, n in c.most_common() if k in PEN and n >= least] + list(extra)
 u = f'called # time~ since {years[0]}'
-put('a penalty in the NFL', u, pens(pen[''], 1, [['Palpably unfair act', 0]])); put('a penalty on the offense', u, pens(pen['off'], 2)); put('a penalty on the defense', u, pens(pen['def'], 2))
+put('list', 'a penalty in the NFL', u, pens(pen, 1, [['Palpably unfair act', 0]]))
 
 # ---- final scores: by how often they have happened ----
 def score(q, games, cuts):
     c = Counter(tuple(sorted((g['hs'], g['as']), reverse=True)) for g in games)
-    put(q, 'happened # time~', [[f'{a}-{b}', n, f'{b}-{a}'] for (a, b), n in sorted(c.items(), key=lambda x: (-x[1], sum(x[0])))], x=1, c=cuts)
+    put('number', q, 'happened # time~', [[f'{a}-{b}', n, f'{b}-{a}'] for (a, b), n in sorted(c.items(), key=lambda x: (-x[1], sum(x[0])))], x=1, c=cuts)
 score('a final score of an NFL game since 1999, like 21-0', ALL, [60, 25, 10, 3]); score('a final score of an NFL playoff game since 1999, like 21-0', [g for g in ALL if g['game_type'] != 'REG'], [5, 4, 3, 2])
 
 # ---- stadiums: every place a game has been played ----
@@ -103,28 +92,24 @@ rows = []
 for i in sorted(names, key=lambda i: (-sg[i], i)):
     n = NAMED.get(i) or names[i].most_common(1)[0][0]; plain = i in ('Memorial Stadium/Baltimore',) or not n.startswith(('Memorial Stadium in', 'League Park in', 'Turner Field in', 'Tiger Stadium in'))
     L = [y for x in [n, *(x for x in names[i] if x != 'The Coliseum' and plain), *ALSO.get(i, '').split('|')] if x for y in short(x)]; rows.append([n, sg[i] or None, *[x for x in dict.fromkeys(L) if x != n]])
-put('a stadium that has hosted an NFL game', '# game~ played there', rows)
+put('list', 'a stadium that has hosted an NFL game', '# game~ played there', rows)
 
-# ---- colleges: by how many players they send to the NFL ----
-COL = {'Miami (FL)': 'Miami=The U=Miami Florida', 'Mississippi': 'Ole Miss=Mississippi', 'Pittsburgh': 'Pitt=Pittsburgh', 'Boston Col.': 'Boston College=BC', 'Central Florida': 'UCF=Central Florida', 'Connecticut': 'UConn=Connecticut', 'California': 'Cal=California=Berkeley', 'Ala-Birmingham': 'UAB=Alabama Birmingham', 'Texas-San Antonio': 'UTSA', 'S.F. Austin': 'Stephen F. Austin=SFA', 'North Carolina': 'North Carolina=UNC=Tar Heels', 'South Florida': 'USF=South Florida', 'Middle Tenn. St.': 'Middle Tennessee State=Middle Tennessee=MTSU', 'USC': 'USC=Southern California=Southern Cal', 'LSU': 'LSU=Louisiana State', 'TCU': 'TCU=Texas Christian', 'SMU': 'SMU=Southern Methodist', 'BYU': 'BYU=Brigham Young', 'Louisiana': 'Louisiana=Louisiana Lafayette', 'Virginia Tech': 'Virginia Tech=VT', 'Ohio St.': 'Ohio State=OSU', 'North Carolina St.': 'NC State=North Carolina State', 'North Dakota St.': 'North Dakota State=NDSU', 'Notre Dame': 'Notre Dame=ND', 'Texas A&M': 'Texas A&M=TAMU=A&M', 'Michigan': 'Michigan=UMich', 'Alabama': 'Alabama=Bama', 'Georgia': 'Georgia=UGA', 'Tennessee': 'Tennessee=Vols', 'Oklahoma': 'Oklahoma=OU', 'Texas': 'Texas=UT', 'Florida': 'Florida=UF=Gators', 'Florida St.': 'Florida State=FSU', 'Penn St.': 'Penn State=PSU', 'Clemson': 'Clemson=Clemson Tigers', 'Michigan St.': 'Michigan State=MSU', 'Wisconsin': 'Wisconsin=Badgers', 'Virginia': 'Virginia=UVA', 'South Carolina': 'South Carolina=Gamecocks', 'Miami (OH)': 'Miami of Ohio=Miami Ohio'}
-SENT = Counter(d['college'] for d in D if int(d['season']) >= 2000)
-def college(q, picks):
-    L = []; u = '# player~ drafted since 2000'
-    for k in sorted({d['college'] for d in picks if d['college']}, key=lambda k: (-SENT[k], k)): n = SENT[k]; m = COL.get(k, k.replace(' St.', ' State')).split('='); L.append([m[0], n, *m[1:], *([f'{m[0][:-6]} St'] if m[0].endswith(' State') else [])])
-    put('a college that has had ' + q, u, L)
-one = [d for d in D if d['round'] == '1' and int(d['season']) >= 2000]; last = max(int(d['season']) for d in D)
-college('a first-round pick since 2000', one)
-for pos, w in (('QB', 'quarterback'), ('RB', 'running back'), ('WR', 'wide receiver'), ('TE', 'tight end')): college(f'a {w} drafted in the first round since 2000', [d for d in one if d['position'] == pos])
-college(f'a player picked in the {last} draft', [d for d in D if int(d['season']) == last])
-college('the first pick in the draft since 1980', [d for d in D if d['pick'] == '1'])
+# ---- one number: by how often it has happened ----
+def number(q, c, u): put('number', q, u, [[str(k), n] for k, n in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k], x=1)
+number('a number of points a team has scored in an NFL game', Counter(g[k] for g in ALL for k in ('hs', 'as')), 'scored # time~ since 1999')
+number('a number of points an NFL team has won by', Counter(abs(g['hs'] - g['as']) for g in ALL), 'happened # time~ since 1999')
+number('the length in yards of a made NFL field goal', yards['fg'], f'made # time~ since {years[0]}'); number('the length in yards of an NFL touchdown play', yards['td'], f'happened # time~ since {years[0]}')
+number('the length in yards of an NFL punt', yards['punt'], f'happened # time~ since {years[0]}')
 
-# ---- cities and coaches ----
-HOST = 'Miami=Miami Gardens 11|New Orleans 11|Los Angeles=LA=Pasadena=Inglewood 8|Tampa=Tampa Bay 5|Phoenix=Glendale=Arizona=Tempe 4|Atlanta 3|Houston 3|San Diego 3|San Francisco=Santa Clara=Bay Area=Palo Alto=Stanford 3|Detroit=Pontiac 2|Minneapolis=Minnesota=Minneapolis Saint Paul 2|Las Vegas=Vegas 1|New York=New Jersey=East Rutherford 1|Dallas=Arlington 1|Indianapolis=Indy 1|Jacksonville 1'
-put('a city or area that has hosted a Super Bowl', 'hosted # Super Bowl~', [[*(lambda k, n: [k.split('=')[0], int(n), *k.split('=')[1:]])(*x.rsplit(' ', 1))] for x in HOST.split('|')])
+# ---- who did it: by how often ----
+for k, q, u in (('caught', 'caught a touchdown', '# touchdown catch*'), ('ran', 'run for a touchdown', '# rushing touchdown~'), ('threw', 'thrown a touchdown', '# touchdown pass*'), ('picked', 'intercepted a pass', '# interception~'), ('sacked', 'had a sack', 'in on # sack~'), ('kicked', 'made a field goal', '# field goal~')):
+    put('did', f'an NFL player who has {q} since {years[0]}', u, [[n, c] for n, c in did[k].most_common()], w=1)
+
+# ---- coaches and quarterbacks ----
 def coach(q, games, u, side=('h', 'a')):
     c = Counter(); [c.update([g['home_coach'] if s == 'h' else g['away_coach']]) for g in games for s in side if side != ('w',)]
     if side == ('w',): c = Counter(g['home_coach'] if g['win'] == g['h'] else g['away_coach'] for g in games if g['win'])
-    put(q, u, [[n, k] for n, k in c.most_common() if n and n != 'NA'], w=1)
+    put('men', q, u, [[n, k] for n, k in c.most_common() if n and n != 'NA'], w=1)
 coach('someone who has been an NFL head coach since 2000', [g for g in ALL if g['y'] >= 2000], 'coached # game~'); coach('a head coach who has won a playoff game since 1999', [g for g in ALL if g['game_type'] != 'REG'], '# playoff win~', ('w',))
 def passers(q, games, u, teams=None, where=FACTS, only=None):
     c = Counter()
@@ -134,7 +119,7 @@ def passers(q, games, u, teams=None, where=FACTS, only=None):
     for n in list(c):      # one man, listed with and without his suffix
         m = re.sub(r' (Jr\.?|Sr\.?|I{2,3}|IV|V)$', '', n)
         if m != n and m in c: c[n] += c.pop(m)
-    put(q, u, [[n, k] for n, k in c.most_common()], where, w=1)
+    put('start' if teams else 'men', q, u, [[n, k] for n, k in c.most_common()], where, w=1)
 passers('a quarterback who has started a Super Bowl since 1999', ALL, '# start~ since 1999', only={g[s] for g in SB for s in ('home_qb_name', 'away_qb_name')})
 for t in sorted(TEAMS): passers(f"a quarterback who has started for the {TEAMS[t]['nick']} since 1999", ALL, '# start~', t, STARTS)
 
