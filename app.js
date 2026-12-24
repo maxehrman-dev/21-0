@@ -1516,14 +1516,14 @@ function bkRun() {
     <ol class="gz-how"><li><b>Seven football prompts</b><span>Like "Name a penalty". ${BK.SECS} seconds each.</span></li><li><b>Keep trying until one counts</b><span>Wrong answers only cost time. The first right one is locked in.</span></li><li><b>Go rare to go far</b><span>Every answer is a run. An obvious one goes 10 yards. The rarest goes all 100.</span></li></ol>
     <p class="small muted">${R.day ? 'Same prompts for everyone. One try a day. ' : ''}The clock keeps going if you leave.</p>`, gzBtn('start', 'Start')); }
   const l = BK.left(R, Date.now());
-  if (R.step === 'ask') return bkPage(R, `${bkRows(R)}${bkStage('wait')}<div class="bk-time" style="--t:${l}s;--w:${l / BK.SECS}"><i></i></div><div><span class="kicker">Name</span><h2 class="bk-q">${esc(R.qs[R.i])}</h2></div>
-      <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="${/^(a number|the length)/.test(R.qs[R.i]) ? 'numeric' : 'text'}" maxlength="60" autocomplete="off" ${/^(an NFL player|a quarterback|a head coach|a first-round|a Heisman|an NFL announcer|someone)/.test(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
+  if (R.step === 'ask') return bkPage(R, `${bkStage('wait')}${bkRows(R)}<div class="bk-panel"><div class="bk-time" style="--t:${l}s;--w:${l / BK.SECS}"><i></i></div><div><span class="kicker">Name</span><h2 class="bk-q">${esc(R.qs[R.i])}</h2></div>
+      <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="${/^(a number|the length)/.test(R.qs[R.i]) ? 'numeric' : 'text'}" maxlength="60" autocomplete="off" ${/^(an NFL player|a quarterback|a head coach|a first-round|a Heisman|an NFL announcer|someone)/.test(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
   return R.step === 'over' ? bkOver(R) : bkShown(R);
 }
 function bkShown(R) {
   const a = R.ans[R.ans.length - 1], end = R.ans.length === BK.QS, h = BK.hype(R);
   const tell = n => BK.why(R.qs[R.i], n) || BK.fact(R.qs[R.i], n), w = a.n && tell(a.n);
-  return bkPage(R, `${bkRows(R)}${bkStage('run', a)}<div class="bk-card ${bkT(a)}"><h2>${a.n ? esc(a.n) : 'No answer'}</h2>${a.from ? `<span class="small">You typed "${esc(a.from)}"</span>` : ''}${w ? `<span class="bk-why">${esc(w[0].toUpperCase() + w.slice(1))}</span>` : ''}${h ? `<b class="bk-hype">${/in a row/.test(h) ? flameIco(3) : ''}${h}</b>` : ''}</div>
+  return bkPage(R, `${bkRows(R)}${bkStage('run', a)}<div class="bk-card ${bkT(a)}"><h2>${a.n ? esc(a.n) : 'No answer'}</h2>${w ? `<span class="bk-why">${esc(w[0].toUpperCase() + w.slice(1))}</span>` : ''}${h ? `<b class="bk-hype">${/in a row/.test(h) ? flameIco(3) : ''}${h}</b>` : ''}</div>
     <div class="bk-ans"><h3>You could have said</h3>${a.also.map(([g, n]) => { const w = tell(n); return `<div><span>${esc(n)}<em>${w ? esc(w) : BK.GRADES[g][1]}</em></span><b class="num ${'t' + (5 - g)}">${BK.GRADES[g][0]}</b></div>`; }).join('')}</div>`,
     `<div class="gz-odds"><b id="bkSum" class="num gold">${BK.points(R)}</b><span class="small muted">so far</span></div>${end ? gzBtn('finish', 'See your score') : gzBtn('start', 'Next prompt')}`);
 }
@@ -1550,19 +1550,20 @@ function bkFinish(R) {
 }
 function bkAct(k) {
   const R = GZ.R, now = Date.now(), had = R.ans.length, box = $('#bkIn'); let ok = false;
-  if (k === 'say' || k === 'yes') {
-    const t = k === 'yes' && GZ.maybe ? GZ.maybe.n : box ? box.value.trim() : ''; if (!t) { if (box) box.focus({preventScroll: true}); return; }
-    ok = BK.answer(R, t, DATA, PEOPLE, now);
-    if (ok && ok.maybe) {      // close to something: ask, with the clock still running
-      GZ.maybe = {n: ok.maybe}; const m = $('#bkMsg'); if (m) m.innerHTML = `<button class="btn" data-act="gz" data-k="yes">Did you mean <b>${esc(ok.maybe)}</b>?</button>`;
-      if (box) box.focus({preventScroll: true}); sfx('tick'); buzz(15); return;
+  if (k === 'say') {
+    const t = box ? box.value.trim() : ''; if (!t) { if (box) box.focus({preventScroll: true}); return; }
+    if (GZ.asked && now - GZ.asked < 500) { box.focus({preventScroll: true}); return; }      // the same tap twice is not a yes
+    ok = BK.answer(R, t, DATA, PEOPLE, now); GZ.asked = 0;
+    if (ok && ok.maybe) {      // not what was typed: put it in the box and ask. Sending it again says yes, with the clock still running
+      GZ.asked = now; const m = $('#bkMsg'); if (m) m.innerHTML = `<div class="bk-ask"><p>"${esc(t)}" <i>→</i> <b>${esc(ok.maybe)}</b></p><span>Press Go again to confirm, or change it</span></div>`;
+      if (box) { box.value = ok.maybe; box.focus({preventScroll: true}); box.setSelectionRange(box.value.length, box.value.length); box.parentNode.classList.add('sure'); }
+      const l = BK.left(R, now), bar = $('#gz .bk-time'); if (bar) { bar.style.setProperty('--t', l + 's'); bar.style.setProperty('--w', l / BK.SECS); bar.innerHTML = '<i></i>'; } gzSave(); sfx('tick'); buzz(15); return;
     }
     if (ok && ok.no) {      // nothing locked: say so, clear the box, keep going
-      GZ.maybe = null; const m = $('#bkMsg'); if (m) m.innerHTML = `<p class="bk-no"><b>${esc(ok.no)}</b> ${ok.real ? 'does not fit this one' : 'is not on the list'}. Keep going!</p>`;
-      if (box) { box.value = ''; box.focus({preventScroll: true}); const w = box.parentNode; w.classList.remove('nope'); void w.offsetWidth; w.classList.add('nope'); } sfx('bad'); buzz([20, 30, 20]); return;
+      const m = $('#bkMsg'); if (m) m.innerHTML = `<p class="bk-no"><b>${esc(ok.no)}</b> ${ok.real ? 'does not fit this one' : 'is not on the list'}. Keep going!</p>`;
+      if (box) { box.value = ''; box.focus({preventScroll: true}); const w = box.parentNode; w.classList.remove('nope', 'sure'); void w.offsetWidth; w.classList.add('nope'); } sfx('bad'); buzz([20, 30, 20]); return;
     }
-    GZ.maybe = null;
-  } else if (k === 'start') { GZ.maybe = null; ok = BK.start(R, now); } else if (k === 'finish') ok = BK.finish(R);
+  } else if (k === 'start') { GZ.asked = 0; ok = BK.start(R, now); } else if (k === 'finish') ok = BK.finish(R);
   if (!ok) return;
   gzSave(); if (k === 'finish') bkFinish(R);
   const run = R.ans.length > had; GZ.fly = run; gzDraw(); GZ.fly = false; if (run) bkReveal(R); else if (k === 'finish') { const e = $('#bkEnd'); if (e) countUp(e, 0, BK.result(R).score, 1100, v => String(v)); }
@@ -1586,7 +1587,9 @@ function bkReveal(R) {
   if (st) st.onclick = done;      // a tap skips ahead
   setTimeout(land, wait); setTimeout(done, wait + (a.y === 100 ? 1900 : a.y ? 850 : 600));
 }
-document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target && e.target.id === 'bkIn') { e.preventDefault(); bkAct('say'); } });
+document.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing && e.target && e.target.id === 'bkIn') { e.preventDefault(); if (!e.repeat) bkAct('say'); } });
+// changing the answer takes the question back
+document.addEventListener('input', e => { if (e.target && e.target.id === 'bkIn' && GZ.asked) { GZ.asked = 0; e.target.parentNode.classList.remove('sure'); const m = $('#bkMsg'); if (m) m.innerHTML = ''; } });
 // the question clock. It runs on the real time, so closing the page does not stop it
 function bkTick() {
   const R = GZ.R; if (GZ.view !== 'run' || !R || !R.qs || R.step !== 'ask') return;

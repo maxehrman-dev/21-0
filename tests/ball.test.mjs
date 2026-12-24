@@ -43,7 +43,7 @@ test('every fact belongs to an answer, and everything worth 100 on a written lis
     for (const x of BK.answers(p).filter(x => x.r === 5)) { const f = BK.fact(p.q, x.n); assert.ok(f.length > 10 && f.length < 100, `${p.q}: ${x.n}`); }
   }
   assert.match(BK.fact('a kind of kick in football', 'Fair catch kick'), /57 yards/); assert.equal(BK.fact('a kind of kick in football', 'Punt'), ''); assert.equal(BK.fact('nothing', 'x'), '');
-  const R = BK.forDay(day(6), D, P); R.qs[0] = 'something the NFL has banned'; BK.start(R, 0); BK.answer(R, 'drugs', D, P, 1);
+  const R = BK.forDay(day(6), D, P); R.qs[0] = 'something the NFL has banned'; BK.start(R, 0); BK.answer(R, 'steroids', D, P, 1);
   for (const [g, n] of R.ans[0].also.filter(a => a[0] > 3)) assert.ok(BK.fact(R.qs[0], n), `${n}, worth ${BK.GRADES[g][0]}, is shown with its fact`);
 });
 
@@ -77,6 +77,17 @@ test('a wrong answer costs nothing but time, the first right one is locked in, a
 test('something close is asked about, and nothing is locked until you say yes', () => {
   const R = BK.forDay(day(6), D, P); R.qs[0] = 'a penalty in the NFL'; BK.start(R, 0); const m = BK.answer(R, 'hit in the head', D, P, 1); assert.ok(m.maybe, JSON.stringify(m)); assert.equal(R.step, 'ask');
   assert.equal(BK.answer(R, m.maybe, D, P, 2), true); assert.ok(R.ans[0].y > 0);
+  // a slip and other words are asked about too, never put right on the quiet. So is another name for it. Only its own name just counts
+  const ask = (q, t) => { const R = BK.forDay(day(6), D, P); R.qs[0] = Q(q).q; BK.start(R, 0); const m = BK.answer(R, t, D, P, 1); return m === true ? R.ans[0].n : [m.maybe, R.ans.length]; };
+  for (const [q, t, n] of [['a position', 'quaterback', 'Quarterback'], ['a penalty', 'grabbing the facemask', 'Face mask'], ['Super Bowl MVP', 'patrik mahomez', 'Patrick Mahomes'], ['Super Bowl MVP', 'manning', 'Peyton Manning'], ['Super Bowl MVP', 'mahomes', 'Patrick Mahomes'], ['a position', 'QB', 'Quarterback']]) assert.deepEqual(ask(q, t), [n, 0], t);
+  for (const [q, t, n] of [['a position', 'quarterback', 'Quarterback'], ['a position', 'linebackers', 'Linebacker'], ['won by', 'by 7 points', '7'], ['Super Bowl MVP', 'eli manning', 'Eli Manning']]) assert.equal(ask(q, t), n, t);
+  // every name it can offer is taken when you say yes
+  for (const p of all) for (const x of BK.answers(p).filter((_, i) => i % 7 === 0)) { const R = BK.forDay(day(6), D, P); R.qs[0] = p.q; BK.start(R, 0); assert.equal(BK.answer(R, x.n, D, P, 1), true, x.n); assert.equal(R.ans[0].n, x.n); }
+});
+
+test('asked at the last second, you still have time to say yes, once', () => {
+  const R = BK.forDay(day(6), D, P); R.qs[0] = 'a position in football'; BK.start(R, 0); assert.ok(BK.answer(R, 'quaterback', D, P, 24000).maybe); assert.equal(BK.expire(R, D, P, 26000), false); assert.equal(Math.round(BK.left(R, 24000)), 5);
+  BK.answer(R, 'quaterback', D, P, 28500); assert.equal(BK.expire(R, D, P, 29100), true); assert.equal(R.ans[0].y, 0);
 });
 
 test('the day is named by its score', () => {
