@@ -75,7 +75,7 @@
 - **Scout ahead.** The next draft class is in League › More, well before draft day.
 - **Box scores for every game.** Tap any result for passing, rushing, receiving, defense and kicking lines and a player of the game. Season stats (completions, carries, targets, tackles, pass breakups, field goals) are built play by play and land in real NFL ranges.
 - **A draft you can follow.** The draft shows who is on the clock, a ticker of the picks around now, the big board, and the full order round by round.
-- **A daily challenge.** One team, one twist, one season, the same for everyone and new at midnight. Eleven scenarios rotate (cap hell, a hurt quarterback, a war chest of first-round picks, taking over on deadline day...), each with three stars to chase. The house plays the same team without making a move, and its score is the one to beat. Your first finished season counts and keeps your streak; the result shares as a picture card or as a text grid of wins and losses. Your franchise is set aside while you play and is one tap away after.
+- **A daily challenge that is its own game.** The Gauntlet: spend a budget on eight players, then get past seven opponents by calling one attack and one defense a game. Calls wear out when repeated, close games come down to one late decision, and every win earns a reward. Two losses and it is over. One rule changes each day; the players, opponents and luck are the same for everyone. One run a day counts, practice is unlimited, and your season team is never touched. A main menu opens first: the daily, or your team.
 - **A weekly challenge.** One scenario over two seasons, with as many tries as you like.
 - **Watch any game live.** Every regular-season game can be watched play by play, not only the playoffs, and an unbeaten start puts the count to 21 on screen.
 - **Fast without giving anything up.** Play runs the season week after week and stops only when something needs you: a starter hurt, two straight losses, a national TV game next, or the trade deadline. You choose what stops it, and one week at a time is always one tap away. In the offseason your staff fills in a plan on each screen (who to keep, one free-agent upgrade per need, who to release); change anything, then confirm it all in one tap.
@@ -123,10 +123,10 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `index.html` | Page shell and every style |
 | `engine.js` | Game engine: ratings, trade values, the sim, offseason, draft, free agency, awards |
 | `app.js` | Interface |
-| `challenges.js` | Daily and weekly challenges: scenarios, the rotation, stars and scoring |
+| `challenges.js` | Weekly and friend challenges: scenarios, stars and scoring, plus the calendar and streaks |
 | `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
 | `tags.js` | Player style tags (Deep threat, Run stuffer...) picked from each player's real numbers. Display only |
-| `daily-worker.js` | Plays the daily hands-off in the background for the score to beat |
+| `gauntlet.js` | The daily challenge: its shop, opponents, calls and scoring |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |
 | `tests/` | Engine tests (`node --test`) |

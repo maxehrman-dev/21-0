@@ -939,7 +939,7 @@ function give(items, med, more) {
   for (const id of med) { if (id === 'firstwin' && XP.m[id]) continue; const again = !!XP.m[id], xp = FUN.medalXp(id, again); XP.m[id] = (XP.m[id] || 0) + 1; got[id] = got[id] || {id, xp: 0, n: 0, first: !again}; got[id].xp += xp; got[id].n++; }
   const medals = Object.values(got), xp = items.reduce((t, x) => t + x.xp, 0) + medals.reduce((t, x) => t + x.xp, 0);
   XP.xp += xp; xpSave();
-  if (G) { const S = seasonFun(G.season); S.xp += xp; for (const m of medals) S.m[m.id] = (S.m[m.id] || 0) + m.n; persist(); }
+  if (G && !(more && more.side)) { const S = seasonFun(G.season); S.xp += xp; for (const m of medals) S.m[m.id] = (S.m[m.id] || 0) + m.n; persist(); }
   return Object.assign({items, medals, xp, a, b: lvl()}, more);
 }
 const TIER_N = {legend: 3, gold: 2, silver: 1, bronze: 0};
@@ -1211,7 +1211,8 @@ function menuGroups() {
       it('moves', 'Your moves', 'Every trade and signing', seg('league', 'moves', 'league')),
     ]],
     ['You', [
-      it('award', 'Daily challenge', dailyLog()[dayKey()] ? 'Played today' : `#${todayD().no} · ${esc(todayD().n)}`, 'data-act="dailySheet"', dailyLog()[dayKey()] ? 0 : 1),
+      it('award', 'Daily challenge', todayLog() ? 'Played today' : `#${todayD().no} · ${esc(todayD().n)}`, `data-act="gz" data-k="${todayLog() ? 'show' : 'daily'}"`, todayLog() ? 0 : 1),
+      it('home', 'Main menu', 'Daily or your team', 'data-act="gz" data-k="menu"'),
       it('award', 'Level and medals', `Level ${lvl().n} · ${Object.keys(XP.m).length} of ${FUN.MEDALS.length} medals`, 'data-act="gmLevel"'),
       it('me', 'Your GM profile', 'Name, photo and share card', 'data-act="hiredCard"'),
       it('resume', 'Résumé', 'Career record and trophies', 'data-tab="resume"'),
@@ -1235,7 +1236,7 @@ function renderHeader() {
   document.body.classList.toggle('ingame', !!G);
   try { document.title = G ? `${rec(G.user)} ${G.teams[G.user].nick} · 21-0` : '21-0: Run the Front Office'; } catch (e) { /* title is cosmetic */ }
   if (!G) {
-    $('#hdr').innerHTML = `<div class="hbar"><button class="logo" data-tab="home" aria-label="21-0 home">21<span>-</span>0</button><div class="hright">${UI.tab === 'resume' || teamsRun() ? `<button class="btn ghost sm" data-tab="${UI.tab === 'resume' ? 'home' : 'resume'}">${UI.tab === 'resume' ? 'Pick a team' : 'Your résumé'}</button>` : ''}</div></div>`;
+    $('#hdr').innerHTML = `<div class="hbar"><button class="logo" data-act="gz" data-k="menu" aria-label="Main menu">21<span>-</span>0</button><div class="hright">${UI.tab === 'resume' || teamsRun() ? `<button class="btn ghost sm" data-tab="${UI.tab === 'resume' ? 'home' : 'resume'}">${UI.tab === 'resume' ? 'Pick a team' : 'Your résumé'}</button>` : ''}</div></div>`;
     return;
   }
   const tr = E.teamRating(G.user), cap = G.cap[G.season], pay = E.payroll(G.user);
@@ -1244,7 +1245,7 @@ function renderHeader() {
   const tabs = [['home', 'Home'], ['roster', 'Roster'], ['trade', 'Trade'], ['league', 'League'], ['resume', 'Résumé']];
   const a = nextAction();
   $('#hdr').innerHTML = `<div class="hbar">
-    <button class="logo" data-tab="home" aria-label="Home" title="Shortcuts: N for the next step, 1 to 5 for sections">21<span>-</span>0</button>
+    <button class="logo" data-act="gz" data-k="menu" aria-label="Main menu" title="Main menu">21<span>-</span>0</button>
     <button class="hteam" data-act="switchTeam" aria-label="${esc(G.teams[G.user].name)}, ${rec(G.user)}. Switch team" title="Switch team">${badge(G.user)}<div class="hmeta"><b><em class="tfull">${esc(G.teams[G.user].name)}</em><em class="tnick">${esc(G.teams[G.user].nick)}</em>${perfectNow() ? ' <i class="perfect" title="Still unbeaten">Perfect</i>' : ''}</b><span class="hphase">${esc(phaseLabel())}</span><span class="hsub">${G.phase === 'offseason' ? '' : `<b class="num">${rec(G.user)}</b> · `}${esc(phaseLabel().split(' · ').pop())}</span></div><span class="hswitch">Switch<svg class="hswap" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></span></button>
     <div class="hstats">
       <div class="stat strec"><b class="num ${G.phase !== 'offseason' && FUN.heat(winRun()) ? 'hot h' + FUN.heat(winRun()) : ''}">${rec(G.user)}</b><span>${(() => { const k = E.streak(G.user, G.season); return k && G.phase !== 'offseason' ? `<em class="${k.win ? 'good' : 'bad'}">${k.win ? 'W' : 'L'}${k.n}</em> streak` : 'Record'; })()}</span></div>
@@ -1268,23 +1269,20 @@ const teamsRun = () => Object.keys(teamCareer()).length;
 let ONB_SEEN = false;
 try { ONB_SEEN = localStorage.getItem('21-0-onboard') === '1'; } catch (e) { /* storage unavailable */ }
 // ---------- the daily and weekly challenges ----------
-// The rules live in challenges.js. The daily is one season, the same team and twist for everyone, new at midnight, and the
-// first season you finish is the one that counts. The weekly is two seasons with as many tries as you like.
+// The rules live in challenges.js. The daily is its own game (gauntlet.js). The weekly is two seasons with as many tries as you like.
 const weekKey = CH.weekKey, dayKey = CH.dayKey, weeklyMeta = CH.weeklyMeta, WEEKLY_SEASONS = 2;
 const weekLabel = k => `Week of ${new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', {month: 'short', day: 'numeric', timeZone: 'UTC'})}`;
 // the opening rosters, best to worst; worked out once as the page loads, before any game is in the engine
 let DAILY_RANK = null;
 const weeklyFor = wk => CH.weeklyFor(wk, DAILY_RANK);
-let TODAY = null;
-const todayD = () => { const k = dayKey(); return TODAY && TODAY.day === k ? TODAY : (TODAY = CH.dailyFor(k, DAILY_RANK)); };
 // a challenge run that is not your own franchise
 const isSide = g => !!(g && !g.kept && (g.daily || g.weekly || g.vs));
 const seenOnb = () => { ONB_SEEN = true; try { localStorage.setItem('21-0-onboard', '1'); } catch (e) { /* storage unavailable */ } };
 const boardOff = () => `<p class="small muted">${window.claude ? 'The shared leaderboard needs you signed in to claude.ai. ' : ''}Your scores are kept on this device.</p>`;
 
 // ---------- two games at once ----------
-// Starting a challenge puts your franchise aside; leaving a half-played daily puts that aside too. Nothing is overwritten.
-const SLOT = {main: '21-0-save-main', daily: '21-0-save-daily'};
+// Starting a challenge season puts your franchise aside. Nothing is overwritten.
+const SLOT = {main: '21-0-save-main'};
 function slotMeta(k) { try { const m = JSON.parse(localStorage.getItem(SLOT[k] + '-meta') || 'null'); return m && DATA.teams[m.t] && localStorage.getItem(SLOT[k]) ? m : null; } catch (e) { return null; } }
 function dropSlot(k) { try { localStorage.removeItem(SLOT[k]); localStorage.removeItem(SLOT[k] + '-meta'); } catch (e) { /* storage unavailable */ } }
 async function stash(k) {
@@ -1293,13 +1291,11 @@ async function stash(k) {
   try { localStorage.setItem(SLOT[k], s); localStorage.setItem(SLOT[k] + '-meta', JSON.stringify(meta)); return true; } catch (e) { dropSlot(k); return false; }
 }
 async function readSlot(k) { const s = localStorage.getItem(SLOT[k]); return !s ? null : s.startsWith('gz1:') ? unpackSave(s.slice(4)) : s; }
-const midDaily = () => !!(G && G.daily && !G.kept && !G.daily.done && G.daily.day === dayKey());
 // put the current game where it belongs, then start another one. start() returns the line to show.
 async function beginSide(start) {
   if (UI.switching) return; UI.switching = true;
   try {
     if (G && !isSide(G)) { if (!(await stash('main')) && !confirm('There is no room on this device to keep your current game. Replace it?')) return; }
-    else if (midDaily()) await stash('daily');
     const first = !ONB_SEEN; closeModal(); forgetSave();
     const msg = await start(); seenOnb();
     if (first && G) G.first = {};
@@ -1310,15 +1306,17 @@ async function backToMain() {
   if (UI.switching) return; UI.switching = true;
   try {
     const str = await readSlot('main'); if (!str) { toast('That game is not on this device any more.'); return; }
-    if (midDaily()) await stash('daily');
     closeModal(); forgetSave(); loadGame(str); persist(); render(); toTop();
     await flushSave(); if (!SAVE.dirty) dropSlot('main');        // only let go of the copy once the game is saved again
   } catch (e) { console.error(e); toast('Could not load that game.'); } finally { UI.switching = false; }
 }
 
-// ---------- the daily ----------
-const DAILY_KEY = '21-0-daily', HOUSE_KEY = '21-0-house', HELLO_KEY = '21-0-hello';
+// ---------- the daily: the Gauntlet ----------
+// Its own game with its own screen (#gz), over whatever team you run and never touching it. The rules live in gauntlet.js.
+const DAILY_KEY = '21-0-daily', RUN_KEY = '21-0-gauntlet', PRAC_KEY = '21-0-gauntlet-p';
 function dailyLog() { try { return JSON.parse(localStorage.getItem(DAILY_KEY) || '{}') || {}; } catch (e) { return {}; } }
+const todayD = () => { const day = dayKey(), T = GT.twistFor(day); return {day, no: GT.dayNo(day), id: T.id, n: T.n, d: T.d}; };
+const todayLog = () => { const r = dailyLog()[dayKey()]; return r && r.g ? r : null; };      // a season-style daily from before does not count as today's
 const starsOf = r => r ? (r.stars == null ? (r.met ? 1 : 0) : r.stars) : 0;
 const starRow = (n, cls) => `<span class="stars ${cls || ''}" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
 const dayName = (k, o) => new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', Object.assign({timeZone: 'UTC'}, o || {weekday: 'short', month: 'short', day: 'numeric'}));
@@ -1327,86 +1325,135 @@ let CLOCK_DAY = dayKey();
 function tickClock() {
   const t = clockLeft(); $$('.dcount').forEach(x => { if (x.textContent !== t) x.textContent = t; });
   // midnight: a new one is up
-  if (dayKey() !== CLOCK_DAY && !$('#layer .modal:not(.closing)') && !$('.cast, .reel, .pfshow')) { CLOCK_DAY = dayKey(); askHouse(); render(); }
+  if (dayKey() !== CLOCK_DAY && !$('#layer .modal:not(.closing)') && !$('.cast, .reel, .pfshow')) { CLOCK_DAY = dayKey(); if (GZ.view === 'menu') gzDraw(); render(); }
 }
-// The house plays today's team without a single move, in the background. Its score is the one to beat.
-const houseKey = D => `${D.day}:${D.t}:${D.seed}:${D.id}`;
-function houseOf(D) { try { const h = JSON.parse(localStorage.getItem(HOUSE_KEY) || 'null'); return h && h.key === houseKey(D) ? h.house : null; } catch (e) { return null; } }
-function askHouse() {
-  const D = todayD(); if (houseOf(D) || typeof Worker === 'undefined') return;
-  try {
-    const w = new Worker('daily-worker.js');
-    w.onerror = () => w.terminate();
-    w.onmessage = e => {
-      w.terminate(); const h = e.data.house; if (!h) return;
-      try { localStorage.setItem(HOUSE_KEY, JSON.stringify({key: e.data.key, house: h})); } catch (err) { /* storage unavailable */ }
-      if (G && G.daily && G.daily.day === D.day && !G.daily.house) { G.daily.house = h; persist(); }
-      $$('.dh-house').forEach(x => { x.innerHTML = houseLine(h); }); if (G && G.daily && G.daily.day === D.day) $$('.dc-house').forEach(x => { x.innerHTML = toBeat(h); });
-    };
-    w.postMessage({key: houseKey(D), t: D.t, seed: D.seed, id: D.id});
-  } catch (e) { /* no worker: play without a house score */ }
+// view: null (closed), 'menu' or 'run'. R: the run on screen
+const GZ = {view: null, R: null};
+function gzSave() { const R = GZ.R; if (!R) return; try { localStorage.setItem(R.day ? RUN_KEY : PRAC_KEY, JSON.stringify(R)); } catch (e) { /* private mode: it lasts as long as the page */ } }
+function gzRead(k) { try { const R = JSON.parse(localStorage.getItem(k) || 'null'); return R && R.v === 1 && GT.twist(R.tw) && Array.isArray(R.shop) && Array.isArray(R.res) ? R : null; } catch (e) { return null; } }
+const gzToday = () => { const R = gzRead(RUN_KEY); return R && R.day === dayKey() ? R : null; };
+function gzShow(view) {
+  GZ.view = view; const el = $('#gz'); if (!el) return;
+  el.hidden = !view; for (const s of ['#hdr', '#app', '#bnav']) { const x = $(s); if (x) x.inert = !!view; }
+  document.documentElement.classList.toggle('gz-on', !!view);
+  if (view) gzDraw(); else el.innerHTML = '';
 }
-const houseLine = h => h ? `The house went <b class="num">${esc(h.rec)}</b> for <b class="num">${h.score}</b> without making a move. Beat it.` : 'The house plays this team without making a move. Beat its score.';
-// seven days up to today, with the stars from each
-function dayStrip(L) {
-  const t = dayKey(), n = CH.streak(L, t);
-  return `<div class="dstrip"><div class="dsdays">${Array.from({length: 7}, (_, i) => CH.shiftDay(t, i - 6)).map(k => { const r = L[k]; return `<span class="dsday${k === t ? ' today' : ''}${r ? ' done' : ''}" title="${esc(dayName(k))}${r ? `: ${esc(r.rec)}, ${+r.score} points` : ''}"><em>${dayName(k, {weekday: 'narrow'})}</em><b>${r ? starsOf(r) + '★' : k === t ? '?' : '·'}</b></span>`; }).join('')}</div>
-    <span class="dsstreak">${n ? `<b class="num">${n}</b> day streak${L[t] ? '' : '. Play today to keep it'}` : 'Play today to start a streak'}</span></div>`;
+function gzDraw() {
+  const el = $('#gz'); if (!el || !GZ.view) return;
+  el.innerHTML = GZ.view === 'menu' ? mainMenu() : gzRun(); const m = el.querySelector('.gz-mid'); if (m) m.scrollTop = 0;
 }
-// The day's challenge as an event: on the front page, and on a sheet once a day when you come back
-function dailyPanel(sheet) {
-  const D = todayD(), T = DATA.teams[D.t], L = dailyLog(), mine = L[D.day], half = !mine && (midDaily() || (slotMeta('daily') || {}).day === D.day);
-  const cta = mine ? '<button class="btn ghost" data-act="dailyGo">Replay for practice</button><button class="btn go lg" data-act="dailyShare">Share your result</button>'
-    : `<button class="btn go lg dh-play" data-act="dailyGo">${half ? 'Finish today\'s daily' : 'Play today\'s daily'}</button>`;
-  return `<section class="dhero${sheet ? ' insheet' : ''}" style="--c1:${panelOf(T)};--c2:${T.c2}">
-    <div class="dh-top"><span class="kicker">Daily #${D.no} · ${esc(dayName(D.day))}</span><span class="dh-clock">${mine ? 'Next one in' : 'Ends in'} <b class="dcount num">${clockLeft()}</b></span></div>
-    <div class="dh-main"><div class="dh-copy"><h2 class="dh-name">${esc(D.n)}</h2><p>${esc(D.d)}</p>
-        <div class="dh-team">${badge(D.t)}<span><b>${esc(T.name)}</b><span class="small">Ranked #${DAILY_RANK.pos[D.t]} of 32 · one season</span></span></div></div>
-      <div class="dh-side">${mine ? `<div class="dh-mine">${starRow(starsOf(mine), 'big')}<b class="num dailyscore">${+mine.score}</b><span class="small">${esc(mine.rec)}${mine.label ? ` · ${esc(mine.label)}` : ''}</span>${mine.house ? `<span class="small ${mine.score > mine.house.score ? 'good' : 'muted'}">${vsHouse(mine.score, mine.house)}</span>` : ''}</div>`
-        : `<ol class="dh-goals">${D.stars.map((x, i) => `<li><span class="stars"><i class="on">${'★'.repeat(i + 1)}</i></span><b>${esc(CH.starText(x))}</b></li>`).join('')}</ol>`}</div></div>
-    ${mine ? '' : `<p class="small dh-house">${houseLine(houseOf(D))}</p>`}
-    <div class="dh-foot">${dayStrip(L)}<div class="row dh-cta">${cta}</div></div>
-    ${mine ? '' : '<p class="small muted dh-note">Everyone gets this team today. Your first finished season is the one that counts.</p>'}
-  </section>`;
+// The first screen, every time: today's challenge, or your team
+function mainMenu() {
+  const D = todayD(), mine = todayLog(), half = !mine && gzToday(), n = CH.streak(dailyLog(), D.day), main = slotMeta('main'), side = isSide(G), saved = !G && hasSave();
+  const what = !G ? '' : side ? (G.weekly ? 'Weekly challenge' : G.vs ? 'Friend challenge' : 'Challenge season') : 'Your team';
+  return `<div class="gz-mid menu"><div class="mm">
+    <div class="mm-logo">21<span>-</span>0</div>
+    <button class="mm-tile daily" data-act="gz" data-k="${mine ? 'show' : 'daily'}"><span class="kicker">Daily challenge #${D.no}</span><b>${esc(D.n)}</b>
+      <span class="mm-d">${mine ? `You went <b class="num">${esc(mine.rec)}</b> for ${+mine.score} points. ${starRow(starsOf(mine))}` : half ? `You are on game ${half.g + 1} of ${GT.GAMES}.` : `Build a squad of eight. Beat seven teams. ${['', 'One loss', 'Two losses', 'Three losses'][2 + (GT.twist(D.id).lives || 0)]} and you are out.`}</span>
+      <span class="mm-go">${mine ? 'See your run' : half ? 'Keep going' : 'Play'}</span>
+      <span class="small mm-f">${mine ? 'Next one in' : 'Ends in'} <span class="dcount num">${clockLeft()}</span>${n ? ` · ${n} day streak` : ''}</span></button>
+    ${G ? `<button class="mm-tile" data-act="gz" data-k="close"><span class="kicker">${what}</span><span class="mm-team">${badge(G.user)}<b>${esc(G.teams[G.user].nick)}</b></span><span class="mm-d">${G.phase === 'offseason' ? '' : `${rec(G.user)} · `}${esc(phaseLabel())}</span><span class="mm-go alt">Continue</span></button>`
+      : `<button class="mm-tile" data-act="gz" data-k="${saved && !main ? 'saved' : 'close'}"><span class="kicker">Your team</span><b>Go 21-0</b><span class="mm-d">Take over a team. Trade, sign, draft and play full seasons.</span><span class="mm-go alt">${saved && !main ? 'Resume' : 'Pick a team'}</span></button>`}
+    ${main && (side || !G) ? `<button class="mm-tile slim" data-act="gz" data-k="main"><span class="mm-team">${badge(main.t)}<b>Back to your ${esc(DATA.teams[main.t].nick)}</b></span><span class="mm-d num">${esc(main.rec || '')}</span></button>` : ''}
+  </div></div>`;
 }
-// the start page's version of the daily: what it is and one button. The goals, the clock and your streak are behind "Goals"
-function dailyBrief(second) {
-  const D = todayD(), T = DATA.teams[D.t], mine = dailyLog()[D.day], half = !mine && (midDaily() || (slotMeta('daily') || {}).day === D.day);
-  return `<section class="dbrief" style="--c1:${panelOf(T)}"><span class="kicker">Today's challenge · #${D.no}</span>
-    <div class="db-main">${badge(D.t)}<div><h2>${esc(D.n)}</h2><p class="small">${mine ? `You scored <b class="num">${+mine.score}</b>. ${starRow(starsOf(mine))}` : `${esc(T.nick)}. ${esc(D.d)}`}</p></div></div>
-    <div class="row">${mine ? '<button class="btn go" data-act="dailyShare">Share your result</button>' : `<button class="btn lg ${second ? '' : 'go'}" data-act="dailyGo">${half ? 'Finish it' : 'Play today’s challenge'}</button>`}<button class="btn lg ghost" data-act="dailySheet">${mine ? 'Details' : 'Goals'}</button></div></section>`;
+// the parts every screen of a run shares: a bar on top, the middle, and the one next step at the bottom
+const gzPage = (R, mid, foot) => `<div class="gz-top"><button class="gz-x" data-act="gz" data-k="menu">‹ Menu</button><b>${R.day ? `Daily #${GT.dayNo(R.day)}` : 'Practice'}</b><span class="gz-lives" role="img" aria-label="${plu(R.lives, 'life', 'lives')} left">${'♥'.repeat(Math.max(0, R.lives))}</span></div><div class="gz-mid"><div class="gz-in">${mid}</div></div>${foot ? `<div class="gz-foot"><div class="gz-in">${foot}</div></div>` : ''}`;
+const gzBtn = (k, label, off, cls) => `<button class="btn go lg ${cls || ''}" data-act="gz" data-k="${k}" ${off ? 'disabled' : ''}>${label}</button>`;
+const gzTwist = R => { const T = GT.twist(R.tw); return `<p class="gz-tw"><b>${esc(T.n)}.</b> ${esc(T.d)}</p>`; };
+const gzLadder = R => `<div class="gz-lad" role="img" aria-label="Game ${Math.min(R.g + 1, GT.GAMES)} of ${GT.GAMES}, ${GT.wins(R)} won">${Array.from({length: GT.GAMES}, (_, i) => { const x = R.res[i]; return `<i class="${x ? (x.win ? 'w' : 'l') : i === R.g && R.step !== 'over' ? 'on' : ''}">${x ? (x.win ? 'W' : 'L') : i + 1}</i>`; }).join('')}</div>`;
+const KIND_N = {run: 'the run', quick: 'quick passes', deep: 'deep shots'};
+const gzMan = (p, pos, extra) => `${face(p, 'sm')}<span class="gz-nm"><b>${esc(p.n)}</b><span class="small muted">${pos}${extra || ''}</span></span><b class="num ${oc(p.ovr)}">${p.ovr}</b>`;
+const gzSquad = R => `<div class="gz-squad">${GT.SLOTS.map(([pos], i) => { const p = R.squad[i]; return `<span class="${p ? 'in' : i === R.squad.length ? 'on' : ''}"><em>${pos}</em><b class="num">${p ? p.ovr : '·'}</b></span>`; }).join('')}</div>`;
+const gzHelps = pos => { const L = [...GT.KINDS.filter(k => GT.ATK[k].by.includes(pos)).map(k => GT.ATK[k].n), ...GT.KINDS.filter(k => GT.DEF[k].by.includes(pos)).map(k => GT.DEF[k].n)]; return L.map(x => `<b>${x}</b>`).join(' and '); };
+// what the week looks like: how many opponents are weak against each attack, and how many live on it
+const gzAhead = R => GT.twist(R.tw).fog ? '<p class="small muted">You will not know who is coming until game day.</p>'
+  : `<div class="gz-ahead"><span></span><em>Run</em><em>Quick</em><em>Deep</em><span>Teams weak against</span>${GT.KINDS.map(k => `<b class="num">${R.opp.filter(o => o.weak === k).length}</b>`).join('')}<span>Teams that love</span>${GT.KINDS.map(k => `<b class="num">${R.opp.filter(o => o.likes === k).length}</b>`).join('')}</div>`;
+function gzRun() {
+  const R = GZ.R; if (!R) return mainMenu();
+  if (R.step === 'draft') return R.squad.length || R.seen ? gzDraft(R) : gzIntro(R);
+  if (R.step === 'ready') return gzPage(R, `<h2>Your squad</h2>${gzTwist(R)}<div class="gz-list">${R.squad.map((p, i) => `<div>${gzMan(p, GT.SLOTS[i][1])}</div>`).join('')}</div>`, `<button class="btn lg" data-act="gz" data-k="undo">Undo last</button>${gzBtn('begin', 'Start game 1')}`);
+  if (R.step === 'call') return gzCall(R);
+  if (R.step === 'clutch') return gzClutch(R);
+  return R.step === 'over' ? gzOver(R) : gzAfter(R);
 }
-const vsHouse = (s, h) => s > h.score ? `Beat the house by ${s - h.score}` : s === h.score ? 'Tied the house' : `The house wins by ${h.score - s}`;
-function dailySheet() {
-  modal(`<div class="sheeth"><div><h3>Today's challenge</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${dailyPanel(true)}
-    <div class="row end"><button class="btn ghost" data-act="dailyBoard">Your dailies</button><button class="btn" data-act="closeModal">${G && !isSide(G) ? `Back to the ${esc(G.teams[G.user].nick)}` : 'Close'}</button></div>`, true);
+const gzIntro = R => gzPage(R, `<h2>${esc(GT.twist(R.tw).n)}</h2><p class="gz-lead">${esc(GT.twist(R.tw).d)}</p>
+  <ol class="gz-how"><li><b>Build a squad</b><span>Eight players, $${R.budget} to spend.</span></li><li><b>Read each opponent</b><span>Pick one attack and one defense. ${GT.twist(R.tw).fresh ? 'Repeating a call costs nothing today.' : `Repeat a call from the last game and it loses ${GT.twist(R.tw).worn ? 20 : 10}.`}</span></li><li><b>Survive seven games</b><span>They get tougher. ${['', 'One loss', 'Two losses', 'Three losses'][R.lives]} and you are out.</span></li></ol>
+  <p class="small muted">${R.day ? 'Everyone gets the same players, teams and luck. You get one run a day.' : 'Practice never counts.'}</p>`, gzBtn('seen', 'Build your squad'));
+function gzDraft(R) {
+  const i = R.squad.length, [pos, name] = GT.SLOTS[i], left = GT.SLOTS.length - i;
+  return gzPage(R, `<div class="gz-h"><div><span class="kicker">Pick ${i + 1} of ${GT.SLOTS.length}</span><h2>${name}</h2></div><div class="gz-cash"><b class="num">$${R.left}</b><span class="small muted">about $${Math.floor(R.left / left)} a player</span></div></div>
+    <p class="small">Helps ${gzHelps(pos)}.</p>
+    <div class="gz-pick">${R.shop[i].map((p, j) => { const ok = GT.canPay(R, p); return `<button data-act="gz" data-k="draft" data-i="${j}" ${ok ? '' : 'disabled'}>${gzMan(p, ok ? esc(tname(p.tm)) : 'Leaves too little for the rest')}<span class="gz-cost num">$${p.cost}</span></button>`; }).join('')}</div>
+    ${gzSquad(R)}${gzAhead(R)}`, i ? '<button class="btn lg" data-act="gz" data-k="undo">Undo last pick</button>' : '');
 }
-// Coming back to a saved franchise: today's challenge says hello once a day
-function dailyHello() {
-  const k = dayKey(); if (!G || isSide(G) || G.first || UI.vsIn || dailyLog()[k] || $('#layer .modal:not(.closing)')) return;
-  try { if (localStorage.getItem(HELLO_KEY) === k) return; localStorage.setItem(HELLO_KEY, k); } catch (e) { return; }
-  dailySheet();
+function gzCall(R) {
+  const o = R.opp[R.g], nx = R.opp[R.g + 1], both = R.call.a && R.call.d, p = both ? GT.odds(R, R.call.a, R.call.d) : 0, fog = GT.twist(R.tw).fog;
+  const row = (side, C) => `<div class="gz-calls">${GT.KINDS.map(k => { const w = GT.worth(R, side, k), on = R.call[side] === k; return `<button class="${on ? 'on' : ''}" aria-pressed="${on}" data-act="gz" data-k="call" data-s="${side}" data-c="${k}"><b>${C[k].n}</b><strong class="num ${w.v >= o.pow ? 'good' : ''}">${w.v}</strong>${w.why.map(([t, v]) => `<span class="small ${v > 0 ? 'good' : 'bad'}">${t} ${v > 0 ? '+' : ''}${v}</span>`).join('')}</button>`; }).join('')}</div>`;
+  return gzPage(R, `${gzLadder(R)}
+    <div class="gz-opp">${badge(o.t)}<div><span class="kicker">Game ${R.g + 1}</span><h2>${esc(DATA.teams[o.t].nick)}</h2></div><span class="gz-tobeat"><strong class="num">${o.pow}</strong><span class="small muted">to beat</span></span></div>
+    <p class="gz-read">Weak against <b class="good">${KIND_N[o.weak]}</b>. Strong against <b class="bad">${KIND_N[o.strong]}</b>. They love <b class="gold">${KIND_N[o.likes]}</b>.</p>
+    <h3>Your attack</h3>${row('a', GT.ATK)}<h3>Your defense</h3>${row('d', GT.DEF)}
+    ${nx ? `<p class="small muted">${fog ? 'Next: nobody knows.' : `Next: ${esc(DATA.teams[nx.t].nick)} (${nx.pow}). Weak against ${KIND_N[nx.weak]}, love ${KIND_N[nx.likes]}.`}</p>` : '<p class="small muted">This is the last one.</p>'}${gzTwist(R)}`,
+    `<div class="gz-odds">${both ? `<b class="num ${p >= .5 ? 'good' : 'bad'}">${pct(p)}</b><span class="small muted">to win</span>` : '<span class="small muted">Pick one of each</span>'}</div>${gzBtn('play', 'Kick off', !both)}`);
 }
-// On your franchise's home screen: one line, gold until you have played
+function gzClutch(R) {
+  const o = R.opp[R.g], big = GZ.big && R.big, opt = (how, t, d) => `<button data-act="gz" data-k="${how}"><b>${t}</b><span class="small muted">${d}</span><strong class="num">${pct(GT.clutchOdds(R, how, big))}</strong></button>`;
+  return gzPage(R, `${gzLadder(R)}<div class="gz-big"><span class="kicker">Tied with the ${esc(DATA.teams[o.t].nick)}</span><h2>Two minutes left</h2><p>Fourth and short at midfield. Your call.</p></div>
+    <div class="gz-clutch">${opt('go', 'Go for it', `${GT.ATK[R.call.a].n}, one more time`)}${opt('hold', 'Punt', `Trust the defense: ${GT.DEF[R.call.d].n.toLowerCase()}`)}</div>
+    ${R.big ? `<button class="gz-bigp ${big ? 'on' : ''}" aria-pressed="${!!big}" data-act="gz" data-k="big"><b>Use a big play</b><span class="small muted">+25% on this call · ${R.big} left</span></button>` : '<p class="small muted">No big plays left.</p>'}`);
+}
+const gzScore = x => `<div class="gz-big ${x.win ? 'won' : 'lost'}"><span class="kicker">${x.win ? 'Win' : 'Loss'} · ${esc(DATA.teams[x.t].nick)}</span><strong class="num">${x.us}-${x.them}</strong>${x.tight ? '<p>Decided in the last two minutes.</p>' : ''}</div>`;
+function gzAfter(R) {
+  const x = R.res[R.res.length - 1];
+  if (R.step === 'lost') return gzPage(R, `${gzLadder(R)}${gzScore(x)}<p class="gz-lead">${R.lives === 1 ? 'One more loss and the run is over.' : `${R.lives} lives left.`}</p>`, gzBtn('on', 'Next game'));
+  const why = i => gzHelps(GT.SLOTS[i][0]).replace(/<\/?b>/g, '');
+  return gzPage(R, `${gzLadder(R)}${gzScore(x)}<h3>Pick one reward</h3><div class="gz-pick">${GT.rewards(R).map((w, i) => `<button data-act="gz" data-k="take" data-i="${i}">${w.k === 'player' ? `${gzMan(w.p, why(w.i))}<span class="gz-cost num good">+${w.p.ovr - R.squad[w.i].ovr}</span>`
+    : `<i class="gz-ic">${w.k === 'life' ? '♥' : w.k === 'big' ? '★' : '↻'}</i><span class="gz-nm"><b>${w.k === 'life' ? 'Extra life' : w.k === 'big' ? 'Another big play' : 'A week off'}</b><span class="small muted">${w.k === 'life' ? 'You can lose one more' : w.k === 'big' ? '+25% on one late call' : 'None of your calls are worn next game'}</span></span>`}</button>`).join('')}</div>`);
+}
+function gzOver(R) {
+  const r = GT.result(R), n = CH.streak(dailyLog(), dayKey());
+  return gzPage(R, `<div class="gz-big ${r.stars ? 'won' : ''}"><span class="kicker">${esc(r.label)}</span><strong class="num">${r.rec}</strong>${starRow(r.stars, 'big')}</div>${gzLadder(R)}
+    <div class="gz-pts"><div class="tot"><span>Score</span><b class="num">${r.score}</b></div>${r.parts.map(([t, v]) => `<div><span>${t}</span><b class="num">+${v}</b></div>`).join('')}</div>
+    <p class="small muted">${r.stars < 3 ? `Win ${GT.STARS[r.stars]} for ${r.stars ? 'another' : 'a'} star. ` : ''}${R.day ? `${n > 1 ? `${n} day streak. ` : ''}Next daily in <span class="dcount num">${clockLeft()}</span>.` : 'Practice never counts.'}</p>
+    <div class="gz-more"><button class="btn" data-act="gz" data-k="practice">Practice run</button><button class="btn" data-act="dailyBoard">Your dailies</button></div>`, `<button class="btn lg" data-act="gz" data-k="menu">Menu</button>${R.day ? gzBtn('share', 'Share') : gzBtn('practice', 'Again')}`);
+}
+// the day's run is over: it is written down once
+function gzFinish(R) {
+  const r = GT.result(R), L = dailyLog(); if (r.stars > 1) confetti(); else sfx(r.stars ? 'win' : 'loss');
+  if (!R.day || (L[R.day] && L[R.day].g)) return;
+  L[R.day] = {g: 1, n: GT.twist(R.tw).n, id: R.tw, score: r.score, stars: r.stars, rec: r.rec, label: r.label, grid: r.grid};
+  try { localStorage.setItem(DAILY_KEY, JSON.stringify(L)); } catch (e) { /* private mode */ }
+  const n = CH.streak(L, R.day);
+  announce(give([{t: 'Daily finished', xp: 50, n: 1}, ...(r.stars ? [{t: 'Daily stars', xp: 40 * r.stars, n: r.stars}] : [])], [...(r.stars === 3 ? ['stars3'] : []), ...(n && n % 7 === 0 ? ['week'] : [])], {side: 1}), n > 1 ? `${n} day streak` : 'Daily finished');
+  if (C.db && C.uid) { const {id: _i, ...prev} = (C.lb || []).find(x => x.id === C.uid) || {}; cloudWrite(`leaderboard/${C.uid}`, Object.assign({}, prev, {gmName: (C.gmName || prev.gmName || '').slice(0, 40), daily: {day: R.day, score: r.score, stars: r.stars, rec: r.rec}, updatedAt: Date.now()})); }
+}
+function gzAct(k, el) {
+  const R = GZ.R, was = R && R.step; let ok = true;
+  if (k === 'close') { gzShow(null); if (G && !isSide(G)) toTop(); return; }
+  if (k === 'main') { gzShow(null); backToMain(); return; }
+  if (k === 'saved') { gzShow(null); openSaved().catch(saveBroke); return; }
+  if (k === 'menu') { closeModal(); gzShow('menu'); return; }
+  if (k === 'daily' || k === 'show') { closeModal(); GZ.R = gzToday() || (k === 'show' && todayLog() ? null : GT.forDay(dayKey(), DATA)); if (!GZ.R) { dailyBoard(); return; } navMark(); gzSave(); gzShow('run'); return; }
+  if (k === 'practice') { closeModal(); GZ.R = GT.practice(Date.now(), DATA); navMark(); gzSave(); gzShow('run'); return; }
+  if (k === 'share') { shareDaily(); return; }
+  if (!R) return;
+  if (k === 'seen') R.seen = 1; else if (k === 'draft') ok = GT.draft(R, +el.dataset.i); else if (k === 'undo') ok = GT.undraft(R); else if (k === 'begin') ok = GT.begin(R);
+  else if (k === 'call') ok = GT.call(R, el.dataset.s, el.dataset.c); else if (k === 'play') { GZ.big = 0; ok = GT.play(R); } else if (k === 'big') GZ.big = GZ.big ? 0 : 1;
+  else if (k === 'go' || k === 'hold') { ok = GT.clutch(R, k, !!(GZ.big && R.big)); GZ.big = 0; } else if (k === 'take') ok = GT.take(R, +el.dataset.i); else if (k === 'on') ok = GT.carryOn(R);
+  if (!ok) return;
+  gzSave();
+  if (R.step === 'over' && was !== 'over') gzFinish(R); else if (['play', 'go', 'hold'].includes(k) && R.step !== 'clutch') { const w = R.res[R.res.length - 1].win; sfx(w ? 'win' : 'loss'); if (w) buzz(25); }
+  const m = $('#gz .gz-mid'), y = m ? m.scrollTop : 0; gzDraw(); if (k === 'call' || k === 'big') { const n = $('#gz .gz-mid'); if (n) n.scrollTop = y; }
+}
+// On your franchise's home screen: the way back from a side challenge, or one line for the daily
 function dailyStrip() {
-  if (isSide(G)) { const m = slotMeta('main'); return m ? `<button class="dline back" data-act="backMain">‹ Back to your ${esc(DATA.teams[m.t].nick)}${m.rec ? ` (${esc(m.rec)})` : ''}<span class="small muted">${midDaily() ? 'This run is kept' : ''}</span></button>` : ''; }
-  const D = todayD(), r = dailyLog()[D.day];
-  return r ? `<button class="dline played" data-act="dailySheet"><span>Daily #${D.no}</span>${starRow(starsOf(r))}<b class="num">${+r.score}</b><span class="small muted dl-next">Next in <span class="dcount num">${clockLeft()}</span></span></button>`
-    : `<button class="dline" data-act="dailySheet">${badge(D.t, 1)}<span class="dl-main"><span class="kicker">Daily #${D.no}</span><b>${esc(D.n)}</b></span><span class="small dl-next">Ends in <span class="dcount num">${clockLeft()}</span></span><span class="dl-go">Play ›</span></button>`;
+  if (isSide(G)) { const m = slotMeta('main'); return m ? `<button class="dline back" data-act="backMain">‹ Back to your ${esc(DATA.teams[m.t].nick)}${m.rec ? ` (${esc(m.rec)})` : ''}</button>` : ''; }
+  const D = todayD(), r = todayLog();
+  return `<button class="dline ${r ? 'played' : ''}" data-act="gz" data-k="${r ? 'show' : 'daily'}"><span class="dl-main"><span class="kicker">Daily #${D.no}</span><b>${esc(D.n)}</b></span>${r ? `${starRow(starsOf(r))}<b class="num">${+r.score}</b>` : `<span class="small dl-next">Ends in <span class="dcount num">${clockLeft()}</span></span><span class="dl-go">Play ›</span>`}</button>`;
 }
-async function dailyGo() {
-  const D = todayD();
-  if (midDaily()) { closeModal(); go('home'); return; }
-  if ((slotMeta('daily') || {}).day === D.day) {
-    beginSide(async () => { const s = await readSlot('daily'); try { loadGame(s); } catch (e) { startDaily(D); } dropSlot('daily'); return `Back to Daily #${D.no}.`; });
-    return;
-  }
-  beginSide(() => { startDaily(D); });
-}
-function startDaily(D) {
-  startSituation(D.t, D.seed, D.id);
-  G.mode = 'daily'; G.daily = {day: D.day, no: D.no, id: D.id, n: D.n, house: houseOf(D)};
-}
+// ---------- daily seasons from before the Gauntlet: one that is under way can still be finished, but no longer scores as the day's ----------
+const vsHouse = (s, h) => s > h.score ? `Beat the house by ${s - h.score}` : s === h.score ? 'Tied the house' : `The house wins by ${h.score - s}`;
 const liveStars = () => CH.stars(E, CH.byId(G.daily.id), G.season);
 // after each game: how the three stars are coming along
 const starLine = () => `<div class="starline">${liveStars().map(x => `<span class="${x.done ? 'done' : ''}"><i>★</i>${esc(x.t)}${x.prog && !x.done ? ` <b class="num">${x.prog}</b>` : ''}</span>`).join('')}</div>`;
@@ -1420,23 +1467,17 @@ function dailyCard() {
     <div class="row"><button class="btn" data-act="share" data-k="season">Share the card</button><button class="btn ghost" data-act="dailyShare">Copy as text</button><button class="btn ghost" data-act="vsShare">Challenge a friend</button><button class="btn ghost" data-act="runback">Practice again</button></div>${!slotMeta('main') && !G.fired ? `<button class="btn ghost full" data-act="keepDaily">Keep the ${esc(G.teams[G.user].nick)} and play on</button>` : ''}</div>`;
 }
 const resultGrid = () => userGames(G.season).map(g => ({po: !!g.po, win: (g.h === G.user) === (g.hs > g.as)}));
-// the season is over: score it, and if it is the day's first finish, write it down
 function finishDaily() {
   const D = G.daily; if (!D || G.kept || D.done) return;
-  const R = CH.result(E, CH.byId(D.id), G.season), L = dailyLog();
+  const R = CH.result(E, CH.byId(D.id), G.season);
   R.grid = resultGrid().map(x => (x.po ? 'p' : 'r') + (x.win ? 1 : 0)).join('');
-  D.done = R; D.official = !L[D.day];
-  if (!D.official) return;
-  L[D.day] = {score: R.score, stars: R.stars, rec: R.rec, label: R.label, t: G.user, id: D.id, grid: R.grid, house: D.house || null};
-  try { localStorage.setItem(DAILY_KEY, JSON.stringify(L)); } catch (e) { /* private mode */ }
-  dropSlot('daily'); { const n = CH.streak(L, D.day); announce(give([{t: 'Daily finished', xp: 50, n: 1}], n && n % 7 === 0 ? ['week'] : []), n > 1 ? `${n} day streak` : 'Daily finished'); }
-  if (C.db && C.uid) { const {id: _i, ...prev} = (C.lb || []).find(x => x.id === C.uid) || {}; cloudWrite(`leaderboard/${C.uid}`, Object.assign({}, prev, {gmName: (C.gmName || prev.gmName || '').slice(0, 40), daily: {day: D.day, score: R.score, stars: R.stars, rec: R.rec}, updatedAt: Date.now()})); }
+  D.done = R; D.official = false;
 }
 const dailyDue = () => !!(G && G.phase === 'seasondone' && G.daily && !G.kept && G.daily.done && !G.daily.shown);
 // The result, as a moment: the season plays back game by game, the stars land, the score counts up
 function dayShow() {
   if (!G || !G.daily || !G.daily.done || $('.pfshow')) return;
-  const D = G.daily, R = D.done, H = D.house, T = G.teams[G.user], n = CH.streak(dailyLog(), dayKey()), S = liveStars(), main = slotMeta('main'), reduce = reducedMotion();
+  const D = G.daily, R = D.done, H = D.house, T = G.teams[G.user], S = liveStars(), main = slotMeta('main'), reduce = reducedMotion();
   const el = document.createElement('div');
   el.className = 'pfshow dayshow'; el.setAttribute('role', 'dialog'); el.setAttribute('aria-label', 'Daily result'); el.style.setProperty('--c1', panelOf(T));
   el.innerHTML = `<div class="pf-in"><div class="kicker">Daily #${D.no} · ${esc(D.n)}${D.official ? '' : ' · practice'}</div>
@@ -1445,7 +1486,7 @@ function dayShow() {
     <div class="ds-stars">${S.map(x => `<div class="${x.done ? 'got' : 'miss'}"><i>★</i><span>${esc(x.t)}</span></div>`).join('')}</div>
     <div class="ds-score"><b class="num" id="ds-n">${reduce ? R.score : 0}</b><span>points</span></div>
     ${H ? `<p class="ds-house ${R.score > H.score ? 'good' : ''}">${vsHouse(R.score, H)}<span class="small muted">House: ${esc(H.rec)}, ${H.score} points</span></p>` : ''}
-    <p class="small muted">${D.official ? `${n} day streak. ` : 'Your first finish today is the one that counts. '}Next daily in <span class="dcount num">${clockLeft()}</span></p>
+    <p class="small muted">Next daily in <span class="dcount num">${clockLeft()}</span></p>
     <div class="pf-btns">${main ? `<button class="btn" data-ds="main">Back to your ${esc(DATA.teams[main.t].nick)}</button>` : ''}<button class="btn" data-ds="close">See the season</button><button class="btn go" data-ds="share">Share result</button></div></div>`;
   document.body.appendChild(el);
   const got = [...el.querySelectorAll('.ds-stars > div')];
@@ -1463,10 +1504,10 @@ function dayShow() {
 }
 // spoiler-free: the grid, the stars and the score, never the moves
 async function shareDaily() {
-  const own = G && G.daily && !G.kept && G.daily.done, day = own ? G.daily.day : dayKey(), L = dailyLog(), r = own && !G.daily.official ? Object.assign({id: G.daily.id, t: G.user, house: G.daily.house}, G.daily.done) : L[day];
-  if (!r) { toast('Finish a daily first.'); return; }
-  const box = k => (r.grid || '').match(/../g) ? r.grid.match(/../g).filter(x => x[0] === k).map(x => x[1] === '1' ? '🟩' : '🟥').join('') : '', po = box('p'), n = CH.streak(L, dayKey());
-  const text = [`21-0 Daily #${CH.dayNo(day)}: ${(CH.byId(r.id) || {}).n || ''} ${'⭐'.repeat(starsOf(r)) || '(no stars)'}`, `${DATA.teams[r.t].nick} ${r.rec} · ${r.score} pts${r.house ? (r.score > r.house.score ? ' · beat the house' : '') : ''}`, box('r'), po ? `Playoffs ${po}${r.label === 'Won the Super Bowl' ? '🏆' : ''}` : '', n > 1 ? `${n} day streak` : '', SITE_URL].filter(Boolean).join('\n');
+  const own = !GZ.view && G && G.daily && !G.kept && G.daily.done, r = own ? Object.assign({n: G.daily.n, day: G.daily.day}, G.daily.done) : Object.assign({}, dailyLog()[(GZ.R && GZ.R.day) || dayKey()], {day: (GZ.R && GZ.R.day) || dayKey()});
+  if (!r.rec) { toast('Finish a daily first.'); return; }
+  const box = k => ((r.grid || '').match(/../g) || []).filter(x => x[0] === k).map(x => x[1] === '1' ? '🟩' : '🟥').join(''), n = CH.streak(dailyLog(), dayKey());
+  const text = [`21-0 Daily #${CH.dayNo(r.day)}: ${r.n}`, `${box('r')}${box('p')} ${r.rec} ${'⭐'.repeat(starsOf(r))}`.trim(), `${r.score} points${n > 1 && !own ? ` · ${n} day streak` : ''}`, SITE_URL].join('\n');
   try { if (navigator.share) { await navigator.share({text}); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
   UI.share = text;
   const btn = document.createElement('button'); btn.dataset.act = 'copy'; btn.hidden = true; document.body.appendChild(btn); btn.click(); btn.remove();
@@ -1478,9 +1519,9 @@ function dailyBoard() {
   modal(`<div class="sheeth"><div><div class="kicker">Daily #${CH.dayNo(day)}</div><h3>Your dailies</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>
     <div class="kpis pickkpis"><div><b class="num">${CH.streak(L, day)}</b><span>Day streak</span></div><div><b class="num">${all.length}</b><span>Played</span></div><div><b class="num">${best}</b><span>Best score</span></div></div>
     ${C.cloud === 'on' ? `<h4 class="sub">Today's leaderboard</h4>${rows.length ? `<div class="tw"><table class="tbl"><thead><tr><th>#</th><th>GM</th><th>Record</th><th>Stars</th><th>Score</th></tr></thead><tbody>${rows.map((x, i) => `<tr class="${x.id === C.uid ? 'me' : ''}"><td class="num">${i + 1}</td><td>${esc(x.gmName || 'GM')}</td><td class="num">${esc(x.daily.rec)}</td><td>${starRow(+x.daily.stars || 0)}</td><td class="num"><b>${+x.daily.score || 0}</b></td></tr>`).join('')}</tbody></table></div>` : '<p class="muted">No scores yet today. Be the first.</p>'}` : ''}
-    <h4 class="sub">Lately</h4>${all.length ? all.slice(0, 14).map(([d, r]) => `<div class="hofrow"><span>${esc(dayName(d))} <span class="small muted">${esc((CH.byId(r.id) || {}).n || '')} · ${esc(DATA.teams[r.t] ? DATA.teams[r.t].nick : '')} · ${esc(r.rec)}</span></span><span class="row nowrap">${starRow(starsOf(r))}<b class="num">${+r.score || 0}</b></span></div>`).join('') : '<p class="small muted">Nothing yet. Today is a good day to start.</p>'}
+    <h4 class="sub">Lately</h4>${all.length ? all.slice(0, 14).map(([d, r]) => `<div class="hofrow"><span>${esc(dayName(d))} <span class="small muted">${esc(r.n || (CH.byId(r.id) || {}).n || '')}${DATA.teams[r.t] ? ` · ${esc(DATA.teams[r.t].nick)}` : ''} · ${esc(r.rec)}</span></span><span class="row nowrap">${starRow(starsOf(r))}<b class="num">${+r.score || 0}</b></span></div>`).join('') : '<p class="small muted">Nothing yet. Today is a good day to start.</p>'}
     ${C.cloud === 'on' ? '' : boardOff()}
-    <p class="small muted">Season points: 10 a win, 25 for the playoffs, 20 for the division, 25 a playoff win, 30 for the conference, 75 for the title, plus goals and awards. Each star adds ${CH.STAR_PTS}.</p>
+    <p class="small muted">100 a win, plus your winning margin. Finish all seven games and you add 40 for each life and 20 for each big play left.</p>
     <div class="row end"><button class="btn go" data-act="closeModal">Done</button></div>`, true);
 }
 
@@ -1665,8 +1706,7 @@ function renderPicker() {
     <p class="lead">Run an NFL team. Win all 17 games and the Super Bowl. ${ONB_SEEN ? 'Nobody has done it yet.' : ''}</p>
     ${IN_APP ? '<p class="small muted inapp">Playing inside Instagram or TikTok? Your save stays in this app. To keep playing elsewhere, open this page in Safari or Chrome from the ··· menu first.</p>' : ''}
   </div>${main ? `<button class="btn go lg" data-act="backMain">Back to your ${esc(DATA.teams[main.t].nick)}${main.rec ? ` <span class="num">${esc(main.rec)}</span>` : ''}</button>` : hasSave() ? '<button class="btn go lg" data-act="resume">Resume saved game</button>' : ''}</section>
-  ${dailyBrief(!!(main || hasSave()))}
-  <section class="ownteam"><h2>Or run your own team</h2><p class="small muted">Pick how hard you want it.</p>
+  <section class="ownteam"><h2>Pick your team</h2><p class="small muted">Pick how hard you want it.</p>
   ${UI.mode === 'worst' ? '' : `<div class="easy3">${easy.map(([l, t]) => `<button data-act="pick" data-t="${t}">${badge(t)}<span><b>${esc(DATA.teams[t].nick)}</b><span class="small muted">${l}</span></span></button>`).join('')}</div>`}
   <details class="fold" data-fold="allteams32" ${allOpen ? 'open' : ''}><summary>${UI.mode === 'worst' ? 'The 8 worst teams' : 'See all 32 teams'}</summary>
   <div class="mobonly confseg">${seg('pconf', [['AFC', 'AFC'], ['NFC', 'NFC']], UI.pconf || 'AFC')}</div>
@@ -1850,7 +1890,7 @@ function homeFolds(season, extra) {
     ${rewardsFold()}${homeFold('hnews', 'News', esc((G.news || [])[0] || ''), (G.phase === 'deadline' && !noTrades() ? deadlineTicker() : '') + activityCard())}</div>`;
 }
 function rewardsFold() {
-  const sh = shotCard(), D = todayD(), open = !isSide(G) && !dailyLog()[D.day];
+  const sh = shotCard(), D = todayD(), open = !isSide(G) && !todayLog();
   return homeFold('hrewards', 'Rewards', `Level ${lvl().n}${sh ? ' · call your shot' : ''}${open ? ` · daily #${D.no} is open` : ''}`, gmStrip() + sh + (isSide(G) ? '' : dailyStrip()));
 }
 const homeTop = (kick, k) => `<section class="hero hometop"><div class="kicker">${kick}${helpBtn(k)}</div></section>`;
@@ -4832,6 +4872,7 @@ const NAV = {pushed: false};
 function navMark() { if (NAV.pushed) return; try { history.pushState({inGame: 1}, ''); NAV.pushed = true; } catch (e) { /* history unavailable */ } }
 window.addEventListener('popstate', () => {
   NAV.pushed = false;
+  if (GZ.view === 'run' && !$('#layer .modal:not(.closing)')) { gzShow('menu'); return; }
   if (UI.ddOpen) { UI.ddOpen = null; render(); }
   else if ($('#layer .modal:not(.closing)')) { closeModal(); UI.found = null; }
   else if (G && UI.tab !== 'home') { UI.tab = 'home'; render(); toTop(); }
@@ -5013,7 +5054,7 @@ document.addEventListener('click', e => {
     }
     case 'confirmPick': { dropSlot('main'); startGame(el.dataset.t); closeModal(); toTop(); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } seenOnb(); if (!seen) G.first = {}; persist(); render(); hiredSheet(false); return; }
     case 'runback': { const t = G.user; runBack(); toast(`Back to Week 1 with the ${DATA.teams[t].nick}. Try ${G.tryN}.`); toTop(); break; }
-    case 'resume': openSaved().then(dailyHello).catch(saveBroke); return;
+    case 'resume': openSaved().catch(saveBroke); return;
     case 'closeModal': closeModal(); UI.found = null; if (UI.hiredGuide) { UI.hiredGuide = false; setTimeout(() => showGuide(0), 300); } return;
     case 'faSheet': faSheet(el.dataset.k); return;
     case 'flexMove': { const p = G.players[id], back = !el.dataset.k, from = back ? (G.flex || {})[id] : p.pos; E.setFlex(id, el.dataset.k || null); persist(); render(); depthModal(back ? from : el.dataset.k); toast(back ? `${p.n} is back at ${p.pos}.` : `${p.n} now plays ${el.dataset.k}.`); return; }
@@ -5024,8 +5065,7 @@ document.addEventListener('click', e => {
     case 'gmSheet': gmSheet(); return;
     case 'weeklyBoard': weeklyBoard(); return;
     case 'weeklyStart': beginSide(() => { startWeekly(); return `${G.weekly.n}: try ${G.tryN}.`; }); return;
-    case 'dailyGo': dailyGo(); return;
-    case 'dailySheet': dailySheet(); return;
+    case 'gz': gzAct(el.dataset.k, el); return;
     case 'dailyBoard': dailyBoard(); return;
     case 'dailyShare': shareDaily(); return;
     case 'dayShow': dayShow(); return;
@@ -5447,6 +5487,7 @@ document.addEventListener('keydown', e => {
   }
   if (e.key === 'Escape' && $('.cast')) { const b = $('.cast [data-cast=end]') || $('.cast [data-cast=close]'); if (b) b.click(); return; }
   if (e.key === 'Escape' && UI.ddOpen) { UI.ddOpen = null; render(); return; }
+  if (GZ.view) { if (e.key === 'Escape' && $('#layer').innerHTML) closeModal(); return; }
   if (e.key === 'Escape' && $('#layer').innerHTML) { closeModal(); UI.found = null; }
   if (e.key === 'Enter' && e.target.id === 'tq') { UI.tq = e.target.value; render(); const i = $('#tq'); if (i) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); } }
   if ((e.key === 'Enter' || e.key === ' ') && e.target.classList && e.target.classList.contains('asset')) { e.preventDefault(); e.target.click(); }
@@ -5489,9 +5530,11 @@ getJson('data.json').then(async d => {
   try { xpLoad(); } catch (e) { console.error(e); }
   readVsLink();
   if (hasSave()) {
-    try { await openSaved(); try { dailyHello(); } catch (e) { console.error(e); } } catch (e) { saveBroke(e); }
+    try { await openSaved(); } catch (e) { saveBroke(e); }
   } else render();
+  // the main menu goes on top of whatever opened, unless a friend's challenge is waiting
+  if (!UI.vsIn) try { gzShow('menu'); } catch (e) { console.error(e); gzShow(null); }
   // extras: none of them may stop the game
-  for (const f of [askHouse, () => { if (UI.vsIn) setTimeout(vsInvite, 400); }, connectCareer, () => setInterval(tickClock, 1000)]) try { f(); } catch (e) { console.error(e); }
+  for (const f of [() => { if (UI.vsIn) setTimeout(vsInvite, 400); }, connectCareer, () => setInterval(tickClock, 1000)]) try { f(); } catch (e) { console.error(e); }
 }).catch(e => { console.error(e); window.STUCK(e.message || String(e)); });
 })();
