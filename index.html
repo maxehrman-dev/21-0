@@ -1877,12 +1877,7 @@ button.hteam { background: none; border: 0; padding: 4px 6px 4px 0; margin: -4px
   .slink .count { font-style: normal; }
 }
 
-/* phones: the top bar slides away while you scroll down to read, and comes back the moment you scroll up */
-@media (max-width: 760px) {
-  button.capbox { display: none; }
-  body.ingame header#hdr { transition: transform .22s ease; will-change: transform; }
-  body.ingame.hdrup header#hdr { transform: translateY(-100%); }
-}
+@media (max-width: 760px) { button.capbox { display: none; } }
 
 .mlines { display: grid; gap: 0; }
 .mline { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: baseline; padding: 8px 2px; border-bottom: 1px solid var(--line); font-size: 13px; }
@@ -2218,8 +2213,18 @@ body.ingame header#hdr .sidenext.soft { background: var(--panel2); color: var(--
   #bnav > button, #bnav > button:not(.bnext), #bnav .bnext { flex: 1 1 0; min-width: 0; min-height: 56px; margin: 0; padding: 4px 0; gap: 4px; justify-content: center; font-size: 11.5px; }
   #bnav > button > span:last-of-type { white-space: nowrap; }
   #bnav .bnext-ring, .bnext:not(.off) .bnext-ring { width: 52px; height: 30px; border-radius: 99px; box-shadow: none; animation: none; margin: -3px 0; } #bnav .bnext-ring svg { width: 18px; height: 18px; margin: 0; }
-  #bnav .bnext.soft { color: var(--muted); } #bnav .bnext.soft .bnext-ring { background: var(--panel2); } #bnav .bnext.soft .bnext-ring svg { fill: var(--gold); }
   .dbrief .btn.lg { padding: 0 14px; } .easy3 button { align-items: center; text-align: center; }
+}
+
+/* ---------- phones, in a game: the two bars never move ----------
+   Only #app scrolls. The page itself stays still, so neither the browser's own toolbar nor a bounce can shift the bars. */
+@media (max-width: 760px) {
+  html { overscroll-behavior: none; scrollbar-gutter: auto; }
+  header { padding-top: env(safe-area-inset-top, 0px); }
+  body.ingame { position: fixed; inset: 0; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  body.ingame #hdr, body.ingame #bnav { position: relative; flex: none; background: #0a101d; backdrop-filter: none; touch-action: none; }
+  body.ingame #app { flex: 1 1 auto; min-height: 0; width: 100%; box-sizing: border-box; padding-bottom: 28px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+  body.ingame #app .dealdock { bottom: 8px; } body.ingame #app .dealbar { top: 0; }
 }
 </style>
 <noscript><style>#boot { display: none; }</style></noscript>
