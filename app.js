@@ -783,7 +783,7 @@ function showGuide(i) {
   if (i == null || i >= GUIDE.length) { if (g) g.remove(); UI.guide = null; return; }
   if (!g) { g = document.createElement('div'); g.id = 'guide'; document.body.appendChild(g); }
   const r = guideTarget(i), S = GUIDE[i], pad = 6;
-  if (r && (r.top < 0 || r.bottom > innerHeight)) { window.scrollTo({top: Math.max(0, scrollY + r.top - 120)}); return setTimeout(() => showGuide(i), 60); }
+  if (r && (r.top < 0 || r.bottom > innerHeight)) { pageTo(Math.max(0, pageY() + r.top - 120)); return setTimeout(() => showGuide(i), 60); }
   const spot = r ? `left:${r.left - pad}px;top:${r.top - pad}px;width:${r.width + pad * 2}px;height:${r.height + pad * 2}px` : 'left:50%;top:50%;width:0;height:0';
   const W = Math.min(340, innerWidth - 32), below = r && r.bottom + 220 < innerHeight;
   let left = r ? Math.min(Math.max(16, r.left), innerWidth - W - 16) : (innerWidth - W) / 2;
@@ -1160,7 +1160,7 @@ function renderBottomNav() {
   const SHORT = {playOn: 'Play', keepGo: 'Keep', faGo: 'Sign', startYear: 'Kick off', toCamp: 'Camp', playWeek: 'Week 1', toDeadline: 'Deadline', simRest: 'Sim rest', poNext: 'Play', offseason: 'Offseason', final: 'Results', toResign: 'Re-sign', toDraft: 'Draft',
     toMyPick: 'My pick', pickSheet: 'Pick', finishDraft: 'Finish', fillRoster: 'Fill roster', runback: 'Run back', keepGoing: 'Keep going', tabHome: 'Go', dayShow: 'Result', backMain: 'Go back', newgame: 'New team'};
   const short = a ? (a.act === 'tabHome' && G.step === 'draft' ? 'Pick' : a.act === 'faGo' ? (faPlan().on.length ? `Sign ${faPlan().on.length}` : 'End wave') : a.act === 'keepGo' && !keepPlan().keep.length ? 'Next' : a.act === 'poNext' ? 'Play' : SHORT[a.act] || 'Next') : '';
-  const center = a ? `<button class="bnext${UI.tab === 'home' && a.act === 'playOn' ? ' soft' : ''}" data-act="${a.act}" aria-label="${esc(a.label)}" title="${esc(a.label)}"><span class="bnext-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span><span>${esc(short)}</span></button>` : '<span class="bnext off"></span>';
+  const center = a ? `<button class="bnext" data-act="${a.act}" aria-label="${esc(a.label)}" title="${esc(a.label)}"><span class="bnext-ring"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.5v13l10.5-6.5z"/></svg></span><span>${esc(short)}</span></button>` : '<span class="bnext off"></span>';
   const inb = (G.inbox || []).filter(m => !m.read).length;
   el.innerHTML = tab(['home', 'Home']) + tab(['roster', 'Roster']) + center + tab(['trade', 'Trade']) + `<button data-act="menu" class="${UI.tab === 'league' || UI.tab === 'resume' ? 'on' : ''}" aria-label="Menu: league, inbox, cap and more"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg><span>Menu</span>${inb ? `<i class="bcount">${inb}</i>` : ''}</button>`;
 }
@@ -1303,7 +1303,7 @@ async function beginSide(start) {
     const first = !ONB_SEEN; closeModal(); forgetSave();
     const msg = await start(); seenOnb();
     if (first && G) G.first = {};
-    persist(); render(); window.scrollTo(0, 0); if (msg) toast(msg);
+    persist(); render(); toTop(); if (msg) toast(msg);
   } finally { UI.switching = false; }
 }
 async function backToMain() {
@@ -1311,7 +1311,7 @@ async function backToMain() {
   try {
     const str = await readSlot('main'); if (!str) { toast('That game is not on this device any more.'); return; }
     if (midDaily()) await stash('daily');
-    closeModal(); forgetSave(); loadGame(str); persist(); render(); window.scrollTo(0, 0);
+    closeModal(); forgetSave(); loadGame(str); persist(); render(); toTop();
     await flushSave(); if (!SAVE.dirty) dropSlot('main');        // only let go of the copy once the game is saved again
   } catch (e) { console.error(e); toast('Could not load that game.'); } finally { UI.switching = false; }
 }
@@ -2897,7 +2897,7 @@ function startYear() {
   const r = E.applyCuts(UI.cutSel), cuts = r.cuts.slice(); UI.cutSel = []; UI.cutMine = false;
   if (E.userReady().length) cuts.push(...E.fixRoster().cuts);
   if (E.userReady().length) { UI.cutSel = null; persist(); render(); popup('Final roster', 'Almost there', vban('warn', 'Still not ready', esc(E.userReady().join(' ')))); return; }
-  E.startSeason2(); E.refreshOffers(); UI.tview = null; UI.tab = 'home'; UI.proj = null; persist(); render(); window.scrollTo(0, 0);
+  E.startSeason2(); E.refreshOffers(); UI.tview = null; UI.tab = 'home'; UI.proj = null; persist(); render(); toTop();
   const add = (G.autoFilled || []).filter(x => !x.released).length;
   toast(`${G.season} is here.${cuts.length ? ` Released ${cuts.length}.` : ''}${add ? ` Signed ${add} at the minimum to fill the roster.` : ''}`);
 }
@@ -4765,7 +4765,12 @@ function restoreScroll(root, saved) {
   const seen = {};
   for (const e of root.querySelectorAll(SCROLLERS)) { const k = scrollKey(e); const i = seen[k] = (seen[k] || 0) + 1; const v = saved[k + '#' + i]; if (v) { e.scrollTop = v[0]; e.scrollLeft = v[1]; } }
 }
-const renderCached = () => { const app = $('#app'), saved = app ? saveScroll(app) : {}, y = window.scrollY; E.cached(renderInner)(); if (app) restoreScroll(app, saved); if (Math.abs(window.scrollY - y) > 2) window.scrollTo(0, y); };
+// On a phone, in a game, the page itself never scrolls: only #app does, between two bars that stay put. Everywhere else the window scrolls.
+const boxed = () => !!G && innerWidth <= 760;
+const pageY = () => boxed() ? $('#app').scrollTop : window.scrollY;
+const pageTo = y => { if (boxed()) $('#app').scrollTop = y; else window.scrollTo(0, y); };
+function toTop() { const a = $('#app'); if (a) a.scrollTop = 0; window.scrollTo(0, 0); }
+const renderCached = () => { const app = $('#app'), saved = app ? saveScroll(app) : {}, y = pageY(); E.cached(renderInner)(); if (app) restoreScroll(app, saved); if (Math.abs(pageY() - y) > 2) pageTo(y); };
 function renderInner() {
   renderHeader();
   if (!G) { $('#app').innerHTML = ''; if (UI.tab === 'resume') $('#app').innerHTML = renderResume(); else renderPicker(); return; }
@@ -4790,7 +4795,7 @@ function render() {
   const key = [UI.tab, G.phase, G.step, G.season, UI.league, UI.tview || '', UI.rview].join('|');
   if (key !== UI.lastKey) {
     const stage = [G.phase, G.step, G.season].join('|');
-    if (UI.lastStage && stage !== UI.lastStage) window.scrollTo(0, 0);
+    if (UI.lastStage && stage !== UI.lastStage) toTop();
     UI.lastKey = key; UI.lastStage = stage; animateEnter();
   }
   const hv = $$('#hdr .hstats .num').map(x => x.textContent);
@@ -4804,15 +4809,6 @@ function render() {
   // keep the pick on the clock in view in the draft ticker
   const cur = $('.dticker .dtile.cur'); if (cur) cur.parentNode.scrollLeft = Math.max(0, cur.offsetLeft - cur.parentNode.offsetLeft - 8 - cur.offsetWidth);
 }
-// phones: hide the top bar on a scroll down, bring it back on any scroll up or near the top
-{ let lastY = 0, acc = 0;
-  window.addEventListener('scroll', () => {
-    const y = Math.max(0, window.scrollY), dy = y - lastY; lastY = y;
-    if (innerWidth > 760 || document.querySelector('#layer .sheet, #layer .modal')) { document.body.classList.remove('hdrup'); return; }
-    acc = Math.sign(dy) === Math.sign(acc) ? acc + dy : dy;
-    if (y < 80 || acc < -12) document.body.classList.remove('hdrup');
-    else if (acc > 24) document.body.classList.add('hdrup');
-  }, {passive: true}); }
 // swipe between trade options
 { let sx = null, sy = 0;
   document.addEventListener('touchstart', e => { const b = e.target.closest('[data-swipe=opt]'); sx = b ? e.touches[0].clientX : null; sy = b ? e.touches[0].clientY : 0; }, {passive: true});
@@ -4822,9 +4818,8 @@ function render() {
 const LIVE = new Set(), CAST_HIDE = new Set();
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState === 'hidden') { CAST_HIDE.forEach(f => f()); return; }
-  // back in the app: finish any reel that was running, wake the sound, show the top bar, redraw from the saved state
+  // back in the app: finish any reel that was running, wake the sound, redraw from the saved state
   [...LIVE].forEach(f => { try { f(); } catch (e) { /* already gone */ } });
-  document.body.classList.remove('hdrup');
   if (SND.ctx && SND.ctx.state !== 'running') { try { SND.ctx.resume().catch(() => {}); } catch (e) { /* next tap */ } }
   if (G && !document.querySelector('.cast, .reel')) render();
 });
@@ -4839,10 +4834,10 @@ window.addEventListener('popstate', () => {
   NAV.pushed = false;
   if (UI.ddOpen) { UI.ddOpen = null; render(); }
   else if ($('#layer .modal:not(.closing)')) { closeModal(); UI.found = null; }
-  else if (G && UI.tab !== 'home') { UI.tab = 'home'; render(); window.scrollTo(0, 0); }
+  else if (G && UI.tab !== 'home') { UI.tab = 'home'; render(); toTop(); }
   if ($('#layer .modal:not(.closing)') || (G && UI.tab !== 'home')) navMark();
 });
-function go(tab) { UI.tab = tab; UI.found = null; if (tab !== 'home') navMark(); render(); window.scrollTo(0, 0); }
+function go(tab) { UI.tab = tab; UI.found = null; if (tab !== 'home') navMark(); render(); toTop(); }
 
 // ---------- actions ----------
 function finishRegular() {
@@ -4915,7 +4910,7 @@ function autoOffseason() {
   if (G.step === 'draft') E.finishDraft({review: true});
   // rookie deals can tip the books over: the staff restructures first and only then releases the least useful
   if (E.capSpace(G.user) < 0) E.applyCuts(E.cutPlan());
-  UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0);
+  UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); toTop();
   toast('Your staff ran the offseason. Here is how it went.');
 }
 // nothing about one game may leak into the next one's screens
@@ -5016,8 +5011,8 @@ document.addEventListener('click', e => {
       modal(`<div class="sheeth"><div><div class="kicker">Take the job</div><h3>Run the ${esc(DATA.teams[t].name)}?</h3></div><button class="x" data-act="closeModal" aria-label="Close">×</button></div>${(() => { E.newGame(DATA, t, 1); const r = E.teamRating(t), qb = r.d.QB[0], rank = E.teamList().filter(x => E.teamRating(x).ovr > r.ovr).length + 1, cap = E.G.cap[2026] - E.payroll(t); const goal = [[4, 'Win it all'], [10, 'Deep run'], [18, 'Playoffs'], [25, 'Winning record'], [32, 'Show progress']].find(g => rank <= g[0])[1]; return `<div class="kpis pickkpis"><div><b class="num ${oc(r.ovr)}">${r.ovr}</b><span>OVR · #${rank}</span></div><div><b class="num">${money(cap)}</b><span>Cap space</span></div><div><b>${esc(goal)}</b><span>Owner expects</span></div></div>${qb ? `<p class="small muted">QB ${esc(qb.n)} (${qb.ovr})</p>` : ''}`; })()}${slotMeta('main') ? `<p class="small warn">This replaces your saved ${esc(DATA.teams[slotMeta('main').t].nick)} game.</p>` : ''}<div class="row end"><button class="btn" data-act="closeModal">Back</button><button class="btn go" data-act="confirmPick" data-t="${t}">Take the job</button></div>`);
       return;
     }
-    case 'confirmPick': { dropSlot('main'); startGame(el.dataset.t); closeModal(); window.scrollTo(0, 0); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } seenOnb(); if (!seen) G.first = {}; persist(); render(); hiredSheet(false); return; }
-    case 'runback': { const t = G.user; runBack(); toast(`Back to Week 1 with the ${DATA.teams[t].nick}. Try ${G.tryN}.`); window.scrollTo(0, 0); break; }
+    case 'confirmPick': { dropSlot('main'); startGame(el.dataset.t); closeModal(); toTop(); let seen = false; try { seen = localStorage.getItem('21-0-guide') === '1'; localStorage.setItem('21-0-guide', '1'); } catch (e) { /* storage unavailable */ } seenOnb(); if (!seen) G.first = {}; persist(); render(); hiredSheet(false); return; }
+    case 'runback': { const t = G.user; runBack(); toast(`Back to Week 1 with the ${DATA.teams[t].nick}. Try ${G.tryN}.`); toTop(); break; }
     case 'resume': openSaved().then(dailyHello).catch(saveBroke); return;
     case 'closeModal': closeModal(); UI.found = null; if (UI.hiredGuide) { UI.hiredGuide = false; setTimeout(() => showGuide(0), 300); } return;
     case 'faSheet': faSheet(el.dataset.k); return;
@@ -5075,9 +5070,9 @@ document.addEventListener('click', e => {
     case 'injurySheet': injurySheet(); return;
     case 'midSign': { const r = E.signMidseason(id); if (!r.ok) { toast(r.msg); return; } persist(); render(); signPopup(id, r.price, 1); return; }
     case 'posFilter': UI[el.dataset.k] = el.dataset.v; if (el.dataset.k === 'faSheetPos') { faSheet(); return; } if (el.dataset.k === 'tposBlock' && $('#layer .modal:not(.closing)')) { blockAddSheet(); return; } if (el.dataset.k === 'tfPos' && $('#layer .modal:not(.closing)')) { const l = $('#findlist'); if (l) { l.innerHTML = finderList(); document.querySelectorAll('#layer [data-k=tfPos]').forEach(b => b.classList.toggle('on', b.dataset.v === UI.tfPos)); } return; } break;
-    case 'tPartner': UI.partner = el.dataset.t || null; UI.get = []; UI.tposGet = 'ALL'; UI.tview = UI.partner ? 'make' : null; window.scrollTo(0, 0); break;
-    case 'tradeHome': UI.tview = null; UI.partner = null; UI.give = []; UI.get = []; window.scrollTo(0, 0); break;
-    case 'tradeTeams': UI.tview = 'teams'; window.scrollTo(0, 0); break;
+    case 'tPartner': UI.partner = el.dataset.t || null; UI.get = []; UI.tposGet = 'ALL'; UI.tview = UI.partner ? 'make' : null; toTop(); break;
+    case 'tradeHome': UI.tview = null; UI.partner = null; UI.give = []; UI.get = []; toTop(); break;
+    case 'tradeTeams': UI.tview = 'teams'; toTop(); break;
     case 'scrollOffers': { UI.tview = null; go('trade'); setTimeout(() => { const o = document.getElementById('offersfor'); if (o) o.scrollIntoView({behavior: 'smooth', block: 'start'}); }, 60); return; }
     case 'blockAccept': case 'blockEdit': {
       const x = ((UI.blockDeals || {})[id] || [])[+el.dataset.i]; if (!x) return;
@@ -5139,7 +5134,7 @@ document.addEventListener('click', e => {
     case 'help': helpSheet(el.dataset.k || helpKey()); return;
     case 'guideNext': showGuide(UI.guide + 1); return;
     case 'guideSkip': showGuide(null); return;
-    case 'guide': closeModal(); window.scrollTo(0, 0); UI.tab = 'home'; render(); setTimeout(() => showGuide(0), 120); return;
+    case 'guide': closeModal(); toTop(); UI.tab = 'home'; render(); setTimeout(() => showGuide(0), 120); return;
     case 'gmLevel': gmSheetLevel(); return;
     case 'shot': pickShot(el.dataset.k); return;
     case 'toShot': { const c = $('#app .shotcard'), fd = c && c.closest('details'); if (fd) fd.open = true; if (c) c.scrollIntoView({behavior: calm() ? 'auto' : 'smooth', block: 'center'}); return; }
@@ -5239,7 +5234,7 @@ document.addEventListener('click', e => {
       const r = E.faEndWave(); UI.fap = null;
       UI.faRes = {s: G.season, wave: w, now: G.fa.wave, got: [...got, ...r.you.map(x => x.id)], miss, lost: r.lost, notable: r.notable || []};
       if (got.length) { sfx('deal'); buzz(30); party(30 + got.length * 20); }
-      persist(); render(); window.scrollTo(0, 0); return;
+      persist(); render(); toTop(); return;
     }
     case 'fapTog': { const x = faPlan().rows.find(y => y.id === id); if (x) x.on = !x.on; sfx('tap'); break; }
     case 'fapSwap': { const x = faPlan().rows[+el.dataset.i]; if (!x) return; const st = E.depth(G.user)[x.pos][E.STARTERS[x.pos] - 1], L = faTargets(x.pos, st ? st.ovr : 0); if (L.length < 2) { toast(`No other ${x.pos} would be an upgrade.`); return; } x.id = L[(L.findIndex(p => p.id === x.id) + 1) % L.length].id; break; }
@@ -5248,7 +5243,7 @@ document.addEventListener('click', e => {
     case 'keepGo': {
       const K = keepPlan(); if (K.keep.length && K.left < 0) { toast(`${money(-K.left)} over your cap space. Switch someone off or make cap room.`); return; }
       for (const p of K.keep) E.resignPlayer(p.id, true, E.yearsFor(p));
-      closeModal(); E.finishResign(); E.refreshOffers(); if (K.keep.length) { sfx('deal'); buzz(20); } toast(`${K.keep.length ? `Kept ${K.keep.length}. ` : ''}Free agency is open.`); persist(); render(); window.scrollTo(0, 0); return;
+      closeModal(); E.finishResign(); E.refreshOffers(); if (K.keep.length) { sfx('deal'); buzz(20); } toast(`${K.keep.length ? `Kept ${K.keep.length}. ` : ''}Free agency is open.`); persist(); render(); toTop(); return;
     }
     case 'playOn': playOn(); return;
     case 'cpSign': { const r = E.signMidseason(id); if (!r.ok) { toast(r.msg); return; } sfx('deal'); buzz(20); persist(); render(); checkpoint(); toast(`${G.players[id].n} signed for ${money(r.price)}.`); return; }
@@ -5287,8 +5282,8 @@ document.addEventListener('click', e => {
       const slot = G.draft.order[G.draft.at];
       E.makePick(p); const at = G.draft.at; E.simDraftToUser(); persist(); render(); revealPopup(slot.sel, slot.no, at); return;
     }
-    case 'finishDraft': { closeModal(); E.finishDraft({review: true}); UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0); return; }
-    case 'toCamp': { E.startCamp(); E.toCutdown(); UI.cutSel = null; UI.cutMine = false; UI.cutOpen = false; E.refreshOffers(); UI.tab = 'home'; persist(); render(); window.scrollTo(0, 0); return; }
+    case 'finishDraft': { closeModal(); E.finishDraft({review: true}); UI.cutSel = null; E.refreshOffers(); UI.tab = 'home'; persist(); render(); toTop(); return; }
+    case 'toCamp': { E.startCamp(); E.toCutdown(); UI.cutSel = null; UI.cutMine = false; UI.cutOpen = false; E.refreshOffers(); UI.tab = 'home'; persist(); render(); toTop(); return; }
     case 'prospect': prospectModal(+el.dataset.rank); return;
     case 'tradeUp': {
       const pk = G.picks.find(x => x.id === id); if (!pk) return;
@@ -5413,7 +5408,7 @@ document.addEventListener('click', e => {
     case 'autoOff': autoOffseason(); return;
     case 'switchTeam': switchSheet(); return;
     case 'switchPick': switchSheet(el.dataset.t); return;
-    case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); dropSlot('main'); startGame(t); closeModal(); persist(); render(); window.scrollTo(0, 0); setTimeout(() => hiredSheet(false), 200); return; }
+    case 'switchGo': { const t = el.dataset.t; forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); dropSlot('main'); startGame(t); closeModal(); persist(); render(); toTop(); setTimeout(() => hiredSheet(false), 200); return; }
     case 'gmPhoto': { const i = $('#gmPhotoIn'); if (i) i.click(); return; }
     case 'gmCam': camSheet(); return;
     case 'camSnap': camSnap(); return;
@@ -5427,7 +5422,7 @@ document.addEventListener('click', e => {
     case 'shareCard': shareCard(); return;
     case 'onbAgain': helpSheet('run'); return;
     case 'askReset': modal(`<div class="sheeth"><h3>Start over?</h3><button class="x" data-act="closeModal" aria-label="Close">×</button></div><p class="muted">This erases your current game. Your résumé keeps every finished season.</p><div class="row end"><button class="btn" data-act="closeModal">Cancel</button><button class="btn danger" data-act="newgame">Start over</button></div>`); return;
-    case 'newgame': forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); G = null; closeModal(); UI.tab = 'home'; render(); window.scrollTo(0, 0); return;
+    case 'newgame': forgetSave(); try { localStorage.removeItem(SAVE_KEY); localStorage.removeItem(SAVE_KEY + '-ver'); } catch (err) { /* storage unavailable */ } cloudClear(); G = null; closeModal(); UI.tab = 'home'; render(); toTop(); return;
   }
   if (G) persist();
   render();
@@ -5482,7 +5477,7 @@ const getJson = u => new Promise((ok, no) => {
 async function openSaved() {
   let late; const str = await Promise.race([readSave(), new Promise((ok, no) => { late = setTimeout(() => no(new Error('the saved game took too long to open')), 5000); })]).finally(() => clearTimeout(late));
   if (!str) throw new Error('the saved game is empty');
-  loadGame(str); render(); window.scrollTo(0, 0);
+  loadGame(str); render(); toTop();
 }
 function saveBroke(e) { console.error(e); SAVE.dirty = false; clearTimeout(SAVE.t); G = null; resetUI(); render(); toast('Your saved game did not open: ' + (e.message || e) + '. It is still on this device.'); }
 getJson('heads.json').then(h => { HEADS = h; }).catch(() => { /* play without photos */ });
