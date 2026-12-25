@@ -10,9 +10,9 @@ const day = i => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10)
 const Q = s => { const p = all.find(p => p.q.includes(s)); assert.ok(p, s); return p; }, says = (s, t) => (BK.find(Q(s), t) || {}).n || null;
 
 test('every prompt has plenty of answers, the rarest worth the most, and no answer stands twice', () => {
-  assert.ok(Object.values(B.decks).flat().length > 140); assert.ok(!all.some(p => /^an? (NFL team|college|US state)|mascot|^a city/.test(p.q) && !/bowl game/.test(p.q)), 'no plain lists of teams, colleges or places');
+  assert.ok(Object.values(B.decks).flat().length > 130); assert.ok(!all.some(p => /^an? (NFL team|college|US state)|mascot|^a city/.test(p.q)), 'no plain lists of teams, colleges or places');
   for (const p of all) {
-    const L = BK.answers(p); assert.ok(L.length >= 8, p.q); assert.ok(new Set(L.map(x => x.r)).size >= 4, p.q); assert.ok(L.some(x => x.r === 0), p.q); assert.ok(L.some(x => x.r === 5), `${p.q}: something is worth 100`);
+    const L = BK.answers(p); assert.ok(L.length >= 8, p.q); assert.ok(new Set(L.map(x => x.r)).size >= 4, p.q); assert.ok(L.some(x => x.r === 0), p.q); assert.equal(L.filter(x => x.r === 5).length, 1, `${p.q}: one answer is worth 100`);
     if (!p.u && p.k === 'thing') for (let r = 0; r < 6; r++) assert.ok(L.some(x => x.r === r), `${p.q}: grade ${r}`);
     assert.equal(new Set(L.map(x => x.keys[0])).size, L.length, p.q); assert.ok(L.every(x => x.n && x.keys[0] && x.r < 6), p.q);
     for (const x of L.filter((_, i) => i % 9 === 0)) assert.equal(BK.find(p, x.n), x, `${p.q}: ${x.n}`);
@@ -21,7 +21,7 @@ test('every prompt has plenty of answers, the rarest worth the most, and no answ
 
 test('where something is counted, a rarer answer is never worth less, and the count is shown', () => {
   const F = all.filter(p => p.u); assert.ok(F.length > 40);
-  for (const p of F) { const L = BK.answers(p); for (let i = 1; i < L.length; i++) { assert.ok((p.N[L[i].n] ?? 1) <= (p.N[L[i - 1].n] ?? 1), p.q); assert.ok(L[i].r >= L[i - 1].r, `${p.q}: ${L[i].n}`); if (p.N[L[i].n] === p.N[L[i - 1].n]) assert.equal(L[i].r, L[i - 1].r, `${p.q}: the same count, the same points`); } assert.match(BK.why(p.q, L[0].n), /\d/); }
+  for (const p of F) { const L = BK.answers(p); for (let i = 1; i < L.length; i++) { assert.ok((p.N[L[i].n] ?? 1) <= (p.N[L[i - 1].n] ?? 1), p.q); assert.ok(L[i].r >= L[i - 1].r, `${p.q}: ${L[i].n}`); if (L[i].r < 5 && p.N[L[i].n] === p.N[L[i - 1].n]) assert.equal(L[i].r, L[i - 1].r, `${p.q}: the same count, the same points`); } assert.match(BK.why(p.q, L[0].n), /\d/); }
   assert.equal(BK.answers(Q('hosted an NFL game')).length > 170, true); const s = 'a stadium that has hosted an NFL game'; assert.equal(BK.why(s, 'Santiago Bernabéu'), '2 games played there'); assert.match(BK.why('a penalty in the NFL', 'Clipping'), /^called \d+ times? since/); assert.equal(BK.why('a football play', 'Screen'), '');
 });
 
@@ -38,9 +38,14 @@ test('every day has seven different prompts, and none comes back within five day
 
 test('answers people were right about, and the same thing under another name is worth the same', () => {
   const got = (q, t) => { const m = BK.read(B.all[Object.keys(B.all).find(k => k.includes(q))], t); return m && m.how !== 'maybe' ? m.x.n : null; }, pts = (q, t) => BK.read(B.all[Object.keys(B.all).find(k => k.includes(q))], t).x.r;
-  for (const [q, L] of [['head coach since 2000', ['John Fassel', 'Darren Rizzi', 'Jeff Ulbrich', 'Jerry Rosburg']], ['halftime', ['Nicki Minaj', 'Jessica Simpson', 'LMFAO']], ['bowl game', ['orange', 'Tangerine Bowl']], ['went to Alabama', ['Don Hutson', 'Bart Starr']]]) for (const t of L) assert.ok(got(q, t), `${q}: ${t}`);
-  for (const [q, a, b] of [['bowl game', 'Valero Alamo Bowl', 'Alamo Bowl'], ['video game', 'Madden 07', 'Madden'], ['football field', '30 yard line', 'Yard line'], ['with a nickname', 'Tyree catch', 'Helmet Catch']]) assert.equal(got(q, a), b);
-  for (const [q, t] of [['bowl game', 'zzz bowl'], ['kind of block', 'cinder block'], ['bowl game', 'puppy bowl'], ['movie', 'Space Jam']]) assert.equal(got(q, t), null, t);
+  for (const [q, L] of [['head coach since 2000', ['John Fassel', 'Darren Rizzi', 'Jeff Ulbrich', 'Jerry Rosburg']], ['went to Alabama', ['Don Hutson', 'Bart Starr']]]) for (const t of L) assert.ok(got(q, t), `${q}: ${t}`);
+  for (const [q, a, b] of [['football field', '30 yard line', 'Yard line'], ['play or game with', 'Tyree catch', 'Helmet Catch']]) assert.equal(got(q, a), b);
+  for (const [q, t] of [['kind of block', 'cinder block']]) assert.equal(got(q, t), null, t);
+});
+
+test('every question is about the game itself, and says so when college counts too', () => {
+  for (const p of all) assert.ok(!/movie|video game|bowl game|trophy or award|quote|tradition|calendar|broadcast|every year|banned|who owns|halftime|announcer|league other|joins or/.test(p.q), p.q);
+  assert.equal(BK.college('a kind of kick in football'), true); for (const q of ['a penalty in the NFL', "an NFL player's nickname", 'a Heisman Trophy winner', B.decks.college[0]]) assert.equal(BK.college(q), false, q);
 });
 
 test('the ten a day are all different, and the first is the daily', () => {
@@ -52,19 +57,19 @@ test('the ten a day are all different, and the first is the daily', () => {
 });
 
 test('every fact belongs to an answer, and everything worth 100 on a written list has one', () => {
-  const W = all.filter(p => p.F); assert.ok(W.length > 35);
+  const W = all.filter(p => p.F); assert.ok(W.length > 30);
   for (const p of W) {
     assert.deepEqual(Object.keys(p.F).filter(n => n[0] === '?'), [], p.q);
     for (const x of BK.answers(p).filter(x => x.r === 5)) { const f = BK.fact(p.q, x.n); assert.ok(f.length > 10 && f.length < 100, `${p.q}: ${x.n}`); }
   }
   assert.match(BK.fact('a kind of kick in football', 'Fair catch kick'), /57 yards/); assert.equal(BK.fact('a kind of kick in football', 'Punt'), ''); assert.equal(BK.fact('nothing', 'x'), '');
-  const R = BK.forDay(day(6), D, P); R.qs[0] = 'something the NFL has banned'; BK.start(R, 0); BK.answer(R, 'steroids', D, P, 1);
+  const R = BK.forDay(day(6), D, P); R.qs[0] = 'a kind of kick in football'; BK.start(R, 0); BK.answer(R, 'punt', D, P, 1);
   for (const [g, n] of R.ans[0].also.filter(a => a[0] > 3)) assert.ok(BK.fact(R.qs[0], n), `${n}, worth ${BK.GRADES[g][0]}, is shown with its fact`);
 });
 
 test('answers count however they are typed', () => {
-  for (const [q, t, n] of [['play can end', 'td', 'Touchdown'], ['points on the board', 'fg', 'Field goal'], ['can do wrong', 'step out of the back of the endzone', 'Run out of the end zone'], ['past a tackler', 'jump backwards', 'Backward hurdle'], ['has banned', 'head slaps', 'Head slap'], ['famous football quote', 'clear eyes', "Clear eyes full hearts can't lose"], ['every year', 'loser shirts', "Losing team's champion shirts"], ['caught a touchdown', 'jamarr chase', "Ja'Marr Chase"], ['video game', 'tecmo bowl', 'Tecmo Bowl'], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
-    ['went to Michigan', 'brady', 'Tom Brady'], ['went to Michigan', 'tom bradey', 'Tom Brady'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['hosted an NFL game', 'stub hub', 'StubHub Center'], ['hosted an NFL game', 'azteca', 'Estadio Azteca'], ['hosted an NFL game', 'jerry world', 'AT&T Stadium'], ['hosted an NFL game', 'rfk', 'RFK Stadium'], ['hosted an NFL game', 'the astrodome', 'Astrodome'], ['hosted an NFL game', 'connie mack stadium', 'Shibe Park'], ['hosted an NFL game', 'triangle park', 'Triangle Park'], ['hosted an NFL game', 'croke park', 'Croke Park'], ['hosted an NFL game', 'tiger stadium', 'Tiger Stadium'], ['hosted an NFL game', 'lsu', 'Tiger Stadium in Baton Rouge'], ['started for the Browns', 'manziel', 'Johnny Manziel'], ['halftime', 'beyonce', 'Beyoncé'], ['halftime', 'the weekend', 'The Weeknd'],
+  for (const [q, t, n] of [['play can end', 'td', 'Touchdown'], ['points on the board', 'fg', 'Field goal'], ['can do wrong', 'step out of the back of the endzone', 'Run out of the end zone'], ['past a tackler', 'jump backwards', 'Backward hurdle'], ['caught a touchdown', 'jamarr chase', "Ja'Marr Chase"], ['a penalty', 'ofsides', 'Offside'], ['a penalty', 'facemask penalty', 'Face mask'],
+    ['went to Michigan', 'brady', 'Tom Brady'], ['went to Michigan', 'tom bradey', 'Tom Brady'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['hosted an NFL game', 'stub hub', 'StubHub Center'], ['hosted an NFL game', 'azteca', 'Estadio Azteca'], ['hosted an NFL game', 'jerry world', 'AT&T Stadium'], ['hosted an NFL game', 'rfk', 'RFK Stadium'], ['hosted an NFL game', 'the astrodome', 'Astrodome'], ['hosted an NFL game', 'connie mack stadium', 'Shibe Park'], ['hosted an NFL game', 'triangle park', 'Triangle Park'], ['hosted an NFL game', 'croke park', 'Croke Park'], ['hosted an NFL game', 'tiger stadium', 'Tiger Stadium'], ['hosted an NFL game', 'lsu', 'Tiger Stadium in Baton Rouge'], ['started for the Browns', 'manziel', 'Johnny Manziel'], 
     ['a position', 'QB', 'Quarterback'], ['a football play', 'statue of liberty play', 'Statue of Liberty'], ['Ole Miss', 'dk metcalf', 'DK Metcalf'], ['Ole Miss', 'aj brown', 'A.J. Brown'], ['to Notre Dame', 'Joe Montana', 'Joe Montana']]) assert.equal(says(q, t), n, `${q}: ${t}`);
   const how = (q, t) => (BK.read(Q(q), t) || {}).how || null;
   for (const [q, t, h] of [['a position', 'quaterback', 'fixed'], ['a position', 'tite end', 'fixed'], ['Super Bowl MVP', 'patrik mahomez', 'fixed'], ['Super Bowl MVP', 'jalin herts', 'fixed'], ['a penalty', 'grabbing the facemask', 'close'], ['a penalty', 'touchdown', null], ['a position', 'goalie', null]]) assert.equal(how(q, t), h, `${q}: ${t}`);
@@ -73,7 +78,7 @@ test('answers count however they are typed', () => {
 
 test('what everyone says is worth little, what nobody says is worth 100', () => {
   const g = (q, t) => BK.GRADES[BK.find(all.find(p => p.A && p.q.includes(q)) || Q(q), t).r][0];
-  assert.equal(g('a penalty', 'holding'), 10); assert.equal(g('a penalty', 'palpably unfair act'), 100); assert.equal(g('football movie', 'Ace Ventura'), 15); assert.equal(g('to Alabama', 'Derrick Henry'), 10); assert.equal(g('a quarterback drafted in the first round', 'Mahomes'), 10); assert.ok(g('a quarterback drafted in the first', 'Johnny Manziel') < 85, 'a famous bust is not a deep cut');
+  assert.equal(g('a penalty', 'holding'), 10); assert.equal(g('a penalty', 'palpably unfair act'), 85); assert.equal(g('to Alabama', 'Derrick Henry'), 10); assert.equal(g('a quarterback drafted in the first round', 'Mahomes'), 10); assert.ok(g('a quarterback drafted in the first', 'Johnny Manziel') < 85, 'a famous bust is not a deep cut');
 });
 
 test('a wrong answer costs nothing but time, the first right one is locked in, and only the clock ends it with nothing', () => {
@@ -87,6 +92,12 @@ test('a wrong answer costs nothing but time, the first right one is locked in, a
   while (R.ans.length < 7) { BK.start(R, 0); BK.expire(R, D, P, 26000); } assert.equal(BK.start(R, 0), false); assert.ok(BK.finish(R)); assert.equal(BK.finish(R), false);
   const r = BK.result(R); assert.deepEqual([r.score, r.rec, r.grid, r.pts.length, r.label], [100, '1/7', '5666666', 7, 'Common day']); assert.equal(BK.emoji(r.grid), '💎⬛⬛⬛⬛⬛⬛');
   const W = BK.forDay(day(6), D, P); W.qs[0] = 'a football play'; BK.start(W, 0); assert.deepEqual(BK.answer(W, 'Tom Brady', D, P, 1), { no: 'Tom Brady', real: true });
+});
+
+test('bad spelling still finds the answer', () => {
+  for (const [q, t, n] of [['a way to stop', 'refferee timeout', 'Referee timeout'], ['play or game with', 'imaculate recption', 'Immaculate Reception'], ['play or game with', 'minniapolis mirical', 'Minneapolis Miracle'], ['a kind of tackle', 'shustring takle', 'Shoestring tackle'], ['a position', 'qaurter bak', 'Quarterback'], ['a position', 'cornrback', 'Cornerback'], ['a penalty', 'ruffing the pasr', 'Roughing the passer'], ['a penalty', 'intenshunal grounding', 'Intentional grounding'], ['a pass rusher uses', 'bullrsh', 'Bull rush'], ['before the snap', 'audable', 'Audible'],
+    ['head coach since', 'zndy reid', 'Andy Reid'], ['head coach since', 'bill bellicheck', 'Bill Belichick'], ['head coach since', 'mikeshanahan', 'Mike Shanahan'], ['Super Bowl MVP', 'nik foals', 'Nick Foles'], ['started for the Steelers', 'ben rothlesburger', 'Ben Roethlisberger'], ['hosted an NFL game', 'arowhed', 'Arrowhead Stadium']]) { const m = BK.read(Q(q), t); assert.equal(m && m.x.n, n, t); assert.notEqual(m.how, 'yes', t + ' is asked about'); }
+  for (const [q, t] of [['a kind of block', 'cinder block'], ['a position', 'pencil'], ['head coach since', 'Tom Brady'], ['a penalty', 'touchdown']]) { const m = BK.read(Q(q), t); assert.ok(!m || m.how !== 'yes', t); }
 });
 
 test('something close is asked about, and nothing is locked until you say yes', () => {
@@ -112,7 +123,7 @@ test('the day is named by its score', () => {
 
 test('the shout after an answer is true, and quiet when there is nothing to shout', () => {
   const R = (...pts) => ({ ans: pts.map(y => ({ y })) });
-  for (const [p, h] of [[[10], ''], [[60, 0], ''], [[60], ''], [[60, 60], '2 in a row. Heating up!'], [[60, 60, 60], '3 in a row. On fire!'], [[0, 85], 'Bounced right back!'], [[100], 'As rare as it gets!'], [[85, 85, 85, 30, 100], 'As rare as it gets!'], [[85, 85, 85, 85, 30, 15], '']]) assert.equal(BK.hype(R(...p)), h, p.join());
+  for (const [p, h] of [[[10], ''], [[60, 0], ''], [[60], ''], [[60, 60], '2 in a row. Heating up!'], [[60, 60, 60], '3 in a row. On fire!'], [[0, 85], 'Bounced right back!'], [[100], 'The one answer worth 100!'], [[85, 85, 85, 30, 100], 'The one answer worth 100!'], [[85, 85, 85, 85, 30, 15], '']]) assert.equal(BK.hype(R(...p)), h, p.join());
 });
 
 test('a friend link carries the score and nothing else', () => {
