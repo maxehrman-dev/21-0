@@ -2,7 +2,8 @@
 # answer is worth. "?" is a question about a thing and "@" one about a person: "? list | the question | what to say about it".
 # The list is one in tools/lists.json, which holds every right answer; "-" means the whole list is right here.
 # Then the answers under what they are worth, exactly one of them 100. An answer on the list and not named here is worth 85.
-# "=" joins other ways to say one, "~" adds something to know about it.
+# A list with a * at its end has hundreds of names, each with what it is worth in the list; one placed here goes by this.
+# "&" is a person too, but not a player. "=" joins other ways to say one, "~" adds something to know about it.
 
 == day 1
 ? - | a position on a football field |
@@ -264,13 +265,13 @@
 60: Wisconsin~the Packers, Arizona~the Cardinals, Minnesota~the Vikings, Tennessee~the Titans, Nevada~the Raiders, North Carolina~the Panthers, Indiana~the Colts
 85: Maryland~the Ravens and the Commanders
 100: New Jersey=Jersey: The Giants and the Jets both play there, and neither one says so
-? - | a football video game |
-10: Madden=Madden NFL=Madden 94=Madden 95=Madden 96=Madden 97=Madden 98=Madden 99=Madden 2000=Madden 2001=Madden 2002=Madden 2003=Madden 2004=Madden 2005=Madden 05=Madden 06=Madden 07=Madden 08=Madden 09=Madden 10=Madden 11=Madden 12=Madden 13=Madden 15=Madden 16=Madden 17=Madden 18=Madden 19=Madden 20=Madden 21=Madden 22=Madden 23=John Madden Football=Madden 25=Madden 26=Madden 27=Madden 24, NCAA Football=NCAA=NCAA 14=NCAA Football 14, College Football 25=College Football 26=College Football 27=EA Sports College Football=CFB 25=CFB 26
-15: NFL Blitz=Blitz, Backyard Football=Backyard Sports Football, Retro Bowl=Retro Bowl College, Tecmo Bowl
-30: NFL 2K5=ESPN NFL 2K5=NFL 2K=2K football=ESPN NFL Football=NFL 2K1=NFL 2K2=NFL 2K3=2K5, NFL Street=NFL Street 2, Tecmo Super Bowl, Blitz: The League=Blitz the League 2, Madden Mobile=Madden NFL Mobile, Roblox football=Football Fusion=Ultimate Football, Doodle Football=Flick Kick Field Goal=Field Goal kicking game, Fortnite football
-60: NFL GameDay=GameDay, NFL Quarterback Club=Quarterback Club, NFL Fever, Maximum Football=Doug Flutie's Maximum Football, Wild Card Football, Axis Football, Legend Bowl, Front Office Football, Tecmo Super Bowl III, Sunday Rivals, NFL Head Coach=Head Coach, All-Pro Football 2K8, Joe Montana Football=Montana Football, Bill Walsh College Football, John Elway's Quarterback, Backbreaker, NFL Xtreme, NFL Tour, Arena Football=Kurt Warner's Arena Football Unleashed, Emmitt Smith Football, Troy Aikman NFL Football, 10-Yard Fight, Atari Football=Realsports Football=Football, NFL Rivals, NFL Pro Era
-85: Black College Football Xperience, Brutal Sports Football, MVP Football, Cyberball, College Football USA=College Football USA 97, Football Frenzy, Front Page Sports Football, Goal to Go, Grave Yardage, Great Football, High Impact Football, Super High Impact, Montana VR, NES Play Action Football=Play Action Football, Super Play Action Football, NFL Challenge, NFL Sports Talk Football=Sports Talk Football, PlayMaker Football, Quarterback Attack with Mike Ditka, Rushing Heroes, Sterling Sharpe: End 2 End, Super Bowl XX, ABC Monday Night Football, All American Football, TV Sports: Football, 4th and Inches, MicroLeague Football, Quick Hit Football, College Bowl, Gridiron Fight, NFL Pro 2012, NCAA College Football 2K3, NCAA GameBreaker, ESPN Sunday Night NFL=Sunday Night NFL, Computer Quarterback, Mac Pro Football
-100: Mutant League Football=Mutant Football League=Mutant League: Monsters and robots, land mines on the field, and you could kill the referee
+? - | a football game or series on PlayStation, Xbox or Nintendo that isn't Madden |
+10: NCAA Football=NCAA=NCAA 14=NCAA Football 14, College Football 25=College Football 26=College Football 27=EA Sports College Football=CFB 25=CFB 26=EA College Football
+15: NFL Blitz=Blitz, NFL Street=NFL Street 2=NFL Street 3, Backyard Football=Backyard Sports Football, Tecmo Bowl, NFL 2K5=ESPN NFL 2K5=NFL 2K=2K football=ESPN NFL Football=NFL 2K1=NFL 2K2=NFL 2K3=2K5
+30: Retro Bowl=Retro Bowl College, Tecmo Super Bowl, Blitz: The League=Blitz the League 2, NFL GameDay=GameDay, NFL Quarterback Club=Quarterback Club
+60: NFL Fever, Maximum Football=Doug Flutie's Maximum Football, Wild Card Football, Axis Football, Legend Bowl, Sunday Rivals, NFL Head Coach=Head Coach, All-Pro Football 2K8, Bill Walsh College Football, John Elway's Quarterback, Backbreaker, NFL Xtreme, NFL Tour, Arena Football=Kurt Warner's Arena Football Unleashed, Emmitt Smith Football, Troy Aikman NFL Football, 10-Yard Fight, NFL Pro Era, Joe Montana Football
+85: Cyberball, College Football USA=College Football USA 97, Tecmo Super Bowl III, NES Play Action Football=Play Action Football, Super Play Action Football, Sterling Sharpe: End 2 End, ABC Monday Night Football, All American Football, NCAA College Football 2K3, NCAA GameBreaker, ESPN Sunday Night NFL=Sunday Night NFL, NFL Football, Super High Impact, Football Fury, Capcom's MVP Football
+100: Mutant Football League=Mutant League Football=Mutant League: Monsters and robots, land mines on the field, and you can kill the referee
 @ WR threw TD | a wide receiver who has thrown a touchdown pass since 1999 | threw #
 10: Odell Beckham Jr., Julian Edelman, Antonio Brown
 15: Antwaan Randle El, Mohamed Sanu, Jarvis Landry
@@ -433,3 +434,617 @@
 60: Horse collar=Horse collar tackle, Illegal formation=Illegal procedure, Too many men=Too many men on the field=Illegal substitution, Block in the back=Illegal block in the back=Illegal block, Fourth down, Dead ball, Hands to the face=Illegal use of hands, Start the clock=Wind the clock=Wind it, Ineligible man downfield=Ineligible receiver, Roughing the kicker=Running into the kicker, Stop the clock, Out of bounds, Offsetting penalties=Offsetting fouls, Illegal shift, Interception=Turnover, Extra point=Two-point conversion, Illegal contact, Ejection=Disqualification=Player ejected
 85: Loss of down, Tripping, Illegal touching, Helping the runner=Pushing the runner, Reset the play clock, Uncatchable pass=Uncatchable, Invalid fair catch signal, Fair catch interference=Kick catch interference, Leaping, Illegal bat=Batting=Illegal kick, Chop block, Clipping, Crackback block=Peel back block, Low block=Illegal cut=Cut block, Blindside block, Hip-drop tackle, Illegal forward pass, Tipped pass=Touched pass, Ready for play, Half the distance, Down by contact=Down, Repeat the down=Replay the down, Forward progress, TV timeout, Player out of bounds, Ball out of the end zone
 100: Juggled pass=Bobbled pass=Juggled out of bounds: He moves both open hands up and down, like weighing two melons
+
+== day 10
+? - | something it can say next to a player's name on an NFL roster or injury report |
+10: Questionable, Out, Injured reserve=IR, Doubtful
+15: Practice squad, Active, Inactive, Probable
+30: Suspended, PUP=Physically unable to perform, Waived, Released=Cut, Full practice=Full participant, Limited=Limited practice=Limited participant, Did not practice=DNP
+60: Free agent, Franchise tag=Franchise tagged, Retired, Holdout=Did not report, Healthy scratch, Traded, Rookie, Starter, Backup
+85: NFI=Non-football injury=Non-football illness, Exempt list=Commissioner's exempt list, Designated to return=Designated for return, Reserve/future=Future contract, Unsigned, Restricted free agent, Exclusive rights free agent, Transition tag, Waived/injured=Waived injured, COVID list=Reserve/COVID-19, International exemption=International pathway, Left squad
+100: Emergency third quarterback=Emergency quarterback=Third quarterback=Emergency QB: He dresses but can only play if the first two get hurt
+@ TD for 3 teams* | someone who has scored for 3 or more different NFL teams since 1999 (touchdowns, not thrown) | scored for # teams
+100: Dan Campbell: Yes, that Dan Campbell. He was a tight end for the Giants, Cowboys and Lions
+? - | a company with its name on an NFL stadium right now |
+10: AT&T=ATT, MetLife, Mercedes-Benz=Mercedes, Gillette, Hard Rock=Hard Rock Cafe
+15: SoFi, Ford, Levi's=Levis, State Farm, U.S. Bank=US Bank, Nissan, Bank of America
+30: Allegiant=Allegiant Air, Caesars=Caesars Entertainment, Raymond James, Lucas Oil, Lincoln Financial=Lincoln Financial Group, M&T Bank=M and T Bank
+60: Lumen=Lumen Technologies, Acrisure, Huntington Bank=Huntington, Highmark, EverBank, Paycor, Empower, Reliant=Reliant Energy
+100: Northwest Federal Credit Union=Northwest=Northwest Federal: On the Commanders' stadium since 2024
+@ 20 sacks* | someone with 20 or more career sacks since 1999 | has #
+100: Antwan Odom: Five of his came in one game, for the Bengals in 2009
+? - | a nickname for a famous NFL defense, offense or line |
+10: Steel Curtain, Legion of Boom=LOB, Greatest Show on Turf
+15: Purple People Eaters, Monsters of the Midway, No Fly Zone, Doomsday Defense=Doomsday
+30: The Hogs=Hogs, Fearsome Foursome, Orange Crush, Killer Bs=Killer B's=Killer Bees, Dirty Birds, K-Gun
+60: New York Sack Exchange=Sack Exchange, No-Name Defense=No Name Defense, Air Coryell, Dome Patrol, Sacksonville, Big Blue Wrecking Crew, Triplets=The Triplets, Gang Green=Gang Green Defense, 46 Defense=Bears 46
+85: Electric Company=The Electric Company, Grits Blitz=Gritz Blitz, The Fun Bunch=Fun Bunch, The Smurfs=Smurfs, The Posse=Posse, Three Amigos=The Three Amigos, Bulls on Parade, Tampa 2, Bruise Brothers=The Bruise Brothers, Cardiac Cats, Cardiac Kids, Great Wall of Dallas=The Great Wall, The Marks Brothers=Marks Brothers, NASCAR package, Thunder and Lightning, Smash and Dash, Earth Wind and Fire=Earth Wind & Fire, Over the Hill Gang, Four Horsemen, Soul Patrol, Silver Rush
+100: Million Dollar Backfield: The 1950s 49ers, with four future Hall of Famers lined up behind the center
+@ 10 INT* | a defender with 10 or more career interceptions since 1999 | has #
+100: Kurt Coleman: Out of nowhere he had seven for the 15-1 Panthers in 2015
+& - | a coach who has won a college football national championship since 2000 |
+10: Nick Saban, Urban Meyer, Dabo Swinney, Kirby Smart
+15: Ed Orgeron, Jim Harbaugh, Pete Carroll
+30: Ryan Day, Les Miles, Jim Tressel, Bob Stoops, Mack Brown
+60: Jimbo Fisher, Curt Cignetti
+85: Gene Chizik, Bobby Bowden
+100: Larry Coker: Went 12-0 with Miami in 2001, his first year in charge of a college team
+
+== day 11
+? injuries | a body part that has been on the NFL injury report since 2015 | listed # time~
+10: Knee, Ankle, Shoulder, Hamstring, Foot, Head, Back
+15: Hand, Neck, Hip, Groin, Calf, Elbow, Wrist, Toe, Finger
+30: Thumb, Achilles, Quad, Ribs, Chest, Thigh, Eye
+60: Heel, Shin, Biceps, Triceps, Pectoral, Oblique, Abdomen, Forearm, Collarbone, Nose, Glute, Jaw
+100: Appendix: It has shown up on the report 5 times
+@ playoff TD* | someone who has scored a touchdown in the playoffs since 1999 (thrown ones don't count) | scored #
+100: Garry Gilliam: A Seahawks lineman who caught one from the punter in the title game against Green Bay
+& - | a character on the TV show The League |
+10: Taco MacArthur=Taco, Ruxin=Rodney Ruxin
+15: Andre Nowzick=Andre=Dr. Andre, Kevin MacArthur=Kevin, Jenny MacArthur=Jenny
+30: Pete Eckhart=Pete, Rafi
+60: Sofia Ruxin=Sofia, Dirty Randy=Randy, Shiva=Shivakamini=Shivakamini Somakandarkram
+85: Ellie MacArthur=Ellie, Baby Geoffrey=Geoffrey Ruxin=Geoffrey, Meegan Eckhart=Meegan, Russell Deramo=Russell=El Cunado, Trixie, Rupert Ruxin=Rupert, Ted Rappaport=Ted, Gina Gibiatti=Gina, Frank Gibiatti=Frank the Body=The Body, Spazz, Ashley, Bethesda, Mr. Friedman=Freaky Friedman, Bryce, Meghan, Lane, Pam, Lee Wei Lee, Brooke, April, Stu Pompeu=Box Stuffer
+100: Chuck: One of the two members nobody ever sees at the draft, played by Will Forte
+@ drafted since 2015* | a player drafted since 2015, any round | drafted in #
+100: Mitch Wishnowsky: A punter from Australia who used to fit windows. The 49ers took him in the fourth round
+? - | a kind of fantasy football league or scoring |
+10: PPR=Full PPR=Point per reception, Dynasty, Standard=Non-PPR, Snake draft=Snake, Keeper
+15: Half PPR=Half point PPR, Redraft, Best ball, Superflex=2QB=Two quarterback, Auction=Salary cap draft
+30: Guillotine, Survivor, IDP=Individual defensive player, Head-to-head=H2H, Daily=DFS
+60: TE premium=Tight end premium, Eliminator, Salary cap=Contract, Points only=Total points, Pick'em=Pick em
+85: Rotisserie=Roto, All-play, Zero RB, Bestball tournament, Pirate, Empire, Devy, Touchdown only=TD only, Slow draft, Linear draft, Third-round reversal, Playoff league
+100: Vampire: One team starts with no players and steals from everyone it beats
+@ kicker 20* | a kicker who has made 20 or more field goals since 1999 | made #
+100: Giorgio Tavecchio: Cut again and again, then made two from past 50 in his first game
+& - | someone who has been the Browns' head coach since 1999 |
+10: Kevin Stefanski
+15: Hue Jackson, Freddie Kitchens
+30: Romeo Crennel, Eric Mangini, Todd Monken
+60: Butch Davis, Mike Pettine, Pat Shurmur, Gregg Williams
+85: Rob Chudzinski, Chris Palmer
+100: Terry Robiskie: Took over for the last five games of 2004
+
+== day 12
+? - | a song from the Shakira and J.Lo Super Bowl halftime show (2020) |
+10: Hips Don't Lie, Jenny from the Block
+15: Whenever Wherever, On the Floor, Waka Waka=This Time for Africa
+30: She Wolf, Let's Get Loud, Waiting for Tonight, Get Right
+60: I Like It=I Like It Like That, Mi Gente, Born in the USA=Born in the U.S.A., Ain't It Funny
+85: Chantaje, Empire, Que Calor, Callaita, Love Don't Cost a Thing, Booty, El Anillo, We Will Rock You, Kashmir, Puerto Rico, Inevitable, Dare=La La La, Lento, En Barranquilla Me Quedo, Move, Mapale, Lean Back, Juicy Fruit
+100: Ojos Así=Ojos Asi=Eyes Like Yours: Shakira's belly dance number, half in Arabic
+@ TD since 2010* | someone who has scored an NFL touchdown since 2010 (thrown ones don't count) | scored #
+100: Donald Penn: A left tackle, well over 300 pounds, who caught four of them
+& - | a main character on the TV show Friday Night Lights |
+10: Eric Taylor=Coach Taylor=Coach, Tim Riggins=Riggins=Tim
+15: Matt Saracen=Saracen=QB1, Tami Taylor=Tami=Mrs. Taylor, Smash Williams=Smash=Brian Williams=Brian Smash Williams
+30: Jason Street=Street=Jason, Lyla Garrity=Lyla, Landry Clarke=Landry=Lance, Tyra Collette=Tyra, Julie Taylor=Julie, Vince Howard=Vince
+60: Buddy Garrity=Buddy, Billy Riggins=Billy, Luke Cafferty=Luke, Jess Merriweather=Jess, Becky Sproles=Becky, J.D. McCoy=JD=McCoy
+85: Grandma Saracen=Lorraine Saracen, Mindy Collette=Mindy=Mindy Riggins, Joe McCoy, Gracie Taylor=Gracie=Gracie Belle, Santiago Herrera=Santiago, Buddy Garrity Jr.=Buddy Jr, Voodoo Tatom=Voodoo, Mac McGill=Coach McGill, Angela Collette=Angela, Carlotta, Katie McCoy=Katie, Virgil Merriweather=Virgil=Big Mary, Stan Traub=Stan=Coach Traub, Tinker, Epyck
+100: Hastings Ruckle=Hastings: The basketball player who joins the Lions in the last season
+@ QB drafted* | a quarterback who has been drafted since 1990, any round | drafted in #
+100: Giovanni Carmazzi: The 49ers took him over Tom Brady in 2000, and he never played in a real game
+? - | a nickname for an NFL team's fans |
+10: Bills Mafia, Cheeseheads, Dawg Pound, 12s=12th Man=The 12s=Twelfth Man, Raider Nation
+15: Steeler Nation, Who Dat Nation=Who Dat=Who Dats, Chiefs Kingdom, Cowboys Nation, Terrible Towel=Terrible Towels
+30: The Faithful=Niner Faithful=49er Faithful, Black Hole=The Black Hole, Skol=Skol Nation=Skol Vikings, Birdgang=Bird Gang=Red Sea, Ravens Flock=Flock, Broncos Country
+60: Big Blue=Big Blue Nation, Patriots Nation=Pats Nation, Duval=Duuuval=Sacksonville, Bolt Gang=Bolt Fam=Bolt Family, Rams House=Whose House, Keep Pounding=Panther Nation, Dirty Birds=Rise Up, Hogettes=The Hogettes, Who Dey=Who Dey Nation, Lions Pride=One Pride=The Pride
+85: Dolfans=Fins Up=Phins, The Krewe=Bucs Krewe, Titan Up=Titans Nation, Gang Green=Jets Nation, Bear Down=Bears Nation, Battle Red=Bulls on Parade=The Bull Pen, Colts Nation=Horseshoe Nation, Burgundy Gold Nation=Commanders Nation, Eagles Nation=Bird Gang Philly, Packer Nation=Packer Backers=Packers Nation, Melon Heads=Watermelon Heads, The Mob Squad=Mob Squad, Hawks Nest, Jungle=The Jungle
+100: Franco's Italian Army: Steelers fans in the 1970s who wore army helmets for Franco Harris
+@ 200 catches* | someone with 200 or more career catches since 1999 | caught #
+100: Andrew Hawkins: Got his shot by trying out on a Michael Irvin reality show
+& - | someone who has been the Giants' head coach since 1999 |
+10: Tom Coughlin, Brian Daboll, John Harbaugh
+15: Ben McAdoo, Joe Judge
+30: Pat Shurmur
+60: Jim Fassel, Mike Kafka
+100: Steve Spagnuolo: Filled in for the last four games of 2017
+
+== day 13
+? - | a song The Weeknd did at his Super Bowl halftime show (2021) |
+10: Blinding Lights, Starboy
+15: Can't Feel My Face, Save Your Tears
+30: The Hills, I Feel It Coming
+60: Earned It
+85: Call Out My Name, After Hours
+100: House of Balloons: From his first mixtape, played as the bandaged dancers ran onto the field
+@ return TDs | someone with 4 or more special teams touchdowns since 1999, playoffs included | scored #
+10: Devin Hester, Tyreek Hill, Antonio Brown, Reggie Bush, DeSean Jackson
+15: Darren Sproles, Cordarrelle Patterson, Josh Cribbs, Dante Hall, Percy Harvin, Patrick Peterson, Julian Edelman
+30: Jacoby Jones, Ted Ginn Jr., Leon Washington, Steve Smith, Jamal Agnew, Rashid Shaheed, Ed Reed, Nyheim Hines
+60: Kene Nwangwu, Jakeem Grant, Trindon Holliday, Pacman Jones, Micah Hyde, Antwaan Randle El, Marcus Sherels, Brian Mitchell, Travis Benjamin, Nate Burleson, Eddie Drummond, Allen Rossum, Andre Roberts
+100: Micheal Spurlock: Ran back the first kickoff touchdown in Buccaneers history, after 32 seasons without one
+& - | a character in the movie The Replacements (last name is fine) |
+10: Shane Falco=Falco=Footsteps Falco
+15: Jimmy McGinty=McGinty=Coach McGinty
+30: Clifford Franklin=Franklin, Danny Bateman=Bateman, Nigel Gruff=Gruff=The Leg
+60: Annabelle Farrell=Annabelle, Fumiko=Jumbo Fumiko, Eddie Martel=Martel
+85: Brian Murphy=Murphy, Ray Smith=Earl Wilkinson=Wilkinson, Walter Cochran=Cochran, Jamal Jackson=Jamal, Andre Jackson=Andre, Pilachowski=Coach Pilachowski, Banes=Coach Banes, Wilson Carr=Carr, Malcolm LaMont=LaMont, Heather, Dawn, Pat Summerall=Summerall, John Madden=Madden
+100: Edward O'Neil=O'Neil=The owner: The Sentinels owner, one of Jack Warden's last roles
+@ top 100 since 2020* | a player taken in the top 100 picks of the draft since 2020 | drafted in #
+100: Jake Moody: The 49ers used the 99th pick on a kicker
+? - | a holiday that has had a real NFL game on it, playoffs included |
+10: Thanksgiving, Christmas=Christmas Day=Xmas
+15: Christmas Eve, New Year's Day=New Years, New Year's Eve
+30: Halloween, Black Friday, Veterans Day
+60: Martin Luther King Day=MLK Day, Labor Day, Columbus Day=Indigenous Peoples Day, Boxing Day
+85: Hanukkah=Chanukah, Kwanzaa, Yom Kippur, Rosh Hashanah, Diwali, Day of the Dead=Dia de los Muertos, All Saints Day, Lincoln's Birthday, Patriot Day=September 11, Epiphany=Three Kings Day, Canadian Thanksgiving, Chinese New Year=Lunar New Year, Festivus, Oktoberfest, Super Bowl Sunday
+100: Groundhog Day: The Super Bowl was played on February 2 in 2014 and again in 2020
+@ 20 INT season | a quarterback who has thrown 20 or more interceptions in a season since 2000 | did it # time~
+10: Jameis Winston, Brett Favre, Eli Manning, Ben Roethlisberger
+15: Peyton Manning, Philip Rivers, Drew Brees, Mark Sanchez, Jay Cutler, Baker Mayfield
+30: Carson Palmer, Ryan Fitzpatrick, Sam Howell, Geno Smith, Rex Grossman, Matthew Stafford, Andy Dalton, Joe Flacco
+60: DeShone Kizer, Jake Plummer, Jon Kitna, Vinny Testaverde, Kurt Warner, Tim Couch, Kerry Collins, Josh Freeman, Joey Harrington, Daunte Culpepper
+100: Quincy Carter: Threw 21 for Dallas in 2003 and still took them to the playoffs
+& - | someone who has been the Dolphins' head coach since 1999 |
+10: Mike McDaniel, Nick Saban
+15: Brian Flores, Adam Gase
+30: Jimmy Johnson, Jeff Hafley, Joe Philbin
+60: Dave Wannstedt, Tony Sparano, Cam Cameron
+85: Todd Bowles, Dan Campbell
+100: Jim Bates: Went 3-4 as the fill-in in 2004
+
+== day 14
+? - | a song from Katy Perry's Super Bowl halftime show (2015), guests included |
+10: Roar, Firework
+15: Teenage Dream, California Gurls=California Girls, Dark Horse
+30: I Kissed a Girl
+60: Work It, Get Ur Freak On=Get Your Freak On
+100: Lose Control: Missy Elliott's last one, on the night Left Shark stole the show
+@ TD SF* | someone who has scored a touchdown for the 49ers since 1999 (not thrown) | # touchdown~ for San Francisco
+100: Glen Coffee: Quit football at 23 and joined the Army
+& - | someone in the cast of The Longest Yard (the 2005 one) |
+10: Adam Sandler, Chris Rock
+15: Terry Crews, Nelly=Cornell Haynes Jr, Burt Reynolds
+30: Goldberg=Bill Goldberg, Steve Austin=Stone Cold=Stone Cold Steve Austin, Michael Irvin, Rob Schneider
+60: Bob Sapp, The Great Khali=Dalip Singh=Khali, Brian Bosworth=Boz, Bill Romanowski, Kevin Nash, Tracy Morgan, Courteney Cox, James Cromwell, William Fichtner, Chris Berman, Nicholas Turturro, Joey Diaz, Dan Patrick
+85: Jim Rome, Cloris Leachman, Ed Lauter, David Patrick Kelly, Allen Covert, Sean Salisbury, Lobo Sebastian, Steve Reevis, Eddie Bunker, Conrad Goode, Michael Papajohn, Brandon Molale, Rob Moore, Patrick Bristow, Lauren Sanchez, Todd Holland, Kuniva, Proof=Deshaun Holton, Bizarre=Rufus Johnson, Kon Artis=Denaun Porter, Swift=Swifty McVay, Christopher Neiman, Stink Fisher, John Hockridge, Shane Ralston, Walter Williamson, Kurt Alexander
+100: D12: Eminem's rap group are in the prison yard
+@ late Pro Bowl* | a player drafted in the fourth round or later since 1990 who has made a Pro Bowl | drafted in #
+100: Sean Morey: A seventh-rounder from Brown who made it for covering kicks
+? - | a car brand that has run a Super Bowl ad since 2020 |
+10: Toyota, Jeep, Kia
+15: BMW, Hyundai, Ram=Dodge Ram=Ram Trucks
+30: Chevrolet=Chevy, Volkswagen=VW, Cadillac, General Motors=GM
+60: Audi, Nissan, Porsche, Hummer=GMC=GMC Hummer=GMC Hummer EV
+85: Genesis, Ford
+100: Polestar: Its 2022 ad took shots at the other car companies and showed almost nothing but words
+@ 4 teams QB | a quarterback who has started games for 4 or more NFL teams since 1999 | started for #
+10: Ryan Fitzpatrick, Russell Wilson, Baker Mayfield, Sam Darnold, Joe Flacco
+15: Carson Wentz, Nick Foles, Jameis Winston, Kirk Cousins, Geno Smith, Jimmy Garoppolo, Teddy Bridgewater
+30: Tyrod Taylor, Case Keenum, Gardner Minshew, Andy Dalton, Jacoby Brissett, Josh McCown, Brian Hoyer, Mark Sanchez, Michael Vick, Daunte Culpepper, Sam Bradford
+60: Matt Cassel, Kyle Orton, Blaine Gabbert, Jeff Garcia, Trent Dilfer, Byron Leftwich, Jason Campbell, Kerry Collins, Jake Delhomme, Joshua Dobbs, Colt McCoy, Trevor Siemian, Mike Glennon
+100: Josh Johnson: Signed by 14 different teams, more than any other player ever
+& - | a head coach who has coached an NFL game in the 2026 season |
+10: Andy Reid, Sean McVay, Mike McCarthy, John Harbaugh, Jim Harbaugh, Kyle Shanahan, Dan Campbell
+15: Sean Payton, Nick Sirianni, Mike Vrabel, Ben Johnson, Matt LaFleur, Todd Bowles, Kevin O'Connell, Zac Taylor
+30: DeMeco Ryans, Dan Quinn, Robert Saleh, Kevin Stefanski, Mike Macdonald, Brian Schottenheimer, Aaron Glenn, Joe Brady, Liam Coen
+60: Kellen Moore, Shane Steichen, Dave Canales, Klint Kubiak, Todd Monken
+85: Jesse Minter, Jeff Hafley
+100: Mike LaFleur: Arizona's new coach, and Matt's little brother
+
+== day 15
+? - | a song from Justin Timberlake's Super Bowl halftime show (2018) |
+10: SexyBack=Sexy Back, Can't Stop the Feeling, Cry Me a River
+15: Mirrors, Rock Your Body
+30: Suit & Tie=Suit and Tie, My Love
+60: Filthy, Señorita=Senorita
+85: Until the End of Time, Supplies, Pusher Love Girl
+100: I Would Die 4 U=I Would Die for You: A duet with a giant video of Prince, in Prince's home city
+@ TD KC* | someone who has scored a touchdown for the Chiefs since 1999 (not thrown) | # touchdown~ for Kansas City
+100: Dontari Poe: A 346-pound tackle who ran one in, and threw one too
+& - | someone in the cast of Remember the Titans |
+10: Denzel Washington
+15: Ryan Gosling, Hayden Panettiere
+30: Donald Faison, Wood Harris, Will Patton
+60: Kate Bosworth, Ethan Suplee, Ryan Hurst, Kip Pardue
+85: Nicole Ari Parker, Craig Kirkwood, Burgess Jenkins, Earl Poitier=Earl C. Poitier, Gregory Alan Williams
+100: Neal Ghant: Plays Frankie Glascoe, and almost nobody can name him
+@ 1st Alabama | someone drafted in the first round out of Alabama since 2010 | drafted in #
+10: Julio Jones, Bryce Young, Tua Tagovailoa, Jahmyr Gibbs, DeVonta Smith, Mark Ingram
+15: Josh Jacobs, Jaylen Waddle, Najee Harris, Mac Jones, Amari Cooper, Jameson Williams, Will Anderson Jr., Pat Surtain II, Minkah Fitzpatrick
+30: Trent Richardson, Jerry Jeudy, Quinnen Williams, Calvin Ridley, Henry Ruggs III, Jonathan Allen, Ty Simpson, Ha Ha Clinton-Dix, Dallas Turner, Terrion Arnold
+60: Marlon Humphrey, Daron Payne, C.J. Mosley, Dont'a Hightower, O.J. Howard, Marcell Dareus, Kadyn Proctor, JC Latham, Evan Neal, Tyler Booker, Jihaad Campbell, Reuben Foster, Rolando McClain, Jedrick Wills
+100: James Carpenter: Seattle took the big guard 25th in 2011, and he started in a Super Bowl win
+? - | a movie that had a trailer during a Super Bowl from 2024 on |
+10: Deadpool & Wolverine=Deadpool and Wolverine=Deadpool 3=Deadpool, Superman, Inside Out 2, Wicked
+15: Twisters, Despicable Me 4, Toy Story 5, The Super Mario Galaxy Movie=Mario Galaxy=Super Mario Galaxy=Mario, Lilo & Stitch=Lilo and Stitch, The Mandalorian and Grogu=Mandalorian=Mandalorian and Grogu
+30: Dune: Part Two=Dune 2=Dune, How to Train Your Dragon, Jurassic World Rebirth=Jurassic World, Kung Fu Panda 4, F1=F1 The Movie, Thunderbolts=Thunderbolts*, Supergirl, Minions & Monsters=Minions 3=Minions, Mission: Impossible - The Final Reckoning=Mission Impossible=Final Reckoning
+60: The Fall Guy, Godzilla x Kong=Godzilla x Kong The New Empire=Godzilla vs Kong=Godzilla, Kingdom of the Planet of the Apes=Planet of the Apes, A Quiet Place: Day One=A Quiet Place, Bob Marley: One Love=Bob Marley=One Love, Scream 7=Scream, Smurfs=The Smurfs, M3GAN 2.0=Megan 2=M3gan, Project Hail Mary, Michael, IF=Imaginary Friends
+85: Novocaine, Hoppers, Disclosure Day, Knuckles
+100: The Further Mis-Adventures of Cliff Booth=Cliff Booth=Adventures of Cliff Booth: A surprise first look at Brad Pitt's stuntman getting his own movie
+@ QB TD pass* | a quarterback who has thrown a touchdown pass since 1999 | threw #
+100: Max Hall: Undrafted, and he beat the champion Saints in his first start for Arizona
+& coach 30* | an NFL head coach who has coached 30 or more games since 1999 |
+60: Mike Singletary, Steve Spurrier, Nick Saban, Joe Judge, Jim Zorn
+100: Greg Schiano: Had his defense dive at the other team's kneel-down in his second game with Tampa Bay
+
+== day 16
+? - | a famous offensive system |
+10: West Coast=West Coast offense, Air Raid, Spread=Spread offense, Triple option=Option=Option offense
+15: Wishbone, Wing-T=Wing T, Pro style=Pro-style, RPO=Run pass option
+30: Run and shoot=Run & shoot, Pistol=Pistol offense, I formation=I-form, Smashmouth=Ground and pound=Power run
+60: Air Coryell=Coryell, Flexbone, Veer, Single wing=Single-wing, No huddle=Hurry up=Up tempo, Wide zone=Outside zone=Shanahan offense, Read option=Zone read, Veer and shoot=Baylor offense
+85: K-Gun=K Gun, Erhardt-Perkins, Double wing=Double-wing, T formation=T-formation, Split-T=Split T, Power spread, Wildcat, A-11=A-11 offense, Run heavy, Multiple, Vertical, Ace, Notre Dame Box, Short punt, Marty Ball=Martyball, Pin and pull, Fun n gun=Fun and gun=Fun 'n' gun
+100: Greatest Show on Turf=Martz offense=Mike Martz: Mike Martz's version of Air Coryell put up 500 points three years running
+? - | a song from Usher's Super Bowl halftime show (2024) |
+10: Yeah=Yeah!, OMG=Oh My God
+15: My Boo, Burn, U Got It Bad=You Got It Bad
+30: Love in This Club, Caught Up, Confessions Part II=Confessions=Confessions Part 2
+60: If I Ain't Got You, Turn Down for What, U Don't Have to Call=You Don't Have to Call, Get Low
+85: Bad Girl, Superstar, Nice & Slow=Nice and Slow, Freek-a-Leek, Can You Feel It, Jumpman
+100: My Way: The one that opened the show, before most people noticed it had started
+@ TD Rodgers | someone who has caught 5 or more touchdowns from Aaron Rodgers | # touchdown~ from Rodgers
+10: Davante Adams, Jordy Nelson, Randall Cobb
+15: Greg Jennings, Aaron Jones, Allen Lazard, James Jones
+30: Donald Driver, Jermichael Finley, Marquez Valdes-Scantling, Robert Tonyan, Jimmy Graham, DK Metcalf, Garrett Wilson
+60: Richard Rodgers, John Kuhn, Eddie Lacy, Christian Watson, Pat Freiermuth, Jamaal Williams, Geronimo Allison, Marcedes Lewis
+85: Donald Lee, Andrew Quarless, James Starks
+100: Spencer Havner: A linebacker the Packers turned into a tight end
+& - | a character in the movie Little Giants |
+10: Icebox=Becky O'Shea=Becky=Becky Icebox O'Shea
+15: Danny O'Shea=Danny, Kevin O'Shea=Kevin
+30: Spike Hammersmith=Spike, Junior Floyd=Junior
+60: Rudy Zolteck=Rudy=Gasman=Zolteck, Rashid Hanon=Rashid=Hot Hands, Nubie, John Madden=Madden, Emmitt Smith
+85: Jake Berman=Jake=Berman, Tad Simpson=Tad, Marcus=The Toe, Timmy Moore=Timmy, Johnny Vennaro=Johnny=Viper, Mike Hammersmith, Sean Murphy=Murphy, Patty Floyd=Patty, Karen O'Shea=Karen, Debbie O'Shea=Debbie, Priscilla O'Shea=Priscilla, Coach Butz=Harold Butz=Butz, Briggs, Billy Patterson=Patterson, Fast Eddie, Cliff Parsons, Wilbur, Orville, Louise, Bruce Smith, Tim Brown
+100: Steve Emtman=Emtman: The first pick in the 1992 draft shows up on the bus with John Madden
+? - | a TV show that aired right after a Super Bowl since 1990 |
+10: The Office, Friends, The Simpsons
+15: Family Guy, This Is Us, Grey's Anatomy=Greys Anatomy, The Masked Singer=Masked Singer, Survivor
+30: American Dad, New Girl, Brooklyn Nine-Nine=Brooklyn 99, House=House MD, Glee, The Voice, Tracker, The Blacklist=Blacklist
+60: Criminal Minds, Undercover Boss, The X-Files=X Files, Malcolm in the Middle, The Equalizer=Equalizer, 60 Minutes, The Winter Olympics=Olympics=Winter Olympics, The Floor, Next Level Chef, The Late Show=Late Show with Stephen Colbert=Colbert
+85: Elementary, Alias, The Practice, 3rd Rock from the Sun=Third Rock from the Sun, 24: Legacy=24=24 Legacy, Homicide: Life on the Street=Homicide, 48 Hours, The John Larroquette Show, The Good Life, Extreme, Davis Rules, Grand Slam, Rock Paper Scissors, The Z-Suite=Z Suite, Jimmy Kimmel Live=Jimmy Kimmel
+100: The World's Best=Worlds Best: James Corden's talent show got the spot in 2019 and lasted one season
+@ undrafted 1000 | an undrafted player who has had a 1,000-yard season, running or receiving, since 1999 | did it # time~
+10: Wes Welker, Arian Foster, Adam Thielen, Antonio Gates, Victor Cruz
+15: Priest Holmes, LeGarrette Blount, Raheem Mostert, Jakobi Meyers, Rico Dowdle
+30: Rod Smith, Willie Parker, Miles Austin, Doug Baldwin, James Robinson, Phillip Lindsay, Fred Jackson
+60: Robby Anderson, Ryan Grant, BenJarvus Green-Ellis, C.J. Anderson, Tyrell Williams, Allen Hurns, Terrelle Pryor, Nate Washington, Lance Moore, Dominic Rhodes, Chris Ivory
+100: Mike Furrey: A safety for the Rams one year, and catching 98 passes for the Lions the next
+& - | someone who has been the Jets' head coach since 1999 |
+10: Rex Ryan, Robert Saleh
+15: Aaron Glenn, Adam Gase, Todd Bowles
+30: Herm Edwards
+60: Eric Mangini, Bill Parcells, Jeff Ulbrich
+100: Al Groh: One year, 9-7, then he left for his old college
+
+== day 17
+? - | an award the NFL gives out every season |
+10: MVP=Most Valuable Player, Rookie of the Year, Defensive Player of the Year=DPOY
+15: Offensive Player of the Year=OPOY, Coach of the Year, Comeback Player of the Year=Comeback Player, Super Bowl MVP
+30: Offensive Rookie of the Year=OROY, Defensive Rookie of the Year=DROY, Walter Payton Man of the Year=Man of the Year=Walter Payton
+60: Assistant Coach of the Year, Protector of the Year, Player of the Week, Rookie of the Week, Air & Ground Player of the Year=FedEx Air and Ground=Air and Ground, All-Pro, Pro Bowl MVP
+85: Deacon Jones Award=Deacon Jones=Sack leader award, Jim Brown Award=Jim Brown=Rushing leader award, Salute to Service Award=Salute to Service, Executive of the Year, Fan of the Year, Player of the Month, Moment of the Year, Play of the Year, Alan Page Community Award=Alan Page Award, Don Shula Coach of the Year=High School Coach of the Year, Inspire Change
+100: Art Rooney Sportsmanship Award=Art Rooney Award=Sportsmanship Award=Art Rooney: The players vote for the best sport on the field
+? - | a song Kendrick Lamar did at his Super Bowl halftime show (2025) |
+10: Not Like Us, Humble
+15: DNA, Luther, TV Off
+30: All the Stars, Squabble Up
+60: Euphoria, Peekaboo
+85: Man at the Garden, Wacced Out Murals
+100: Bodies: He opened on the hood of a Buick with a song that wasn't even out
+@ TD GB* | someone who has scored a touchdown for the Packers since 1999 (not thrown) | # touchdown~ for Green Bay
+100: B.J. Raji: A 337-pound nose tackle who took one back in the title game and danced
+? - | a city that had a team in NFL Europe or the World League |
+10: Berlin, Frankfurt, London
+15: Barcelona, Amsterdam
+30: Hamburg, Cologne, Düsseldorf=Dusseldorf=Rhein=Rhine
+60: Edinburgh=Glasgow=Scotland, Montreal, Orlando, New York=New Jersey=East Rutherford
+85: Birmingham, San Antonio, Sacramento, Columbus=Ohio
+100: Raleigh=Durham=Raleigh-Durham: The Skyhawks went 0-10 in 1991 and never played again
+& - | someone in the cast of The Waterboy |
+10: Adam Sandler
+15: Kathy Bates, Henry Winkler
+30: Fairuza Balk, Rob Schneider, Lawrence Taylor
+60: Jerry Reed, Paul Wight=Big Show=The Giant=Captain Insano, Jimmy Johnson, Bill Cowher, Lee Corso, Dan Patrick, Dan Fouts, Clint Howard, Peter Dante, Blake Clark
+85: Larry Gilliard Jr.=Larry Gilliard, Jonathan Loughran, Allen Covert, Kevin Farley, Robert Kokol, Frank Coraci, Brent Musburger, Chris Fowler, Todd Holland, Jamie Williams, Soon Hee Newbold, Trevor Miller, Jennifer Bini Taylor, Marc Kittay
+100: Lynn Swann: The Steelers Hall of Famer plays himself, calling the game on TV
+@ WR top 2 rounds* | a wide receiver drafted in the first two rounds since 2000 | drafted in #
+100: Jerome Simpson: The one who did a front flip over a defender and stuck the landing in the end zone
+& - | someone who has been on ESPN's College GameDay team |
+10: Lee Corso, Kirk Herbstreit, Pat McAfee, Nick Saban
+15: Desmond Howard, Rece Davis
+30: Chris Fowler, David Pollack, Maria Taylor, Samantha Ponder=Sam Ponder, Robert Griffin III
+60: Erin Andrews, Tom Rinaldi, Pete Thamel, Chris Fallica=The Bear=Bear, Stanford Steve=Steve Coughlin, Jess Sims, Gene Wojciechowski
+85: Jen Lada, Katie Feeney, Trev Alberts, Tim Brando, Bob Carpenter, Beano Cook, Craig James, Rocket Ismail, Norm Hitzges
+100: Nick Lachey: The 98 Degrees singer was a contributor in 2005
+
+== day 18
+? - | a stat a defensive player can rack up |
+10: Tackles=Total tackles, Sacks, Interceptions=Picks
+15: Forced fumbles, Fumble recoveries, Pass breakups=Passes defended=Pass deflections=PBU
+30: Tackles for loss=TFL, Defensive touchdowns=Touchdowns, Solo tackles, QB hits=Quarterback hits, Safeties
+60: Assists=Assisted tackles, Pressures=QB pressures, Pick sixes=Pick six, Blocked kicks=Blocked field goals, Missed tackles, Hurries=QB hurries, Interception return yards=Return yards
+85: Stuffs=Run stops=Stops, Double teams=Double team rate, Completions allowed=Completion percentage allowed, Yards allowed, Targets, Pass rush win rate=Win rate, Snaps, Batted passes=Batted balls=Tipped passes, Passer rating allowed, Touchdowns allowed, Sack yards, Fumble return yards, Penalties, Knockdowns, Blitzes, Havoc plays, Coverage snaps, Dropped interceptions, Half sacks, Defensive two-point returns, Games started
+100: Forced incompletions=Forced incompletion: A tougher version of the pass breakup, charted by people watching every play
+? - | a song from Bad Bunny's Super Bowl halftime show (2026), guests included |
+10: Tití Me Preguntó=Titi Me Pregunto, DTMF=Debi Tirar Mas Fotos
+15: Baile Inolvidable, Nuevayol=Nueva Yol=New York
+30: Yo Perreo Sola, Monaco, Die with a Smile
+60: Eoo=Eo, Voy a Llevarte Pa' PR=Voy a Llevarte Pa PR, El Apagon, Gasolina
+85: Cafe con Ron, Safaera, Party, Dale Don Dale, Noche de Travesura, Pa' Que Retozen
+100: Lo Que Le Pasó a Hawaii=Lo Que Le Paso a Hawaii=Hawaii: Ricky Martin came out to sing it
+@ TD PHI* | someone who has scored a touchdown for the Eagles since 1999 (not thrown) | # touchdown~ for Philadelphia
+100: Chris Maragos: A special teamer who got one off a blocked punt in 2014
+? - | a U.S. state with no NFL stadium in it |
+10: Alabama, Hawaii, Alaska, Oklahoma
+15: Kentucky, Oregon, Utah, Virginia, South Carolina, Connecticut
+30: Arkansas, Mississippi, Iowa, Nebraska, Idaho, Kansas, Montana, Wyoming, Maine
+60: New Mexico, West Virginia, North Dakota, South Dakota, Vermont, New Hampshire
+85: Delaware
+100: Rhode Island: Its Providence Steam Roller won the NFL title in 1928, and three years later they were gone
+& - | someone in the cast of The Blind Side |
+10: Sandra Bullock
+15: Tim McGraw
+30: Kathy Bates, Quinton Aaron
+60: Lily Collins, Jae Head, Nick Saban
+85: Ray McKinnon, Kim Dickens, Adriane Lenox, IronE Singleton, Sharon Conley, Brandon Rivers, Lou Holtz, Phillip Fulmer, Tommy Tuberville, Houston Nutt, Tom Lemming
+100: Ed Orgeron=Coach O: Plays himself on the recruiting trail, years before he won it all at LSU
+@ 1st round* | a player drafted in the first round since 2000 | drafted in #
+100: Sebastian Janikowski: The Raiders spent the 17th pick of the 2000 draft on a kicker
+& ref50 | an NFL referee (the one in the white hat) who has worked 50 or more games since 1999 | # games
+10: Ed Hochuli, Gene Steratore
+15: Mike Carey, Jeff Triplette, Carl Cheffers, Clete Blakeman
+30: Jerome Boger, Shawn Hochuli, Walt Coleman, Tony Corrente, Bill Vinovich, Brad Allen, Ron Torbert
+60: Shawn Smith, John Hussey, Craig Wrolstad, Terry McAulay, Walt Anderson, John Parry, Pete Morelli, Clay Martin, Alex Kemp, Adrian Hill, Land Clark, Brad Rogers, Scott Novak
+100: Johnny Grier: The first Black referee in NFL history
+
+== day 19
+? - | a kind of block in football |
+10: Pancake=Pancake block, Cut block=Cut, Chop block=Chop, Pass block=Pass blocking, Run block=Run blocking
+15: Block in the back, Lead block=Lead, Double team=Double team block, Trap=Trap block, Pull=Pulling
+30: Crackback=Crackback block=Crack block, Blindside block=Blindside, Zone block=Zone blocking, Chip=Chip block, Down block, Screen block=Screen
+60: Reach block=Reach, Kick-out block=Kick out block=Kickout, Clip=Clipping, Low block=Block below the waist, Drive block=Base block, Combo block=Combination block, Seal block=Seal, Slide protection=Slide, Stalk block=Downfield block
+85: Wham=Wham block, Sift=Sift block, Scoop=Scoop block, Hinge=Hinge block, Arc block=Arc, Fold block=Fold, Cross block, Cutoff block=Cut off block, Slip block, Hook block, Wedge=Wedge block, Split flow, Max protect, Iso block=Iso, Big on big, Man block=Man blocking, Hi-lo, Punt block=Blocked punt
+100: Peel back block=Peelback=Peel back=Peel: Running back toward your own end zone to hit someone, banned for good reason
+? - | a song from the Dr. Dre, Snoop, Eminem and Kendrick halftime show (2022) |
+10: Lose Yourself, Still D.R.E.=Still Dre, In da Club
+15: California Love, The Next Episode, Alright
+30: Family Affair, Forgot About Dre
+60: No More Drama, M.A.A.D City=Mad City
+85: Nuthin' but a G Thang=G Thang=Nothin But a G Thang
+100: I Ain't Mad at Cha=I Aint Mad at Ya: Dr. Dre played it on the piano for Tupac
+@ 4 TD game | a runner or receiver who has scored 4 or more touchdowns in one game since 2005 | did it # time~
+10: Alvin Kamara, Derrick Henry, Christian McCaffrey, LaDainian Tomlinson, Randy Moss
+15: Jamaal Charles, Marshawn Lynch, Terrell Owens, De'Von Achane, Raheem Mostert, Travis Kelce, Jonathan Taylor, Jahmyr Gibbs
+30: Todd Gurley, Dalvin Cook, Aaron Jones, Joe Mixon, Austin Ekeler, Chase Claypool, Leonard Fournette, Shaun Alexander, Reggie Bush, Gabe Davis
+60: Doug Martin, LeGarrette Blount, Marvin Jones, Darren McFadden, Maurice Jones-Drew, Kenyan Drake, Tevin Coleman, Danny Woodhead, Eric Decker, Rhamondre Stevenson, Brian Westbrook, Steven Jackson, Larry Johnson, Jamal Lewis, DeAngelo Williams
+100: Jonas Gray: Four against the Colts in 2014, then he slept through his alarm and barely played again
+? - | a stadium that has hosted a real NFL game since 1999, by any name it has had |
+10: Lambeau Field=Lambeau, Arrowhead Stadium=Arrowhead=GEHA Field at Arrowhead Stadium=GEHA Field, AT&T Stadium=Cowboys Stadium=Jerry World=AT and T Stadium=Jerryworld, MetLife Stadium=New Meadowlands Stadium=MetLife, SoFi Stadium=SoFi, Soldier Field
+15: Gillette Stadium=Gillette=CMGI Field, Lincoln Financial Field=The Linc, Superdome=Louisiana Superdome=Mercedes-Benz Superdome=Caesars Superdome, Acrisure Stadium=Heinz Field=Acrisure, Allegiant Stadium=Allegiant, Ford Field, Highmark Stadium=Ralph Wilson Stadium=New Era Field=Bills Stadium=Rich Stadium, Hard Rock Stadium=Pro Player Stadium=Dolphin Stadium=Dolphins Stadium=Sun Life Stadium=Land Shark Stadium=Joe Robbie Stadium=New Miami Stadium, Lumen Field=Seahawks Stadium=Qwest Field=CenturyLink Field=Century Link Field, Mercedes-Benz Stadium=Atlanta Stadium
+30: Levi's Stadium=Levis, Lucas Oil Stadium=Lucas Oil, M&T Bank Stadium=PSINet Stadium=Ravens Stadium=M and T Bank Stadium, Raymond James Stadium=Ray Jay=Raymond James, U.S. Bank Stadium=US Bank Stadium, Empower Field at Mile High=Empower Field=Mile High=Invesco Field at Mile High=Sports Authority Field at Mile High=Broncos Stadium at Mile High=Invesco Field=Sports Authority Field, State Farm Stadium=University of Phoenix Stadium=Cardinals Stadium, NRG Stadium=Reliant Stadium=NRG, Bank of America Stadium=Ericsson Stadium=Carolinas Stadium, Paycor Stadium=Paul Brown Stadium, Huntington Bank Field=Cleveland Browns Stadium=FirstEnergy Stadium=First Energy Stadium, Nissan Stadium=Adelphia Coliseum=The Coliseum=LP Field, Northwest Stadium=FedExField=FedEx Field=Jack Kent Cooke Stadium=Redskins Stadium=Commanders Field, Wembley Stadium=Wembley, Tottenham Hotspur Stadium=Tottenham Stadium=Tottenham=Spurs Stadium
+60: EverBank Stadium=Alltel Stadium=Jacksonville Municipal Stadium=EverBank Field=TIAA Bank Field=TIAA Bank Stadium, Texas Stadium, Giants Stadium=The Meadowlands=Meadowlands, Candlestick Park=3Com Park=Monster Park=Candlestick, Los Angeles Memorial Coliseum=LA Coliseum=LA Memorial Coliseum, Oakland Coliseum=Network Associates Coliseum=McAfee Coliseum=O.co Coliseum=Overstock.com Coliseum=RingCentral Coliseum=Ring Central Coliseum=Oakland-Alameda County Coliseum, Qualcomm Stadium=Jack Murphy Stadium=San Diego Stadium=SDCCU Stadium, Metrodome=Hubert H. Humphrey Metrodome=Mall of America Field=Humphrey Dome, Georgia Dome, RCA Dome=Hoosier Dome, Veterans Stadium=The Vet, Three Rivers Stadium=Three Rivers, StubHub Center=Dignity Health Sports Park=Home Depot Center=Stub Hub, Azteca Stadium=Estadio Azteca=Estadio Banorte=Azteca, Edward Jones Dome=TWA Dome=Trans World Dome=The Dome at America's Center=Dome at America's Center=Rams Dome, Allianz Arena=FC Bayern Munich Stadium, Bernabéu=Bernabeu=Santiago Bernabeu
+85: Pontiac Silverdome=Silverdome, Foxboro Stadium=Foxborough Stadium=Sullivan Stadium=Schaefer Stadium, Old Mile High Stadium=Mile High Stadium, Kingdome=Seattle Kingdome, Riverfront Stadium=Cinergy Field, Sun Devil Stadium=Mountain America Stadium, Husky Stadium, Huntington Bank Stadium=TCF Bank Stadium, Memorial Stadium=Illinois Memorial Stadium=Memorial Stadium (Champaign)=Gies Memorial Stadium, Rogers Centre=SkyDome, Alamodome=Alamo Dome, Twickenham Stadium=Twickenham, Deutsche Bank Park=Waldstadion=Commerzbank Arena, Arena Corinthians=Neo Quimica Arena, Croke Park, Olympiastadion=Olympic Stadium Berlin=Berlin Olympic Stadium=Olympic Stadium, Maracanã Stadium=Maracana=Maracana Stadium, Melbourne Cricket Ground=MCG, Stade de France
+100: Tiger Stadium=LSU Stadium=Death Valley=LSU: LSU's stadium. The Saints played four games there in 2005 after Hurricane Katrina
+? - | a food, drink or restaurant that has been in the name of a college bowl game since 2000 |
+10: Pop-Tarts, Orange, Peach, Sugar
+15: Potato=Potatoes=Idaho Potato, Cheez-It=Cheez It=Cheez-Its, Mayo=Duke's Mayo=Mayonnaise, Chick-fil-A=Chick Fil A
+30: Tostitos, Outback=Outback Steakhouse, Buffalo Wild Wings=BDubs, Citrus
+60: Popeyes, Little Caesars, Papa Johns=Papa John's=PapaJohns.com, Tony the Tiger=Frosted Flakes=Kellogg's Frosted Flakes, Reese's
+85: Beef 'O' Brady's=Beef O'Brady's, Zaxby's, Kraft, Emerald Nuts=Emerald, Walnuts=Diamond Walnut, Scooter's Coffee=Scooters Coffee, Walk-On's, Avocados from Mexico=Avocado=Avocados, Kinder's, Gin & Juice=Gin and Juice
+100: Cheribundi=Tart Cherry=Cherry Juice=Cherry: A tart cherry juice had its name on the Boca Raton Bowl
+@ top 10 pick* | a top 10 pick in the NFL Draft since 1990 | drafted in #
+100: Bruce Pickens: Third overall in 1991, then he sat out into October over his contract
+& - | someone who has been part of Fox NFL Sunday |
+10: Terry Bradshaw, Michael Strahan, Howie Long
+15: Rob Gronkowski, Jimmy Johnson, Erin Andrews, Curt Menefee, Jay Glazer
+30: Tony Gonzalez, Julian Edelman, Joe Buck, Mike Pereira, Charissa Thompson, Pam Oliver, Sean Payton
+60: James Brown, Frank Caliendo, Rob Riggle, Jimmy Kimmel, Jillian Barberie, Cris Collinsworth
+85: Ronnie Lott, Barry Switzer, Chris Myers, Jeanne Zelasko, Priscilla Hojiwala, Cousin Sal=Sal Iacono, Cleatus=Cleatus the Robot
+100: Jim Cantore: The Weather Channel's storm chaser did the forecasts in 1999
+
+== day 20
+& - | a player, coach or owner with an NFL rule named after them |
+10: Tom Brady=Brady Rule, Dan Rooney=Rooney=Rooney Rule
+15: Calvin Johnson, Hines Ward
+30: Mel Blount, Deacon Jones, Roy Williams, Emmitt Smith, Ty Law, Deion Sanders, Lester Hayes
+60: Bert Emanuel, Ken Stabler, Carson Palmer, Jerome Bettis, Ricky Williams, Tom Dempsey, Brock Purdy
+85: Isaac Curtis, Lou Groza, Phil Dawson, Neil Smith, Shawne Merriman, Fran Tarkenton, Bronko Nagurski, Jim Schwartz, Bill Polian, Dave Casper, Mark Gastineau
+100: Greg Pruitt: His jerseys kept ripping off in tacklers' hands, so the NFL banned tear-away jerseys
+? - | a song from Beyoncé's Super Bowl halftime show (2013) |
+10: Single Ladies=Put a Ring on It, Crazy in Love
+15: Halo
+30: Run the World=Girls=Run the World Girls, Love on Top
+60: Independent Women=Independent Women Part I, Baby Boy
+85: End of Time
+100: Bootylicious: The moment Kelly and Michelle popped up out of the stage
+@ RB 10 TD* | a running back with 10 or more career rushing touchdowns since 1999 | ran for #
+100: Samkon Gado: He's a doctor now
+? - | a stadium with a roof (or a roof that closes) that has hosted a real NFL game |
+10: AT&T Stadium=Cowboys Stadium=Jerry World, Superdome=Caesars Superdome=Mercedes-Benz Superdome, SoFi Stadium=SoFi, Ford Field, Allegiant Stadium=Allegiant
+15: Lucas Oil Stadium=Lucas Oil, U.S. Bank Stadium=US Bank Stadium, Mercedes-Benz Stadium, State Farm Stadium=University of Phoenix Stadium, Reliant Stadium=NRG Stadium=NRG
+30: Metrodome=Humphrey Dome, Georgia Dome, Astrodome, Pontiac Silverdome=Silverdome
+60: RCA Dome=Hoosier Dome, Kingdome, Edward Jones Dome=Trans World Dome=TWA Dome=The Dome at America's Center
+85: Alamodome, Deutsche Bank Park=Waldstadion, Santiago Bernabéu=Bernabeu=Santiago Bernabeu, Rogers Centre=SkyDome
+100: Chicago Stadium: A blizzard moved the 1932 title game into a hockey arena, on an 80-yard field
+? - | a college bowl game from the 2026-27 season |
+10: Rose Bowl, Sugar Bowl, Orange Bowl, Cotton Bowl
+15: Peach Bowl, Fiesta Bowl, Pop-Tarts Bowl=Pop Tarts Bowl, Citrus Bowl
+30: Alamo Bowl, Duke's Mayo Bowl=Dukes Mayo Bowl=Mayo Bowl, Gator Bowl, Sun Bowl, Las Vegas Bowl, Liberty Bowl, Famous Idaho Potato Bowl=Idaho Potato Bowl=Potato Bowl, Holiday Bowl
+60: Music City Bowl, Texas Bowl, Independence Bowl, Pinstripe Bowl, Armed Forces Bowl, Hawaii Bowl, New Orleans Bowl, Boca Raton Bowl, Fenway Bowl, Senior Bowl, Birmingham Bowl, Military Bowl, ReliaQuest Bowl=Outback Bowl
+85: Frisco Bowl, New Mexico Bowl, Gasparilla Bowl, Myrtle Beach Bowl, Cure Bowl, Arizona Bowl, First Responder Bowl, Cactus Bowl=Rate Bowl, 68 Ventures Bowl, Celebration Bowl, Salute to Veterans Bowl=Camellia Bowl, Frisco Football Classic, Puerto Rico Bowl, Hula Bowl, East-West Shrine Bowl=Shrine Bowl, HBCU Legacy Bowl, Poinsettia Bowl
+100: San Juan Bowl: Brand new this year, in a baseball stadium in Puerto Rico
+@ late QB | a quarterback drafted after the fourth round, or not at all, who has started 20 or more games since 1999 |
+10: Tom Brady, Brock Purdy, Tony Romo, Kurt Warner
+15: Ryan Fitzpatrick, Matt Hasselbeck, Tyrod Taylor, Gardner Minshew, Case Keenum
+30: Matt Cassel, Jake Delhomme, Jeff Garcia, Marc Bulger, Derek Anderson, Taylor Heinicke, Brian Hoyer, Trevor Siemian
+60: Trent Green, Brad Johnson, Mark Brunell, Jon Kitna, Doug Flutie, Nick Mullens, Matt Moore, Bruce Gradkowski, Shaun Hill, Kelly Holcomb, Jay Fiedler
+100: Shane Matthews: Beat the 49ers and the Browns in overtime, a week apart, for the 2001 Bears
+? - | a football movie made before 2000 with 10,000 or more ratings on IMDb |
+10: The Waterboy, Rudy, Little Giants
+15: Any Given Sunday, Varsity Blues, Jerry Maguire, Forrest Gump, The Longest Yard
+30: Dazed and Confused, The Last Boy Scout, Ace Ventura=Ace Ventura Pet Detective, The Program, Necessary Roughness, Fast Times at Ridgemont High=Fast Times
+60: School Ties, Wildcats, All the Right Moves, Lucas, M*A*S*H=Mash, Heaven Can Wait, Revenge of the Nerds, Buffalo '66=Buffalo 66, Teen Wolf
+85: Black Sunday, Against All Odds
+100: Horse Feathers: The Marx Brothers score the winning touchdown in a chariot, in 1932
+
+== day 21
+? - | something on the NFL calendar every year |
+10: The Draft=NFL Draft=Draft, Super Bowl, Training camp, Preseason, Free agency
+15: Combine=Scouting Combine=NFL Combine, Playoffs, Bye week=Bye, Pro Bowl, Trade deadline, Thanksgiving games=Thanksgiving, Regular season
+30: OTAs=Organized team activities, Minicamp=Mandatory minicamp, Hall of Fame Game, Schedule release, Wild Card weekend=Wild Card round=Wild Card, Senior Bowl, Kickoff Game=Opening night=Kickoff
+60: Legal tampering=Legal tampering period, Rookie minicamp, Roster cuts=Cut day=Final cuts=53-man roster cuts, Black Monday, Divisional round, Conference championships=AFC Championship=NFC Championship=Championship Sunday, NFL Honors, Pro days=Pro day, Franchise tag deadline, International games=London games
+85: League meetings=Owners meetings, Media night=Super Bowl Opening Night=Media day, Joint practices, Supplemental draft, Waiver claims=Waivers, Hall of Fame enshrinement=Enshrinement, Coaching interviews, Christmas games, Undrafted free agency, Rookie symposium=Rookie Transition Program, New league year, Shrine Bowl=East-West Shrine Bowl, Fifth-year option deadline
+100: Top 30 visits=30 visits=Pre-draft visits: Each team can fly in 30 draft prospects, and everyone tracks who
+? - | a song Rihanna did at her Super Bowl halftime show (2023) |
+10: Umbrella, Diamonds, We Found Love
+15: Work, Rude Boy, Only Girl=Only Girl In the World
+30: Run This Town, Where Have You Been
+60: All of the Lights, Wild Thoughts, Pour It Up, BBHMM=Bitch Better Have My Money=Better Have My Money
+85: Birthday Cake, Phresh Out the Runway, Cockiness, Kiss It Better, Numb, Pose
+100: S&M=S and M=SandM: Just a taste of it, mixed into We Found Love
+@ TD 2025* | someone who scored a touchdown in the 2025 NFL season (thrown ones don't count) | scored #
+100: Tristan Wirfs: The Buccaneers' 320-pound left tackle caught one in the end zone
+? - | a state that has hosted a Super Bowl |
+10: Florida, California
+15: Louisiana, Texas, Arizona
+30: Georgia, Nevada
+60: Michigan, Minnesota, New Jersey
+100: Indiana: Once, in 2012, when the Giants beat the Patriots
+? - | a top-level college football conference, now or since 2000 |
+10: SEC=Southeastern Conference, Big Ten=Big 10
+15: ACC=Atlantic Coast Conference, Big 12=Big Twelve
+30: Pac-12=Pac 12=Pac-10=Pac 10
+60: Mountain West, American=AAC=American Athletic Conference, Big East
+85: Sun Belt, MAC=Mid-American=Mid American Conference, Conference USA=C-USA=CUSA
+100: WAC=Western Athletic Conference: Boise State's old home stopped playing football after 2012
+@ no Pro Bowl 1st* | a first-round pick from 2000 to 2020 who has never made a Pro Bowl | drafted in #
+100: Vernon Gholston: The sixth pick in 2008, a pass rusher who never got a sack
+? - | a football movie based on a true story, with 10,000 or more ratings on IMDb |
+10: Remember the Titans, The Blind Side, Rudy
+15: Invincible, Friday Night Lights, We Are Marshall, Gridiron Gang
+30: Radio, Concussion, The Express=The Express: The Ernie Davis Story, American Underdog, When the Game Stands Tall, 80 for Brady
+60: Home Team, 12 Mighty Orphans=Twelve Mighty Orphans, O.J.: Made in America=OJ Made in America
+85: Brian Banks
+100: Greater: Brandon Burlsworth went from walk-on to All-American at Arkansas
+
+== day 22
+? - | a stat kept for quarterbacks |
+10: Touchdowns=Passing touchdowns=TDs, Interceptions=Picks, Passing yards=Yards, Completion percentage=Completion %, Passer rating=Rating=QB rating
+15: Completions, Attempts=Pass attempts, QBR=Total QBR, Rushing yards, Sacks=Sacks taken, Wins=Record=QB wins
+30: Yards per attempt=YPA, Fumbles, EPA=Expected points added, Rushing touchdowns, Completion percentage over expected=CPOE
+60: Time to throw, Air yards=Intended air yards, First downs, Longest pass=Long, Game-winning drives=Game winning drives, Fourth quarter comebacks=4th quarter comebacks, Yards per game, TD to INT ratio=Touchdown to interception ratio
+85: Adjusted yards per attempt=AY/A=ANY/A, Success rate, Turnover-worthy plays=Turnover worthy plays, Big-time throws=Big time throws, Drops, Throwaways, Batted passes, Pressures=Pressure rate, On-target percentage=On target throws, Third down percentage=Third down conversions, DVOA, WAR, Yards after catch, Interception percentage, Touchdown percentage, Sack percentage, Pocket time, Starts, Games played, Depth of target=ADOT=Average depth of target, Two-point conversions, Snaps, Bad throws, Red zone touchdowns=Red zone percentage, Deep ball completions, Pass yards per completion=Yards per completion, Hurries, Knockdowns
+100: Aggressiveness=Tight window throws=Aggressiveness percentage: How often he throws with a defender within a yard of the catch
+? - | a city outside the U.S. where NFL teams have played a game, preseason counts |
+10: London, Mexico City
+15: Munich, Frankfurt, Toronto, Berlin
+30: São Paulo=Sao Paulo, Madrid, Dublin, Paris, Rio de Janeiro=Rio
+60: Tokyo, Melbourne, Barcelona, Montreal, Vancouver
+85: Sydney, Osaka, Monterrey, Hamilton, Ottawa, Winnipeg
+100: Gothenburg=Goteborg: The Vikings and Bears played a preseason game in Sweden in 1988
+@ 10 TDs* | someone who has scored 10 or more NFL touchdowns since 1999 (thrown ones don't count) | scored #
+100: Mike Vrabel: A linebacker, and every regular season pass he ever caught was a touchdown
+? - | an SEC school's mascot by name |
+10: Uga, Smokey, Bevo
+15: Big Al, Mike the Tiger=Mike, Aubie
+30: Albert=Albert the Alligator=Albert Gator, Cocky, Reveille, Hairy Dawg, Bully
+60: Hook 'Em=Hook Em, Truman=Truman the Tiger, Boomer, Sooner, Tony the Landshark=Landshark=Tony, Mr. Commodore=Mr C, Colonel Reb=Col Reb
+85: Tusk, Big Red, Alberta, Scratch, Sue E, Ribby, Pork Chop, Boss Hog, Rebel Black Bear=Rebel, Sir Big Spur, Aurea, Nova, Spirit, War Eagle, Davy Crockett, Dak, Jak
+100: Anchor: Vanderbilt's live dog, with his own handlers on the sideline
+? - | a TV show about American football with 5,000 or more ratings on IMDb |
+10: Friday Night Lights, The League, Ballers
+15: Blue Mountain State, All American, Last Chance U, Quarterback
+30: Coach, Chad Powers, 30 for 30
+60: Colin in Black & White=Colin in Black and White, The Game, Killer Inside: The Mind of Aaron Hernandez=Killer Inside=Aaron Hernandez, Untold
+100: Necessary Roughness: A therapist works for a pro football team. It ran for three seasons
+@ over 40 | someone who has played in an NFL game since 1999 at 40 or older | was still playing at #
+10: Tom Brady, Aaron Rodgers, Brett Favre, Adam Vinatieri, Philip Rivers
+15: Drew Brees, Jerry Rice, Warren Moon, Joe Flacco, Junior Seau
+30: Doug Flutie, Vinny Testaverde, Jason Peters, Marcedes Lewis, Calais Campbell, Shane Lechler, Josh McCown, Josh Johnson, Bruce Smith, Sebastian Janikowski
+60: Morten Andersen, Darrell Green, Matt Bryant, Phil Dawson, Jason Hanson, Mark Brunell, Matt Prater, Nick Folk, Andy Lee, Gary Anderson, Thomas Morstead
+100: Trey Junkin: A long snapper called out of retirement for one playoff game, and the last snap was the bad one
+& - | a coach who has won NFL Coach of the Year since 2000 |
+10: Bill Belichick, Andy Reid, Sean McVay
+15: John Harbaugh, Mike Vrabel, Kevin Stefanski, Sean Payton
+30: Brian Daboll, Kevin O'Connell, Jim Harbaugh, Bruce Arians, Ron Rivera
+60: Matt Nagy, Jason Garrett, Lovie Smith, Marvin Lewis, Marty Schottenheimer
+85: Mike Smith, Jim Haslett
+100: Dick Jauron: His Bears went 13-3 in 2001, winning two in a row in overtime on interceptions
+
+== day 23
+? - | a position whose player has won Super Bowl MVP |
+10: Quarterback=QB, Wide receiver=WR=Receiver, Running back=RB
+15: Linebacker=LB, Defensive end=DE=Edge=Edge rusher=Pass rusher
+30: Safety=S=Free safety
+60: Cornerback=CB=Corner, Defensive tackle=DT
+85: Fullback=FB
+100: Kick returner=Returner=KR=Punt returner=Return man: Desmond Howard, for the Packers in January 1997
+? - | a Major League Baseball ballpark that an NFL team has called home |
+10: Wrigley Field, Fenway Park, Yankee Stadium
+15: Candlestick Park, Oakland Coliseum, Shea Stadium, Veterans Stadium=The Vet, Three Rivers Stadium, Astrodome
+30: Metrodome, Polo Grounds, Riverfront Stadium=Cinergy Field, Kingdome, Tiger Stadium=Briggs Stadium, Qualcomm Stadium=Jack Murphy Stadium=San Diego Stadium, Mile High Stadium
+60: Atlanta-Fulton County Stadium=Fulton County Stadium, Cleveland Municipal Stadium=Cleveland Stadium, RFK Stadium=RFK, Memorial Stadium, Milwaukee County Stadium=County Stadium, Busch Stadium, Comiskey Park, Ebbets Field, Joe Robbie Stadium=Hard Rock Stadium=Pro Player Stadium=Sun Life Stadium, Anaheim Stadium=Angel Stadium
+85: Forbes Field, Griffith Stadium, Braves Field, Shibe Park=Connie Mack Stadium, Sportsman's Park, Metropolitan Stadium=The Met, Kansas City Municipal Stadium=Municipal Stadium, League Park, Crosley Field=Redland Field, LA Coliseum=Los Angeles Memorial Coliseum=Memorial Coliseum, Rogers Centre=SkyDome
+100: Baker Bowl: The Eagles' first home, a Phillies park that was falling apart
+@ - | an NFL player or coach, past or present, who has hosted Saturday Night Live |
+10: Peyton Manning, Travis Kelce, Tom Brady
+15: Eli Manning, J.J. Watt
+30: Joe Montana, Deion Sanders, O.J. Simpson
+60: Walter Payton, John Madden, Carl Weathers
+85: Alex Karras
+100: Fran Tarkenton: Hosted in January 1977, before any other athlete had
+? - | a Big Ten school's mascot by name |
+10: Brutus Buckeye=Brutus, Sparty, Bucky Badger=Bucky
+15: Nittany Lion, The Oregon Duck=Puddles=The Duck=Duck=Donald Duck, Purdue Pete
+30: Goldy Gopher=Goldy, Herky the Hawk=Herky, Herbie Husker=Herbie, Testudo
+60: Willie the Wildcat=Willie, Joe Bruin, Traveler, Tommy Trojan, Lil' Red=Lil Red=Little Red, Scarlet Knight, Harry the Husky=Harry
+85: Josephine Bruin=Josie Bruin=Josephine, Dubs, Boilermaker Special, Rowdy
+100: Hoosier the Bison=Hoosier: Indiana's bison is back after being gone since the 1960s
+& - | an announcer who calls the action in a Madden video game |
+10: John Madden, Al Michaels, Cris Collinsworth
+15: Jim Nantz, Pat Summerall, Phil Simms
+30: Charles Davis, Brandon Gaudin, Gus Johnson
+60: Mike Tirico, Greg Olsen
+85: Tom Hammond, Kate Scott, Brock Huard
+100: Álvaro Martín=Alvaro Martin: Called Madden 08 and 09 in Spanish
+@ TD PIT* | someone who has scored a touchdown for the Steelers since 1999 (not thrown) | # touchdown~ for Pittsburgh
+100: Alejandro Villanueva: An Army Ranger turned left tackle who caught one from the kicker
+& - | someone who has been the Raiders' head coach since 1999 |
+10: Jon Gruden, Pete Carroll, Josh McDaniels
+15: Antonio Pierce, Jack Del Rio
+30: Lane Kiffin, Hue Jackson, Rich Bisaccia, Klint Kubiak
+60: Art Shell, Norv Turner, Tom Cable, Dennis Allen, Tony Sparano
+100: Bill Callahan: Took them to the Super Bowl in his first year
+
+== day 24
+? - | a way a drive can end in the NFL |
+10: Touchdown=TD, Punt, Field goal=FG, Interception=Pick
+15: Fumble=Lost fumble=Fumble lost, Turnover on downs=Downs=Fourth down stop=Failed fourth down
+30: Missed field goal=Missed FG, End of the half=Halftime=End of half, End of the game=Clock runs out=Kneel down=Victory formation
+60: Safety, Blocked punt, Blocked field goal=Blocked kick, Pick six=Interception return touchdown
+85: Muffed snap=Botched snap, Fake punt fails=Failed fake punt=Failed fake, Strip sack, Defensive touchdown=Scoop and score=Fumble return touchdown, Overtime ends
+100: Fumble out of the end zone=Fumble through the end zone=Touchback: Lose it out of bounds past the pylon and the other team gets the ball
+? - | a town or city where an NFL stadium actually stands |
+10: Green Bay, Chicago, Kansas City, Philadelphia, New Orleans, Denver, Seattle, Pittsburgh
+15: Atlanta, Houston, Detroit, Baltimore, Cleveland, Cincinnati, Tampa, Nashville, Jacksonville, Minneapolis, Indianapolis, Charlotte
+30: Arlington, East Rutherford, Foxborough=Foxboro, Inglewood
+60: Santa Clara, Glendale, Miami Gardens, Orchard Park
+85: Landover
+100: Paradise: The Raiders' stadium is just outside Las Vegas, in a town called Paradise
+@ TE 5 TD* | a tight end who has caught 5 or more career touchdowns since 1999 | caught #
+100: Mike Bartrum: His real job was long snapper
+? - | an ACC school's mascot by name |
+10: Blue Devil=The Blue Devil, Sebastian the Ibis=Sebastian=Ibis, The Stanford Tree=The Tree=Tree
+15: Chief Osceola=Osceola, Otto the Orange=Otto
+30: Rameses, Buzz, HokieBird=Hokie Bird=Hokie, Demon Deacon
+60: Renegade, The Tiger=Clemson Tiger, Oski=Oski the Bear, Mr. Wuf=Mr Wolf, Cav Man=Cavman
+85: Baldwin=Baldwin the Eagle, Roc=Roc the Panther, Louie=Louie the Cardinal, Ms. Wuf, Tuffy, Sabre, Ramblin' Wreck=Ramblin Wreck, Tiger Cub=The Cub
+100: Peruna: SMU's live Shetland pony, on the sideline since 1932
+? - | a video game system or device that has had a Madden game |
+10: PlayStation 5=PS5, PlayStation 2=PS2, Xbox 360, Xbox=Original Xbox, PlayStation 4=PS4, Xbox One, PlayStation 3=PS3
+15: Xbox Series X=Xbox Series S=Xbox Series X/S, PlayStation=PS1=PlayStation 1, Nintendo 64=N64, Wii, PC=Windows=Computer, iPhone=iOS=iPad
+30: Sega Genesis=Genesis, Super Nintendo=SNES=Super NES, GameCube=Nintendo GameCube, PSP=PlayStation Portable, Nintendo DS=DS, Android, Nintendo Switch 2=Switch 2
+60: Game Boy Advance=GBA, Game Boy, Wii U, Nintendo 3DS=3DS, Mac=macOS, PlayStation Vita=PS Vita=Vita, Sega Saturn=Saturn, Game Boy Color, Arcade=Arcade machine
+85: 3DO, Amiga, Game Gear=Sega Game Gear, Commodore 64=C64=Commodore 128, MS-DOS=DOS, TurboGrafx-16=TurboGrafx=TG16, BlackBerry=BlackBerry PlayBook, TV game=Plug and play
+100: Apple II=Apple 2: Where it all started, in 1988
+@ TD DAL* | someone who has scored a touchdown for the Cowboys since 1999 (not thrown) | # touchdown~ for Dallas
+100: Chris Gronkowski: Rob's brother. He was a Cowboys fullback in 2010
+& - | a head coach with 150 or more NFL wins in the regular season |
+10: Bill Belichick, Andy Reid, Don Shula, Mike Tomlin
+15: John Harbaugh, Tom Landry, Pete Carroll, Sean Payton, Mike McCarthy
+30: George Halas, Curly Lambeau, Paul Brown, Bill Parcells, Chuck Noll, Joe Gibbs, Mike Shanahan, Tom Coughlin
+60: Jeff Fisher, Marty Schottenheimer, Mike Holmgren, Bud Grant, Dan Reeves
+85: Chuck Knox
+100: Steve Owen: Won 153 with the Giants, who hired him on a handshake

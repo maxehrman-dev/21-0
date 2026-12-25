@@ -53,6 +53,10 @@ Aaron Rodgers=A-Rod'''.split('\n')}
 key = lambda s: re.sub(r'^(the|a|an) ', '', re.sub(r'[^a-z0-9$+]+', ' ', re.sub(r"[.'’!]", '', unicodedata.normalize('NFD', s).encode('ascii', 'ignore').decode().lower())).strip())
 
 
+# what a list says about a name: the number, what it is worth, its other names. Only a list with a * says what each is worth
+pull = lambda q, e: (e[0], e[1], e[2:]) if q['list'].endswith('*') else (e[0], 4, e[1:])
+
+
 def main():
     lists = json.load(open(os.path.join(HERE, 'lists.json')))
     days, bad, q = [], [], None
@@ -60,10 +64,10 @@ def main():
         line = line.rstrip('\n')
         if not line.strip() or line[0] == '#': continue
         if line.startswith('== '): days.append([]); continue
-        if line[0] in '?@':
+        if line[0] in '?@&':
             name, text, unit = [x.strip() for x in (line[2:] + ' ').split('|')]
             q = {'q': text, 'a': [], 'list': name, 'at': {}}
-            if line[0] == '@': q['who'] = 1
+            if line[0] != '?': q['who'] = line[0]
             if unit: q['u'] = unit
             days[-1].append(q); continue
         worth, rest = line.split(': ', 1); r = WORTH.index(int(worth))
@@ -74,16 +78,18 @@ def main():
             if q['list'] != '-':
                 full = lists[q['list']]
                 if name not in full: bad.append((q['q'], 'not on the list: ' + name)); continue
-                row[2] = full[name][0]; row += [n for n in full[name][1:] if n not in row[4:]]
+                row[2], also = pull(q, full[name])[::2]; row += [n for n in also if n not in row[4:]]
             if key(name) in q['at']: bad.append((q['q'], 'twice: ' + name))
             q['at'][key(name)] = 1; q['a'].append(row)
     out = []
     for n, day in enumerate(days, 1):
         if len(day) != QS: bad.append((n, f'{len(day)} questions'))
+        if sum(q.get('who') == '@' for q in day) > 3 and n > 9: bad.append((n, 'more than three about players'))
         for q in day:
             if q['list'] != '-':      # everything on the list that was not placed
-                for name, (v, *also) in lists[q['list']].items():
-                    if key(name) not in q['at']: q['a'].append([name, 4, v, '', *also, *(NICK.get(name, []) if 'who' in q else [])])
+                for name, e in lists[q['list']].items():
+                    v, r, also = pull(q, e)
+                    if key(name) not in q['at']: q['a'].append([name, r, v, '', *also, *(NICK.get(name, []) if 'who' in q else [])])
             if sum(r[1] == 5 for r in q['a']) != 1: bad.append((q['q'], 'needs exactly one 100'))
             taken = {k: k for k in q['at']}; rows = []
             for r in sorted(q['a'], key=lambda r: r[1]):      # another way to say it never gets in the way of an answer
@@ -96,7 +102,7 @@ def main():
                     taken[k] = key(r[0]); also.append(x)
                 rows.append(r[:4] + also)
             o = {'q': q['q']}
-            if 'who' in q: o['who'] = 1
+            if 'who' in q: o['who'] = 1 if q['who'] == '@' else 2      # 2: a person, but not a player
             if 'u' in q: o['u'] = q['u']
             o['a'] = [r if len(r) > 4 else r[:4] if r[3] else r[:3] if r[2] is not None else r[:2] for r in rows]; out.append(o)
     if len({o['q'] for o in out}) != len(out): bad.append(('', 'a question is there twice'))

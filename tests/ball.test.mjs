@@ -10,7 +10,7 @@ const day = i => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10)
 const Q = s => { const p = all.find(p => p.q.includes(s)); assert.ok(p, s); return p; }, says = (s, t) => (BK.find(Q(s), t) || {}).n || null;
 
 test('every question has plenty of answers, exactly one worth 100 with a story, and no answer twice', () => {
-  assert.equal(all.length, 63);
+  assert.equal(all.length, B.order.length * 7); assert.ok(B.order.length >= 24);
   for (const p of all) {
     const L = BK.answers(p), gem = L.filter(x => x.r === 5); assert.ok(L.length >= 8, p.q); assert.equal(gem.length, 1, `${p.q}: one answer is worth 100`); assert.ok(BK.fact(p.q, gem[0].n).length > 10, `${p.q}: ${gem[0].n} has a story`);
     for (let r = 0; r < 4; r++) assert.ok(L.some(x => x.r === r), `${p.q}: something worth ${BK.GRADES[r][0]}`);
@@ -21,12 +21,19 @@ test('every question has plenty of answers, exactly one worth 100 with a story, 
 
 test('most questions are not about players, and none asks for a number or a plain list of teams or colleges', () => {
   for (const L of B.order) { assert.equal(L.length, 7); assert.ok(L.filter(q => !/player|quarterback|kicker|receiver|running back|lineman|Heisman|MVP/.test(q) || !BK.who(q)).length >= 4, L.join()); }
-  assert.ok(all.filter(p => p.k === 'thing').length > all.length / 2);
+  assert.ok(P.q.filter(q => q.who === 1).length < all.length / 2); B.order.slice(9).forEach(L => assert.ok(L.filter(q => P.q.find(x => x.q === q).who === 1).length <= 3, L.join()));
   for (const p of all) { assert.ok(!/^(how many|an? NFL team$|a college$)/.test(p.q), p.q); assert.ok(BK.answers(p).every(x => !/^\d+$/.test(x.n)), p.q); }
 });
 
 test('where the points come from is nobody else\'s count: nothing on screen mentions one', () => {
   for (const f of ['app.js', 'ball.js', 'index.html', 'beat.html', 'people.json']) assert.ok(!/wikipedia|looked up/i.test(readFileSync(new URL('../' + f, import.meta.url), 'utf8')), f);
+});
+
+test('the long lists keep out nobodies, hold everyone who made the cut, and are quick to look through', () => {
+  const has = (q, n) => assert.equal(says(q, n), n, `${q}: ${n}`), not = (q, n) => assert.equal(says(q, n), null, `${q}: ${n}`);
+  assert.ok(BK.answers(Q('scored an NFL touchdown since 2010')).length > 2000); assert.ok(BK.answers(Q('drafted since 2015, any round')).length > 2500); assert.ok(all.filter(p => BK.answers(p).length >= 200).length >= 15);
+  has('scored 10 or more NFL', 'Mike Vrabel'); has('player drafted in the first round since 2000', 'JaMarcus Russell'); not('drafted since 2015, any round', 'Tom Brady'); not('20 or more career sacks', 'Tom Brady'); has('by any name it has had', 'StubHub Center'); assert.equal(says('by any name it has had', 'heinz field'), 'Acrisure Stadium'); assert.equal(says('by any name it has had', 'azteca'), 'Azteca Stadium'); has('coached 30 or more', 'Greg Schiano'); not('coached 30 or more', 'Urban Meyer');
+  for (const p of [Q('drafted since 2015, any round'), Q('scored an NFL touchdown since 2010')]) { BK.read(p, 'warm up please'); const t = performance.now(); for (let i = 0; i < 5; i++) BK.read(p, 'some long wrong answer ' + 'abcde'[i]); assert.ok((performance.now() - t) / 5 < 250, p.q); }
 });
 
 test('one round a day, the sets in order, and nothing repeats until every one has been played', () => {
