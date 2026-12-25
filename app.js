@@ -1337,7 +1337,7 @@ function tickClock() {
 const GZ = {view: null, R: null};
 function gzSave() { const R = GZ.R; if (!R) return; try { localStorage.setItem(R.qs ? (R.day ? RUN_KEY : BALL_KEY) : R.tw === 'sudden' ? SUD_KEY : PRAC_KEY, JSON.stringify(R)); } catch (e) { /* private mode: it lasts as long as the page */ } }
 function gzRead(k, ok) { try { const R = JSON.parse(localStorage.getItem(k) || 'null'); return R && ok(R) ? R : null; } catch (e) { return null; } }
-const gzToday = () => gzRead(RUN_KEY, R => R.v === 7 && R.day === dayKey() && Array.isArray(R.qs) && R.qs.length === BK.QS && Array.isArray(R.ans));
+const gzToday = () => gzRead(RUN_KEY, R => R.v === 8 && R.day === dayKey() && Array.isArray(R.qs) && R.qs.length === BK.QS && Array.isArray(R.ans));
 const gauntSaved = k => gzRead(k, R => R.v === 1 && R.step !== 'over' && GT.twist(R.tw) && Array.isArray(R.shop) && Array.isArray(R.res) && Array.isArray(R.pool));
 // a friend's score from a link, kept for the day it belongs to
 const palFor = no => { const P = BK.unpack(localGet(PAL_KEY)); return P && P.no === no ? P : null; };
@@ -1516,19 +1516,19 @@ function bkScene(onGate) {
 function bkRun() {
   const R = GZ.R;
   if (R.step === 'intro') { const pal = R.day && roundOf(R) === 1 && palFor(BK.dayNo(R.day)); return bkPage(R, `${bkStage('loop')}<h2>Ball Knowledge</h2>${pal ? `<p class="gz-lead">Your friend scored <b class="num gold">${pal.score}</b>. Your turn.</p>` : ''}
-    <ol class="gz-how"><li><b>Seven football prompts</b><span>Like "Name a penalty". ${BK.SECS} seconds each.</span></li><li><b>Keep trying until one counts</b><span>Wrong answers only cost time. The first right one is locked in.</span></li><li><b>Go rare to go far</b><span>Every answer is a run. An obvious one goes 10 yards. Only one answer goes all 100.</span></li></ol>
-    <p class="small muted">${R.day ? 'Same prompts for everyone. One try each. ' : ''}The clock keeps going if you leave.</p>`, gzBtn('start', 'Start')); }
+    <ol class="gz-how"><li><b>Seven football questions</b><span>Like "Name a penalty". ${BK.SECS} seconds each.</span></li><li><b>Keep trying until one counts</b><span>Wrong answers only cost time. The first right one is locked in.</span></li><li><b>Say what nobody else would</b><span>What every fan says goes 10 yards. The fewer people know it, the farther it goes. One answer goes all 100. Players count by how often they get looked up.</span></li></ol>
+    <p class="small muted">${R.day ? 'Same questions for everyone. One try each. ' : ''}The clock keeps going if you leave.</p>`, gzBtn('start', 'Start')); }
   const l = BK.left(R, Date.now());
   if (R.step === 'ask') return bkPage(R, `${bkStage('wait')}${bkRows(R)}<div class="bk-panel"><div class="bk-time" style="--t:${l}s;--w:${l / BK.SECS}"><i></i></div><div><span class="kicker">Name</span><h2 class="bk-q">${esc(R.qs[R.i])}</h2>${BK.college(R.qs[R.i]) ? '<p class="small muted">NFL or college</p>' : ''}</div>
-      <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="text" maxlength="80" autocomplete="off" ${/^(an NFL player|a quarterback|a head coach|a first-round|a Heisman|someone)/.test(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
+      <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="text" maxlength="80" autocomplete="off" ${BK.who(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
   return R.step === 'over' ? bkOver(R) : bkShown(R);
 }
 function bkShown(R) {
   const a = R.ans[R.ans.length - 1], end = R.ans.length === BK.QS, h = BK.hype(R);
-  const tell = n => BK.why(R.qs[R.i], n) || BK.fact(R.qs[R.i], n), w = a.n && tell(a.n);
+  const tell = n => BK.fact(R.qs[R.i], n) || BK.why(R.qs[R.i], n), w = a.n && tell(a.n);
   return bkPage(R, `${bkRows(R)}${bkStage('run', a)}<div class="bk-card ${bkT(a)}"><h2>${a.n ? esc(a.n) : 'No answer'}</h2>${w ? `<span class="bk-why">${esc(w[0].toUpperCase() + w.slice(1))}</span>` : ''}${h ? `<b class="bk-hype">${/in a row/.test(h) ? flameIco(3) : ''}${h}</b>` : ''}</div>
     <div class="bk-ans"><h3>You could have said</h3>${a.also.map(([g, n]) => { const w = tell(n); return `<div><span>${esc(n)}<em>${w ? esc(w) : BK.GRADES[g][1]}</em></span><b class="num ${'t' + (5 - g)}">${BK.GRADES[g][0]}</b></div>`; }).join('')}</div>`,
-    `<div class="gz-odds"><b id="bkSum" class="num gold">${BK.points(R)}</b><span class="small muted">so far</span></div>${end ? gzBtn('finish', 'See your score') : gzBtn('start', 'Next prompt')}`);
+    `<div class="gz-odds"><b id="bkSum" class="num gold">${BK.points(R)}</b><span class="small muted">so far</span></div>${end ? gzBtn('finish', 'See your score') : gzBtn('start', 'Next question')}`);
 }
 // the best daily so far, other than this one
 function bkBest(R, score) { const L = Object.entries(dailyLog()).filter(([d, x]) => d !== R.day && x && x.g >= 5).map(x => x[1].score || 0); return !!R.day && roundOf(R) === 1 && L.length > 0 && score > Math.max(...L); }

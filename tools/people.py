@@ -63,7 +63,7 @@ def out(L):
         k = norm(x['n'])
         if k not in seen: seen.add(k); r.append(x['n'])
     return r
-Q = {'college': [], 'draft': []}
+Q = {'college': []}
 by = defaultdict(list)
 for x in rows:
     for c in set(x['cols']): by[c].append(x)
@@ -72,21 +72,9 @@ SAY = {'Miami': 'Miami (Florida)', 'Miami (FL)': 'Miami (Florida)', 'Southern Ca
 for c in ['Alabama','Ohio State','Georgia','LSU','Michigan','Notre Dame','USC','Southern California','Florida','Florida State','Miami','Miami (FL)','Oklahoma','Texas','Penn State','Clemson','Oregon','Tennessee','Auburn','Texas A&M','Wisconsin','Iowa','Washington','UCLA','Nebraska','Stanford','Mississippi','North Carolina','Michigan State','Arkansas','South Carolina','Virginia Tech','California','Pittsburgh','Utah','Boise State','Louisville','Colorado','Arizona State','Missouri']:
     if len(by[c]) >= 60: Q['college'].append([f'an NFL player who went to {SAY.get(c, c)}', out(by[c])])
     elif '-v' in sys.argv: print('few', c, len(by[c]))
-T = defaultdict(list); PB = defaultdict(list); TOP = defaultdict(list); names = {'QB': 'quarterback', 'RB': 'running back', 'WR': 'wide receiver', 'TE': 'tight end'}
-for x in rows:
-    d = x['d']
-    if not d or num(d['season']) < 2000: continue
-    t = NOW.get(d['team'], d['team'])
-    if num(d['round']) == 1 and t in TEAMS:
-        # swapped on draft day: people name them with the team they played for
-        for u in {'Eli Manning': ['NYG', 'LAC'], 'Philip Rivers': ['LAC', 'NYG']}.get(x['n'], [t]): T[u].append(x)
-    if num(d['round']) == 1 and d['position'] in names: TOP[d['position']].append(x)
-    if num(d['probowls']) > 0 and d['position'] in names: PB[d['position']].append(x)
-for t in sorted(T): Q['draft'].append([f"a first-round pick by the {TEAMS[t]['nick']} since 2000", out(T[t])])
-for k, w in names.items():
-    Q['draft'].append([f'a {w} drafted in the first round since 2000', out(TOP[k])]); Q['draft'].append([f'a {w} drafted since 2000 who has made a Pro Bowl', out(PB[k])])
-for k in Q:
+for k in ('college',):
     for q, a in Q[k]:
         if len(a) < 12: print('SHORT', q, len(a))
         if '-v' in sys.argv: print(len(a), q, a[:5], '..', a[len(a)//2:len(a)//2+2], '..', a[-2:])
+Q['order'] = out(rows)      # everyone, best careers first: for tools/twists.py, which takes it out again
 json.dump(Q, open(os.path.join(root, 'people.json'), 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))

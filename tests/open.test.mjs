@@ -310,7 +310,7 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   assert.ok(sd().lives === 0 || sd().g === 7);
   assert.equal(p.stored.get('21-0-daily'), undefined, 'the Gauntlet never counts as the daily');
   // the daily
-  go('menu'); go('daily'); assert.match(gz(p), /Seven football prompts/); go('start');
+  go('menu'); go('daily'); assert.match(gz(p), /Seven football questions/); go('start');
   const D = JSON.parse(read('data.json')), P = JSON.parse(read('people.json')), BK = p.win.BK, B = BK.bank(D, P), b = () => run('21-0-ball'), type = t => { p.win.document.querySelector('#bkIn').value = t; go('say'); };
   for (let i = 0; i < 7; i++) { const L = BK.answers(B.all[b().qs[i]]); type((L.find(x => x.r === 5) || L[L.length - 1]).n); assert.equal(b().ans.length, i + 1); assert.match(gz(p), /You could have said/); go(i < 6 ? 'start' : 'finish'); }
   assert.match(gz(p), /Challenge a friend/);
