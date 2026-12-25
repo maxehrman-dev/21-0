@@ -7,7 +7,7 @@ const BK = createRequire(import.meta.url)('../ball.js');
 const json = f => JSON.parse(readFileSync(new URL('../' + f, import.meta.url)));
 const D = json('data.json'), P = json('people.json'), B = BK.bank(D, P), all = Object.values(B.all);
 const day = i => new Date(Date.UTC(2026, 11, 22 + i)).toISOString().slice(0, 10);
-const Q = s => { const p = all.find(p => p.q.includes(s)); assert.ok(p, s); return p; }, says = (s, t) => (BK.find(Q(s), t) || {}).n || null;
+const Q = s => { const p = all.find(p => p.q === s) || all.find(p => p.q.includes(s)); assert.ok(p, s); return p; }, says = (s, t) => (BK.find(Q(s), t) || {}).n || null;
 
 test('every question has plenty of answers, exactly one worth 100 with a story, and no answer twice', () => {
   assert.equal(all.length, B.order.length * 7); assert.ok(B.order.length >= 24);
@@ -21,7 +21,7 @@ test('every question has plenty of answers, exactly one worth 100 with a story, 
 
 test('most questions are not about players, and none asks for a number or a plain list of teams or colleges', () => {
   for (const L of B.order) { assert.equal(L.length, 7); assert.ok(L.filter(q => !/player|quarterback|kicker|receiver|running back|lineman|Heisman|MVP/.test(q) || !BK.who(q)).length >= 4, L.join()); }
-  assert.ok(P.q.filter(q => q.who === 1).length < all.length / 2); B.order.slice(9).forEach(L => assert.ok(L.filter(q => P.q.find(x => x.q === q).who === 1).length <= 3, L.join()));
+  assert.ok(P.q.filter(q => q.who === 1).length < all.length / 2); B.order.slice(0, 15).forEach(L => assert.ok(L.filter(q => P.q.find(x => x.q === q).who === 1).length <= 3, L.join()));
   for (const p of all) { assert.ok(!/^(how many|an? NFL team$|a college$)/.test(p.q), p.q); assert.ok(BK.answers(p).every(x => !/^\d+$/.test(x.n)), p.q); }
 });
 
@@ -44,14 +44,14 @@ test('one round a day, the sets in order, and nothing repeats until every one ha
 });
 
 test('people are right however they say it, nicknames too', () => {
-  for (const [q, t, n] of [['on the cover of Madden', 'gronk', 'Rob Gronkowski'], ['on the cover of Madden', 'megatron', 'Calvin Johnson'], ['Heisman', 'rg3', 'Robert Griffin III'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['route', 'slant and go', 'Sluggo'], ['movie', 'the longest yard', 'The Longest Yard'], ['score points', 'pick 6', 'Pick six'], ['score points', 'kick return td', 'Kick return'], ['a penalty', 'DPI', 'Pass interference'], ['a penalty', 'facemask penalty', 'Face mask'], ['a penalty', 'ofsides', 'Offside'],
-    ['lost an NFL team', 'saint louis', 'St. Louis'], ['lost an NFL team', 'baltimore', 'Baltimore'], ['lost an NFL team', 'houston', 'Houston'], ['halftime show', 'jlo', 'Jennifer Lopez'], ['halftime show', 'beyonce', 'Beyoncé'], ['halftime show', 'timberlake', 'Justin Timberlake'], ['owns an NFL team', 'the fans', 'The fans'], ['Super Bowl MVP', 'mahomes', 'Patrick Mahomes'], ['outside the United States', 'azteca', 'Estadio Azteca'], ['top-level college', 'the big house', 'Michigan Stadium'], ['Dancing with the Stars', 'josh norman', 'Josh Norman']]) assert.equal(says(q, t), n, `${q}: ${t}`);
-  for (const [q, t] of [['movie', 'kill them'], ['a penalty', 'touchdown'], ['a penalty', 'goalie'], ['a penalty', ''], ['a penalty', '<b>x'], ['lost an NFL team', 'green bay'], ['beaten Tom Brady', 'Tony Romo'], ['Monday Night', 'Tony Romo']]) assert.equal(says(q, t), null, `${q}: ${t}`);
+  for (const [q, t, n] of [['on the cover of Madden', 'gronk', 'Rob Gronkowski'], ['on the cover of Madden', 'megatron', 'Calvin Johnson'], ['Heisman', 'rg3', 'Robert Griffin III'], ['Heisman', 'Johny Manziel', 'Johnny Manziel'], ['route', 'slant and go', 'Sluggo'], ['a football movie', 'the longest yard', 'The Longest Yard'], ['score points', 'pick 6', 'Pick six'], ['score points', 'kick return td', 'Kick return'], ['a penalty', 'DPI', 'Pass interference'], ['a penalty', 'facemask penalty', 'Face mask'], ['a penalty', 'ofsides', 'Offside'],
+    ['lost an NFL team', 'saint louis', 'St. Louis'], ['lost an NFL team', 'baltimore', 'Baltimore'], ['lost an NFL team', 'houston', 'Houston'], ['someone who has performed at a Super Bowl halftime show', 'jlo', 'Jennifer Lopez'], ['performed at a Super Bowl halftime show', 'beyonce', 'Beyoncé'], ['performed at a Super Bowl halftime show', 'timberlake', 'Justin Timberlake'], ['owns an NFL team', 'the fans', 'The fans'], ['someone who has won Super Bowl MVP', 'mahomes', 'Patrick Mahomes'], ['outside the United States', 'azteca', 'Estadio Azteca'], ['a top-level college football team plays', 'the big house', 'Michigan Stadium'], ['Dancing with the Stars', 'josh norman', 'Josh Norman']]) assert.equal(says(q, t), n, `${q}: ${t}`);
+  for (const [q, t] of [['a football movie', 'kill them'], ['a penalty', 'touchdown'], ['a penalty', 'goalie'], ['a penalty', ''], ['a penalty', '<b>x'], ['lost an NFL team', 'green bay'], ['beaten Tom Brady', 'Tony Romo'], ['Monday Night', 'Tony Romo']]) assert.equal(says(q, t), null, `${q}: ${t}`);
 });
 
 test('what is on record is said next to the answer', () => {
   assert.equal(BK.why(Q('beaten Tom Brady').q, 'Eli Manning').replace(/\d+/, 'N'), 'beat him N times'); assert.match(BK.why(Q('drafted first overall').q, 'Joe Burrow'), /2020/); assert.equal(BK.why('nothing', 'x'), ''); assert.equal(BK.fact('nothing', 'x'), '');
-  assert.equal(BK.fact(Q('mascot').q, 'Swoop'), 'Philadelphia Eagles');
+  assert.equal(BK.fact(Q("NFL team's mascot").q, 'Swoop'), 'Philadelphia Eagles');
 });
 
 test('a wrong answer costs nothing but time, the first right one is locked in, and only the clock ends it with nothing', () => {
@@ -69,7 +69,7 @@ test('a wrong answer costs nothing but time, the first right one is locked in, a
 
 test('bad spelling still finds the answer', () => {
   for (const [q, t, n] of [['a penalty', 'ruffing the pasr', 'Roughing the passer'], ['a penalty', 'intenshunal grounding', 'Intentional grounding'], ['a penalty', 'horse coller', 'Horse-collar tackle'],
-    ['head coach who has won', 'zndy reid', 'Andy Reid'], ['head coach who has won', 'bill bellicheck', 'Bill Belichick'], ['head coach who has won', 'mikeshanahan', 'Mike Shanahan'], ['Super Bowl MVP', 'nik foals', 'Nick Foles'], ['started a Super Bowl', 'ben rothlesburger', 'Ben Roethlisberger'], ['position', 'quaterbak', 'Quarterback'], ['movie', 'forest gump', 'Forrest Gump']]) { const m = BK.read(Q(q), t); assert.equal(m && m.x.n, n, t); assert.notEqual(m.how, 'yes', t + ' is asked about'); }
+    ['head coach who has won', 'zndy reid', 'Andy Reid'], ['head coach who has won', 'bill bellicheck', 'Bill Belichick'], ['head coach who has won', 'mikeshanahan', 'Mike Shanahan'], ['someone who has won Super Bowl MVP', 'nik foals', 'Nick Foles'], ['started a Super Bowl', 'ben rothlesburger', 'Ben Roethlisberger'], ['a position on', 'quaterbak', 'Quarterback'], ['a football movie', 'forest gump', 'Forrest Gump']]) { const m = BK.read(Q(q), t); assert.equal(m && m.x.n, n, t); assert.notEqual(m.how, 'yes', t + ' is asked about'); }
   for (const [q, t] of [['a penalty', 'pencil'], ['head coach who has won', 'Tom Brady'], ['a penalty', 'touchdown']]) { const m = BK.read(Q(q), t); assert.ok(!m || m.how !== 'yes', t); }
 });
 
@@ -78,8 +78,8 @@ test('something close is asked about, and nothing is locked until you say yes', 
   assert.equal(BK.answer(R, m.maybe, D, P, 2), true); assert.ok(R.ans[0].y > 0);
   // a slip and other words are asked about too, never put right on the quiet. So is another name for it. Only its own name just counts
   const ask = (q, t) => { const R = BK.forDay(day(6), D, P); R.qs[0] = Q(q).q; BK.start(R, 0); const m = BK.answer(R, t, D, P, 1); return m === true ? R.ans[0].n : [m.maybe, R.ans.length]; };
-  for (const [q, t, n] of [['a penalty', 'taunning', 'Taunting'], ['a penalty', 'grabbing the facemask', 'Face mask'], ['Super Bowl MVP', 'patrik mahomez', 'Patrick Mahomes'], ['Super Bowl MVP', 'manning', 'Peyton Manning'], ['Super Bowl MVP', 'mahomes', 'Patrick Mahomes'], ['a penalty', 'DPI', 'Pass interference']]) assert.deepEqual(ask(q, t), [n, 0], t);
-  for (const [q, t, n] of [['a penalty', 'taunting', 'Taunting'], ['a penalty', 'false starts', 'False start'], ['Super Bowl MVP', 'eli manning', 'Eli Manning']]) assert.equal(ask(q, t), n, t);
+  for (const [q, t, n] of [['a penalty', 'taunning', 'Taunting'], ['a penalty', 'grabbing the facemask', 'Face mask'], ['someone who has won Super Bowl MVP', 'patrik mahomez', 'Patrick Mahomes'], ['someone who has won Super Bowl MVP', 'manning', 'Peyton Manning'], ['someone who has won Super Bowl MVP', 'mahomes', 'Patrick Mahomes'], ['a penalty', 'DPI', 'Pass interference']]) assert.deepEqual(ask(q, t), [n, 0], t);
+  for (const [q, t, n] of [['a penalty', 'taunting', 'Taunting'], ['a penalty', 'false starts', 'False start'], ['someone who has won Super Bowl MVP', 'eli manning', 'Eli Manning']]) assert.equal(ask(q, t), n, t);
   // every name it can offer is taken when you say yes
   for (const p of all) for (const x of BK.answers(p).filter((_, i) => i % 41 === 0)) { const R = BK.forDay(day(6), D, P); R.qs[0] = p.q; BK.start(R, 0); assert.equal(BK.answer(R, x.n, D, P, 1), true, x.n); assert.equal(R.ans[0].n, x.n); }
 });

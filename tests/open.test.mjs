@@ -325,8 +325,9 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   // closed halfway: it picks up where it was
   const half = { ...first, step: 'shown', i: 1, ans: first.ans.slice(0, 2) };
   p = await open({ '21-0-save-v1': save, '21-0-onboard': '1', '21-0-ball': JSON.stringify(half) }); assert.match(gz(p), /question 3 of 7[\s\S]*Keep going/);
-  p = await open({ '21-0-ball': '{oops', '21-0-ball-friend': 'zz', '21-0-daily': JSON.stringify({ [day]: { g: 8, score: 300, stars: 2, rec: '5-2', label: 'x', id: 'snow', n: 'Snow game', grid: 'r1' } }) });
-  opened(p, 'an older kind of daily from this morning'); assert.match(gz(p), /mm-go">Play</);
+  p = await open({ '21-0-ball': JSON.stringify({ ...first, v: 9 }), '21-0-ball-friend': 'zz', '21-0-daily': JSON.stringify({ [day]: { g: 9, score: 300, stars: 2, rec: '5-2', label: 'x', id: 'snow', n: 'Snow game', grid: 'r1' } }) });
+  opened(p, 'one from this morning, before the questions changed'); assert.match(gz(p), /mm-go">Play</);
+  p = await open({ '21-0-ball': '{oops' }); assert.match(gz(p), /mm-go">Play</);
   p = await open({ '21-0-ball-friend': BK.pack(BK.dayNo(day), [100, 60, 60, 60, 60, 10, 100]) }); assert.match(gz(p), /A friend scored <b class="num">450/);
 });
 

@@ -84,7 +84,7 @@ def main():
     out = []
     for n, day in enumerate(days, 1):
         if len(day) != QS: bad.append((n, f'{len(day)} questions'))
-        if sum(q.get('who') == '@' for q in day) > 3 and n > 9: bad.append((n, 'more than three about players'))
+        if sum(q.get('who') == '@' for q in day) > 3 and n < 16: bad.append((n, 'more than three about players'))
         for q in day:
             if q['list'] != '-':      # everything on the list that was not placed
                 for name, e in lists[q['list']].items():
