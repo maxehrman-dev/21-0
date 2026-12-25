@@ -1,8 +1,7 @@
 /* The daily challenge: Ball Knowledge. Seven "name something" football prompts, 25 seconds each. Keep trying until something
    counts: the first answer that fits is locked in, and only the clock ends a prompt with nothing. The rarer the answer, the
    more it is worth: every answer is a run of that many yards, and 100 goes the distance. Everyone gets the same seven each day.
-   Only things that are on record are asked, award winners, game results, rosters, the draft, so every answer there is, is on the
-   list (people.json, built by tools/). How often a thing happened, or how often a man is looked up, decides the points.
+   What each answer is worth is picked by hand, like the questions themselves.
    No DOM and no clock of its own: the game and the tests both use this file. */
 (function (root) {
 'use strict';
@@ -14,104 +13,37 @@ const dayNo = k => Math.round((Date.parse(k + 'T00:00:00Z') - DAY0) / 864e5) + 1
 // points, name, square. The last one is no answer
 const GRADES = [[10, 'Common', '⬜'], [15, 'Familiar', '🟨'], [30, 'Uncommon', '🟩'], [60, 'Rare', '🟦'], [85, 'Epic', '🟪'], [100, 'Legendary', '💎'], [0, 'Out of time', '⬛']];
 
-/* ---------- the prompts ----------
-   The few lists written out by hand: everyone who has ever won the award, checked against Wikipedia. The groups split by |
-   only say who comes first: the points come from how often each man is looked up. After the second ~ is the one worth 100,
-   and = joins other ways to say a name. The rule for any new prompt: if the whole list of answers is not on record
-   somewhere, it cannot be asked. "A way to get past a tackler" has no list, and good answers get turned away. */
-const THINGS = `
-someone who has won Super Bowl MVP: Tom Brady, Patrick Mahomes, Jalen Hurts | Peyton Manning, Eli Manning, Nick Foles, Drew Brees, Aaron Rodgers, Cooper Kupp, Joe Montana, Julian Edelman, Von Miller, Jerry Rice, John Elway, Joe Flacco, Emmitt Smith, Troy Aikman, Steve Young, Ray Lewis, Kenneth Walker III=Kenneth Walker | Hines Ward, Kurt Warner, Terrell Davis, Terry Bradshaw, Santonio Holmes, Joe Namath, Bart Starr, Malcolm Smith, Marcus Allen, Roger Staubach, Franco Harris, Lynn Swann, Doug Williams, Phil Simms | Deion Branch, Desmond Howard, Dexter Jackson, Larry Brown, Ottis Anderson, Mark Rypien, John Riggins, Jim Plunkett, Fred Biletnikoff, Larry Csonka, Richard Dent, Len Dawson, Jake Scott, Harvey Martin, Randy White ~ Nick Foles, Malcolm Smith ~ Chuck Howley
-someone who has won NFL MVP: Patrick Mahomes, Tom Brady, Lamar Jackson, Aaron Rodgers | Peyton Manning, Josh Allen, Matt Ryan, Cam Newton, Matthew Stafford, Adrian Peterson, Brett Favre, LaDainian Tomlinson, Joe Montana, Dan Marino, John Elway, Emmitt Smith, Barry Sanders, Steve Young, Kurt Warner, Jim Brown | Shaun Alexander, Marshall Faulk, Rich Gannon, Steve McNair, Lawrence Taylor, Terrell Davis, Walter Payton, O.J. Simpson=OJ, Thurman Thomas, Johnny Unitas, Terry Bradshaw | Boomer Esiason, Marcus Allen, Ken Stabler, Fran Tarkenton, Earl Campbell, Joe Theismann, Bart Starr, Paul Hornung, Y.A. Tittle, Ken Anderson, Jim Taylor, Brian Sipe, Bert Jones, Alan Page, Larry Brown, John Brodie, Roman Gabriel, Earl Morrall, Norm Van Brocklin, Gino Marchetti, Frank Gifford, Mel Hein, Parker Hall, Ace Parker, Don Hutson, Sid Luckman, Frank Sinkwich, Bob Waterfield, Bill Dudley, Otto Graham, Joe Schmidt, Charlie Conerly=Charley Conerly ~ Barry Sanders, Lawrence Taylor ~ Mark Moseley
-a Heisman Trophy winner: Joe Burrow, Caleb Williams, Lamar Jackson, Tim Tebow, Johnny Manziel | Kyler Murray, Baker Mayfield, Jayden Daniels, Cam Newton, Travis Hunter, Derrick Henry, Reggie Bush, Jeremiah Smith, Fernando Mendoza, Bryce Young, DeVonta Smith, Marcus Mariota, Jameis Winston, Robert Griffin III=RG3=Robert Griffin, Bo Jackson, Barry Sanders, Mark Ingram, Herschel Walker, O.J. Simpson=OJ | Matt Leinart, Carson Palmer, Sam Bradford, Troy Smith, Ricky Williams, Charles Woodson, Eddie George, Doug Flutie, Tim Brown, Roger Staubach, Tony Dorsett, Marcus Allen, Earl Campbell, Archie Griffin | Eric Crouch, Jason White, Chris Weinke, Ron Dayne, Danny Wuerffel, Desmond Howard, Rashaan Salaam, Gino Torretta, Ty Detmer, Andre Ware, Vinny Testaverde, Paul Hornung, Jim Plunkett, Billy Sims, Mike Rozier, George Rogers, Charles White, Steve Spurrier, Johnny Rodgers, John Cappelletti, Pat Sullivan, Steve Owens, Jay Berwanger, Nile Kinnick, Davey O'Brien, Ernie Davis, Billy Cannon, Gary Beban, Mike Garrett, John Huarte, Terry Baker, Joe Bellino, Pete Dawkins, John David Crow, Howard Cassady=Hopalong Cassady, Alan Ameche, Johnny Lattner=John Lattner, Billy Vessels, Dick Kazmaier, Vic Janowicz, Leon Hart, Doak Walker, Johnny Lujack, Glenn Davis, Doc Blanchard, Les Horvath, Angelo Bertelli, Frank Sinkwich, Bruce Smith, Tom Harmon, Clint Frank, Larry Kelley, Jay Berwanger ~ Tim Tebow, Bo Jackson ~ Charlie Ward
-a head coach who has won a Super Bowl: Bill Belichick, Andy Reid | Sean McVay, Nick Sirianni, Mike Tomlin, Pete Carroll, John Harbaugh, Sean Payton, Mike McCarthy, Tom Coughlin, Vince Lombardi, Doug Pederson, Bruce Arians, Tony Dungy, Mike Macdonald | Bill Parcells, Jon Gruden, Bill Cowher, Jimmy Johnson, Don Shula, Tom Landry, Bill Walsh, Mike Ditka, John Madden, Mike Shanahan, Joe Gibbs, Chuck Noll | Brian Billick, Dick Vermeil, Gary Kubiak, Mike Holmgren, Barry Switzer, George Seifert, Hank Stram, Tom Flores, Weeb Ewbank ~ Doug Pederson, John Madden ~ Don McCafferty
-`;
-/* What is worth knowing about an answer: shown when it is given, and next to it in what you could have said. A prompt, then
-   its answers. Every answer worth 100 on a list above has one. */
-const FACTS = `
-# someone who has won Super Bowl MVP
-Chuck Howley: The only MVP from the losing team
-Desmond Howard: The only one to win it as a returner
-Jake Scott: He won it for the only perfect team, the 1972 Dolphins
-Harvey Martin: He shared it with Randy White, the only time two players won
-Randy White: He shared it with Harvey Martin, the only time two players won
-# someone who has won NFL MVP
-Mark Moseley: The only kicker ever to win it
-Alan Page: He later became a judge on the Minnesota Supreme Court
-# a Heisman Trophy winner
-Jay Berwanger: The first winner, and the first player ever drafted. He never played in the NFL
-Charlie Ward: He skipped the NFL and played for the New York Knicks
-Nile Kinnick: Iowa's stadium is named after him
-Pete Dawkins: He became an Army general
-Larry Kelley: The second winner, and the first one the trophy was called the Heisman for
-# a head coach who has won a Super Bowl
-Don McCafferty: He won it as a rookie head coach with the Colts
-George Seifert: He won it in his first season after taking over for Bill Walsh
-Tom Flores: The first Latino head coach to win one
-Hank Stram: He wore a microphone during the game
-Weeb Ewbank: He won titles with both the Colts and the Jets
-`;
+/* The prompts are in tools/questions.txt, seven to a day, each written by hand with what every answer is worth. tools/build.py
+   makes people.json out of it. The rule for any new one: if the list cannot hold every right answer, it cannot be asked.
+   "A way to get past a tackler" has no list, and good answers get turned away. */
 const clean = s => String(s).normalize('NFD').replace(/[\u0300-\u036f.'’*!?]/g, '').toLowerCase().replace(/([a-z])\1{2,}/g, '$1$1').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim().replace(/^(the|a|an|some|my) (?=\S)/, '');
 const NICK = {mike: 'michael', matt: 'matthew', chris: 'christopher', joe: 'joseph', nick: 'nicholas', dan: 'daniel', dave: 'david', rob: 'robert', bob: 'robert', bobby: 'robert', bill: 'william', will: 'william', tom: 'thomas', tommy: 'thomas', jim: 'james', jimmy: 'james', steve: 'steven', stephen: 'steven', tony: 'anthony', ben: 'benjamin', josh: 'joshua', alex: 'alexander', zach: 'zachary', zack: 'zachary', sam: 'samuel', ken: 'kenneth', kenny: 'kenneth', greg: 'gregory', jeff: 'jeffrey', jon: 'jonathan', drew: 'andrew', andy: 'andrew', pat: 'patrick', rich: 'richard', ron: 'ronald', don: 'donald', ed: 'edward', eddie: 'edward', cam: 'cameron', jake: 'jacob', nate: 'nathaniel', gabe: 'gabriel', charlie: 'charles'};
 const SUF = /^(jr|sr|ii|iii|iv|v)$/;
 const nameKey = s => { const w = clean(String(s).replace(/ \(.*/, '')).split(' ').filter((x, i) => !i || !SUF.test(x)); w[0] = NICK[w[0]] || w[0]; return w; };
 
 let OF = null, BANK = null;
-// every prompt, ready to look answers up in. PEOPLE is people.json
+// every prompt, ready to look answers up in. PEOPLE is people.json, its rows [answer, grade, count or year, fact, other ways to say it...]
 function bank(DATA, PEOPLE) {
   if (BANK && OF === PEOPLE) return BANK;
-  const all = {}, decks = {}, VIEWS = {}, views = n => VIEWS[bare(n)] || 0, add = (P, d) => { all[P.q] = P; (decks[d] = decks[d] || []).push(P.q); };
-  PEOPLE.views.forEach((v, i) => VIEWS[bare(PEOPLE.names[i])] = v);      // names go from the most looked up down, and the last ones have no number
-  for (const line of THINGS.trim().split('\n')) {
-    const i = line.indexOf(': '), q = line.slice(0, i), L = [];
-    const [main, clever, gem] = line.slice(i + 2).split(' ~ '), at = {}, put = (x, r) => {
-      const [n, ...also] = x.trim().split('='), keys = [n, ...also].map(clean), had = keys.map(k => at[k]).find(Boolean);
-      if (had && r !== 1 && r !== 5) return; const a = had || {n, r, keys: []}; if (!had) L.push(a); a.r = r; for (const k of keys) if (!at[k]) { at[k] = a; a.keys.push(k); } };
-    main.split(' | ').forEach((g, r) => g.split(', ').forEach(x => put(x, [0, 2, 3, 4, 4][r]))); clever.split(', ').forEach(x => put(x, 1)); gem.split(', ').forEach(x => put(x, 5));
-    // people go by how often they are looked up, like everyone else in the game. Only the one worth 100 is picked by hand
-    L.sort((a, b) => (a.r === 5) - (b.r === 5) || views(b.n) - views(a.n)); L.forEach((x, i) => x.r = cut(i, L.length));
-    add({q, k: 'thing', L, F: {}}, 'star');
-  }
-  let on = null;
-  for (const line of FACTS.trim().split('\n')) {
-    if (line.startsWith('# ')) { on = all[line.slice(2)]; continue; }
-    const i = line.indexOf(': '), k = clean(line.slice(0, i)), x = on.L.find(x => x.keys.includes(k)); on.F[x ? x.n : '?' + line.slice(0, i)] = line.slice(i + 2);
-  }
-  // the counted ones: rows of [name, count, other ways to say it...]
-  for (const F of PEOPLE.fact) {
-    const P = {q: F.q, k: 'thing', u: F.u, N: {}}, at = {};
-    P.L = F.a.map(([n, c, ...also], i) => { P.N[n] = c; return {n, r: rank(F, i), keys: [n, ...also].map(clean).filter(k => k && !at[k] && (at[k] = 1)), last: ''}; }); add(P, 'thing');
-  }
-  // the lists of people: places in the list of names, the most looked up first and the one worth 100 last, with what makes it special
-  for (const [d, q, A, note] of PEOPLE.ask) { const L = A.map(i => PEOPLE.names[i]); add({q, k: 'who', A: L, F: note ? {[L[L.length - 1]]: note} : {}}, d); }
-  OF = PEOPLE; return BANK = {all, decks, views: VIEWS, order: deal(decks)};
-}
-// a counted answer's grade: how far down the list it stands. The same count is always worth
-// the same, but for the last on the list: the only one worth 100
-function rank({a}, i) {
-  const n = a.length, at = j => a[j][1] ?? 1, k = at(i); let lo = i, hi = i; while (lo && at(lo - 1) === k) lo--; while (hi < n - 1 && at(hi + 1) === k) hi++;
-  if (i === n - 1) return 5; if (hi === n - 1) return 4;
-  const p = (lo + hi) / 2 / n, r = [.08, .12, .27, .55].findIndex(x => p < x); return r < 0 ? 4 : r;
+  const all = {}, order = [];
+  PEOPLE.q.forEach((Q, n) => {
+    const P = {q: Q.q, k: Q.who ? 'who' : 'thing', u: Q.u, N: {}, F: {}, L: []}, at = new Set(), key = P.k === 'who' ? x => nameKey(x).join(' ') : clean;
+    for (const [n, r, c, f, ...also] of Q.a) {      // two men of one name are one answer
+      const keys = [n, ...also].map(key).filter(k => k && !at.has(k) && at.add(k)); if (!keys.length) continue;
+      P.L.push({n, r, keys, last: P.k === 'who' ? nameKey(n).slice(1).join(' ') : ''}); if (c != null) P.N[n] = c; if (f) P.F[n] = f;
+    }
+    all[P.q] = P; (order[Math.floor(n / QS)] ??= []).push(P.q);
+  });
+  OF = PEOPLE; return BANK = {all, order};
 }
 // something worth knowing about an answer
-const fact = (q, n) => { const P = BANK && BANK.all[q]; return (P && P.F && P.F[n]) || ''; };
-const bare = n => n.replace(/,? (Jr\.?|Sr\.?|I{2,3}|IV|V)$/, '').toLowerCase().replace(/[^a-z]/g, '');
-// why it is worth what it is: "called 2 times since 2023", or how often the player is looked up on Wikipedia
+const fact = (q, n) => { const P = BANK && BANK.all[q]; return (P && P.F[n]) || ''; };
+// what is on record about it: "called 2 times since 2023", "drafted in 2018"
 function why(q, n) {
-  const P = BANK && BANK.all[q]; if (!P) return ''; const c = P.N && P.N[n], v = isMen(P) && BANK.views[bare(n)];
-  return P.u && c != null ? P.u.replace('#', c.toLocaleString('en-US')).replace('~', c === 1 ? '' : 's').replace('*', c === 1 ? '' : 'es') : v ? `looked up ${v.toLocaleString('en-US')} times a month` : '';
+  const P = BANK && BANK.all[q], c = P && P.N[n]; if (!P || !P.u || c == null) return '';
+  return P.u.replace('#', c.toLocaleString('en-US')).replace('~', c === 1 ? '' : 's').replace('*', c === 1 ? '' : 'es');
 }
-
-// how a list of people, the most looked up first, splits into the grades: a share of the list, the same as Krillion's own
-// lists. In a very long one the grades stop growing, since nobody can name 400 players. The last one is worth 100
-const CUTS = [[.08, 2], [.12, 3], [.27, 5], [.55, 8]];
-const cut = (i, all) => { if (i === all - 1) return 5; const n = Math.min(all, 150), r = CUTS.findIndex(([c, k]) => i < Math.max(k, Math.round(c * n))); return r < 0 ? 4 : r; };
-function answers(P) {      // [{n, r, keys}], made the first time it is needed
-  if (!P.L) {      // two men of one name are one answer, as famous as the better known
-    const seen = new Set(), A = P.A.map(n => [n, nameKey(n)]).filter(([, w]) => { const k = w.join(' '); return !seen.has(k) && seen.add(k); });
-    P.L = A.map(([n, w], i) => ({n, r: cut(i, A.length), keys: [w.join(' ')], last: w.slice(1).join(' ')}));
-  }
-  return P.L;
-}
+const answers = P => P.L;
 // how many slips apart two words are, up to a limit
 function slips(a, b, max) {
   if (Math.abs(a.length - b.length) > max) return max + 1; let p = Array.from({length: b.length + 1}, (_, i) => i), pp = null;
@@ -127,10 +59,10 @@ const sound = s => glue(s).replace(/ph/g, 'f').replace(/^kn/, 'n').replace(/^wr/
 // every answer to every prompt: something that is spelled right but does not fit is wrong, not a typo
 let VOC = null, VOF = null;
 function real(t) {
-  if (VOF !== BANK) { VOF = BANK; VOC = new Set(); for (const p of Object.values(BANK.all)) if (p.L) for (const x of p.L) x.keys.forEach(k => VOC.add(k)); else for (const n of p.A) VOC.add(nameKey(n).join(' ')); }
+  if (VOF !== BANK) { VOF = BANK; VOC = new Set(); for (const p of Object.values(BANK.all)) for (const x of p.L) x.keys.forEach(k => VOC.add(k)); }
   return VOC.has(t);
 }
-const isMen = P => P.k !== 'thing' || !P.u;
+const isMen = P => P.k !== 'thing';
 // the answer someone meant: {x, how}. how: 'yes' as typed, 'fixed' a slip put right, 'close' the same thing in other words, 'maybe' a guess to ask about
 const SHORT = {td: 'touchdown', tds: 'touchdowns', fg: 'field goal', fgs: 'field goals', endzone: 'end zone', qb: 'quarterback', qbs: 'quarterbacks', hof: 'hall of fame', int: 'interception', ints: 'interceptions', st: 'state'};
 function read(P, text) {
@@ -247,27 +179,17 @@ function maybe(P, raw) {      // spelled too far off to be sure
 
 // ---------- the day's seven ----------
 const QS = 7, SECS = 25;
-const shuffled = (L, key) => L.slice().sort((a, b) => hashS(key + a) - hashS(key + b));
-// Every prompt once, seven at a time, before any comes back. No daily has two of a kind, or the same team twice
-function deal(decks) {
-  const L = Object.entries(decks).flatMap(([d, Q]) => shuffled(Q, 'deal').map((q, i) => ({q, d, at: (i + (hashS(d) % 97) / 97) / Q.length}))).sort((a, b) => a.at - b.at || (a.q < b.q ? -1 : 1)), out = [];
-  const club = q => (q.match(/\b(the|both the) ([A-Z4][\w ]*?)(?= (?:have|drafted|since|and)\b|$)/) || [])[2];
-  while (L.length >= QS) {
-    const day = []; for (let i = 0; i < L.length && day.length < QS;) { const x = L[i], c = club(x.q); if (day.some(y => y.d === x.d || (c && club(y.q) === c))) i++; else day.push(...L.splice(i, 1)); }
-    if (day.length < QS) break; out.push(shuffled(day.map(x => x.q), out.length));
-  }
-  return out;
-}
-const open = (key, day, qs) => ({v: 8, key, day, qs, step: 'intro', i: 0, at: 0, ans: []});
-// How many dailies a day. The first is the one that counts: the streak, the leaderboard and friends. 1 puts it back to one a day
-const DAILIES = 10;
-// round: 1 is the daily, and the ones after it go on through the same deal
+const open = (key, day, qs) => ({v: 9, key, day, qs, step: 'intro', i: 0, at: 0, ans: []});
+// How many dailies a day. The first is the one that counts: the streak, the leaderboard and friends
+const DAILIES = 1;
+// The sets go in the order they are written, the first of them on Daily #4, and come round again once they are used up.
+// round: 1 is the daily, and any after it go on through the same sets
+const FIRST = 4;
 function forDay(day, DATA, PEOPLE, round = 1) {
-  const O = bank(DATA, PEOPLE).order, m = round - 1;
-  return Object.assign(open('ball' + day + (m ? '-' + round : ''), day, O[((dayNo(day) - 1) * DAILIES + m + O.length * 999) % O.length].slice()), {n: round});
+  const O = bank(DATA, PEOPLE).order, m = round - 1, i = (dayNo(day) - FIRST) * DAILIES + m;
+  return Object.assign(open('ball' + day + (m ? '-' + round : ''), day, O[((i % O.length) + O.length) % O.length].slice()), {n: round});
 }
-function practice(n, DATA, PEOPLE) { const O = bank(DATA, PEOPLE).order; return open('try' + n, null, O[hashS('p' + n) % O.length].slice()); }
-const ok = (R, DATA, PEOPLE) => !!R && R.v === 8 && Array.isArray(R.qs) && R.qs.length === QS && Array.isArray(R.ans) && R.qs.every(q => bank(DATA, PEOPLE).all[q]);
+const ok = (R, DATA, PEOPLE) => !!R && R.v === 9 && Array.isArray(R.qs) && R.qs.length === QS && Array.isArray(R.ans) && R.qs.every(q => bank(DATA, PEOPLE).all[q]);
 
 // ---------- playing ----------
 const left = (R, now) => R.step !== 'ask' ? 0 : Math.max(0, Math.min(SECS, SECS - (now - R.at) / 1000));
@@ -319,6 +241,6 @@ function unpack(s) {
 }
 
 const who = q => !!BANK && isMen(BANK.all[q]);
-const api = {clean, who, GRADES, STARS, DAILIES, QS, SECS, dayNo, bank, answers, find, read, forDay, practice, ok, left, start, answer, why, fact, expire, finish, points, hot, hype, result, emoji, pack, unpack};
+const api = {clean, who, GRADES, STARS, DAILIES, QS, SECS, dayNo, bank, answers, find, read, forDay, ok, left, start, answer, why, fact, expire, finish, points, hot, hype, result, emoji, pack, unpack};
 if (typeof module !== 'undefined') module.exports = api; else root.BK = api;
 })(typeof self !== 'undefined' ? self : this);
