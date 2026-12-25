@@ -320,19 +320,12 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   assert.match(read('beat.html'), /location\.replace\('\/' \+ location\.search\)/);
   const [day, r] = Object.entries(run('21-0-daily'))[0]; assert.equal(day, b().day); assert.equal(r.score, r.pts.reduce((a, x) => a + x, 0)); assert.equal(r.grid.length, 7); assert.equal(r.score, 700); assert.equal(r.label, 'Legendary day');
   assert.equal(p.win.E.save(), before, 'the season game is exactly as it was');
-  // ten a day: the next one is new, and only the first counts
-  go('menu'); assert.match(gz(p), /2 of 10[\s\S]*Play the next one/); const first = b(); go('daily'); assert.equal(b().n, 2); assert.notDeepEqual(b().qs, first.qs); assert.match(gz(p), /2 of 10/); go('start'); go('menu'); assert.match(gz(p), /question 1 of 7[\s\S]*Keep going/); go('daily');
-  for (let n = 2; n <= 10; n++) {
-    if (b().step === 'intro') go('start'); assert.equal(b().n, n);
-    for (let i = 0; i < 7; i++) { type(BK.answers(B.all[b().qs[i]])[0].n); assert.equal(b().ans.length, i + 1); go(i < 6 ? 'start' : 'finish'); }
-    assert.match(gz(p), n < 10 ? new RegExp(`Play ${n + 1} of 10`) : /Challenge a friend/); if (n < 10) go('daily');
-  }
-  const L = run('21-0-daily'); assert.equal(Object.keys(L).length, 1); assert.equal(L[day].score, 700, 'the first one stands'); assert.equal(L[day].more.length, 9);
-  go('menu'); assert.match(gz(p), /all 10 done[\s\S]*See your answers/); go('show'); assert.match(gz(p), /points out of 700/); assert.equal(b().step, 'over'); assert.equal(b().n, 10, 'no eleventh');
+  // one round a day: once it is over there is no other until tomorrow
+  const first = b(); assert.doesNotMatch(gz(p), /Practice|2 of/); go('menu'); assert.match(gz(p), /See your answers/); go('daily'); assert.equal(b().step, 'over'); assert.deepEqual(b().qs, first.qs); assert.match(gz(p), /points out of 700/); assert.equal(Object.keys(run('21-0-daily')).length, 1);
   // closed halfway: it picks up where it was
   const half = { ...first, step: 'shown', i: 1, ans: first.ans.slice(0, 2) };
   p = await open({ '21-0-save-v1': save, '21-0-onboard': '1', '21-0-ball': JSON.stringify(half) }); assert.match(gz(p), /question 3 of 7[\s\S]*Keep going/);
-  p = await open({ '21-0-ball': '{oops', '21-0-ball-friend': 'zz', '21-0-daily': JSON.stringify({ [day]: { g: 1, score: 300, stars: 2, rec: '5-2', label: 'x', id: 'snow', n: 'Snow game', grid: 'r1' } }) });
+  p = await open({ '21-0-ball': '{oops', '21-0-ball-friend': 'zz', '21-0-daily': JSON.stringify({ [day]: { g: 8, score: 300, stars: 2, rec: '5-2', label: 'x', id: 'snow', n: 'Snow game', grid: 'r1' } }) });
   opened(p, 'an older kind of daily from this morning'); assert.match(gz(p), /mm-go">Play</);
   p = await open({ '21-0-ball-friend': BK.pack(BK.dayNo(day), [100, 60, 60, 60, 60, 10, 100]) }); assert.match(gz(p), /A friend scored <b class="num">450/);
 });
