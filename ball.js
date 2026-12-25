@@ -342,7 +342,7 @@ let OF = null, BANK = null;
 // every prompt, ready to look answers up in. PEOPLE is people.json
 function bank(DATA, PEOPLE) {
   if (BANK && OF === PEOPLE) return BANK;
-  const all = {}, decks = {list: [], number: [], did: [], men: [], college: [], draft: [], start: []};
+  const all = {}, decks = {list: [], did: [], men: [], college: [], draft: [], start: []};
   for (const line of THINGS.trim().split('\n')) {
     const i = line.indexOf(': '), q = line.slice(0, i), L = [];
     const [main, clever, gem] = line.slice(i + 2).split(' ~ '), at = {}, put = (x, r) => {
@@ -358,18 +358,18 @@ function bank(DATA, PEOPLE) {
   }
   // the counted ones: rows of [name, count, other ways to say it...]
   for (const F of PEOPLE.fact.concat(PEOPLE.start)) {
-    const P = {q: F.q, k: F.w ? 'who' : 'thing', u: F.u, x: F.x, L: null, N: {}}, at = {};
+    const P = {q: F.q, k: F.w ? 'who' : 'thing', u: F.u, L: null, N: {}}, at = {};
     P.rows = F.a.map(([n, c, ...also], i) => { P.N[n] = c; const keys = [n, ...also].map(F.w ? x => nameKey(x).join(' ') : clean).filter(k => k && !at[k] && (at[k] = 1)); return {n, r: rank(F, i), keys, last: F.w ? nameKey(n).slice(1).join(' ') : ''}; });
     P.L = P.rows; all[F.q] = P; decks[F.d].push(F.q);
   }
   for (const k of ['college', 'draft']) for (const [q, A] of PEOPLE[k]) { all[q] = {q, k, A}; decks[k].push(q); }
   OF = PEOPLE; return BANK = {all, decks};
 }
-// a counted answer's grade: how far down the list it stands, or how often it happened (c). The same count is always worth
+// a counted answer's grade: how far down the list it stands. The same count is always worth
 // the same, and the rarest on the list is always worth 100
-function rank({a, c}, i) {
+function rank({a}, i) {
   const n = a.length, at = j => a[j][1] ?? 1, k = at(i); let lo = i, hi = i; while (lo && at(lo - 1) === k) lo--; while (hi < n - 1 && at(hi + 1) === k) hi++;
-  if (hi === n - 1) return 5; if (c) { const r = c.findIndex(x => k >= x); return r < 0 ? 4 : r; }
+  if (hi === n - 1) return 5;
   const p = (lo + hi) / 2 / n, r = [.12, .25, .5, .78].findIndex(x => p < x); return r < 0 ? 4 : r;
 }
 // something worth knowing about an answer
@@ -404,7 +404,7 @@ const sound = s => glue(s).replace(/ph/g, 'f').replace(/^kn/, 'n').replace(/^wr/
 // every answer to every prompt: something that is spelled right but does not fit is wrong, not a typo
 let VOC = null, VOF = null;
 function real(t) {
-  if (VOF !== BANK) { VOF = BANK; VOC = new Set(); for (const p of Object.values(BANK.all)) if (p.x) continue; else if (p.L) for (const x of p.L) x.keys.forEach(k => VOC.add(k)); else for (const n of p.A) VOC.add(nameKey(n).join(' ')); }
+  if (VOF !== BANK) { VOF = BANK; VOC = new Set(); for (const p of Object.values(BANK.all)) if (p.L) for (const x of p.L) x.keys.forEach(k => VOC.add(k)); else for (const n of p.A) VOC.add(nameKey(n).join(' ')); }
   return VOC.has(t);
 }
 const isMen = P => P.k !== 'thing' || MEN.test(P.q);
@@ -416,7 +416,6 @@ function read(P, text) {
 }
 function readAs(P, text) {
   const t = clean(text), u = t.replace(/ (plays?|route|stadium|field|penalty|movie|team|trophy|award|celebration|coach|defense|injury|pass|run)$/, '');
-  if (P.x) { const v = t.replace(/ to /, ' ').replace(/^(by|a) /, '').replace(/ ?(points?|pts?|yards?|yds?|yarder)$/, ''), x = P.L.find(x => x.keys.some(k => k === v || glue(k) === v)); return x ? {x, how: 'yes'} : null; }
   const kin = P.F ? ['bowl', 'trophy', 'award', 'block', 'tackle', 'kick', 'pass'].filter(w => P.q.includes(w)).map(w => t + ' ' + w) : [], whole = kin.length && answers(P).find(x => x.keys.some(k => kin.includes(k)));      // "orange" is the Orange Bowl
   const m = look(P, t) || (whole ? {x: whole, how: 'yes'} : null) || (u !== t && look(P, u)) || null; if (m && (m.how === 'yes' || P.k !== 'thing' || !t.includes(' '))) return m;
   const g = guess(P, t); return g && g.how === 'close' ? g : m || g;
@@ -567,20 +566,20 @@ const shuffled = (L, key) => L.slice().sort((a, b) => hashS(key + a) - hashS(key
 // Each deck is dealt in turn, so nothing comes back until the rest of its deck has been
 const deal = (deck, k, n, per) => { const L = shuffled(deck, k); return Array.from({length: per}, (_, i) => L[(n * per + i) % L.length]); };
 const open = (key, day, qs) => ({v: 7, key, day, qs, step: 'intro', i: 0, at: 0, ans: []});
-// five lists, a number, and one about people: the kinds take turns, a kind a day
+// six lists and one about people: the kinds take turns, a kind a day
 const FANS = ['men', 'did', 'start', 'college', 'draft'];
 // How many dailies a day. The first is the one that counts: the streak, the leaderboard and friends. 1 puts it back to one a day
 const DAILIES = 10;
 // round: 1 is the daily. The ones after it go on through the same decks, so nothing comes back until all of a deck has been
 function forDay(day, DATA, PEOPLE, round = 1) {
   const B = bank(DATA, PEOPLE).decks, n = dayNo(day) + 9999, m = round - 1, from = (d, now) => [...now, ...shuffled(B[d].filter(q => !now.includes(q)), 'more' + day)];
-  const kind = i => FANS[i % FANS.length], turn = d => deal(B[d], d, Math.floor(n / FANS.length), 1), L = from('list', deal(B.list, 'list', n, 5)), N = from('number', deal(B.number, 'number', n, 1)), k = kind(n + m), W = from(k, turn(k));
-  const [first, ...rest] = Array.from({length: 5}, (_, i) => L[(m * 5 + i) % L.length]); rest.push(N[m % N.length], W[Math.floor(m / FANS.length) % W.length]);
+  const kind = i => FANS[i % FANS.length], turn = d => deal(B[d], d, Math.floor(n / FANS.length), 1), L = from('list', deal(B.list, 'list', n, 6)), k = kind(n + m), W = from(k, turn(k));
+  const [first, ...rest] = Array.from({length: 6}, (_, i) => L[(m * 6 + i) % L.length]); rest.push(W[Math.floor(m / FANS.length) % W.length]);
   return Object.assign(open('ball' + day + (m ? '-' + round : ''), day, [first, ...shuffled(rest, day)]), {n: round});
 }
 function practice(n, DATA, PEOPLE) {
-  const B = bank(DATA, PEOPLE).decks, any = (d, k) => shuffled(B[d], k + n), [first, ...rest] = any('list', 'p').slice(0, 5);
-  rest.push(any('number', 'p')[0], any(FANS[hashS('p' + n) % FANS.length], 'p')[0]); return open('try' + n, null, [first, ...shuffled(rest, 'q' + n)]);
+  const B = bank(DATA, PEOPLE).decks, any = (d, k) => shuffled(B[d], k + n), [first, ...rest] = any('list', 'p').slice(0, 6);
+  rest.push(any(FANS[hashS('p' + n) % FANS.length], 'p')[0]); return open('try' + n, null, [first, ...shuffled(rest, 'q' + n)]);
 }
 const ok = (R, DATA, PEOPLE) => !!R && R.v === 7 && Array.isArray(R.qs) && R.qs.length === QS && Array.isArray(R.ans) && R.qs.every(q => bank(DATA, PEOPLE).all[q]);
 
@@ -602,7 +601,7 @@ function answer(R, text, DATA, PEOPLE, now) {
   if (R.step !== 'ask') return false; if (left(R, now) <= 0) return expire(R, DATA, PEOPLE, now);
   const P = bank(DATA, PEOPLE).all[R.qs[R.i]], t = String(text).trim().slice(0, 80); if (!clean(t)) return false;
   const its = answers(P).find(x => clean(x.n) === clean(t)), m = its ? {x: its, how: 'yes'} : read(P, t); if (!m) return {no: t, real: real(clean(t)) || real(nameKey(t).join(' '))}; 
-  if (m.how !== 'yes' || (!P.x && !same(P, t, m.x.n))) { if (left(R, now) < ASK && R.ext !== R.i) { R.ext = R.i; R.at = now - (SECS - ASK) * 1000; } return {maybe: m.x.n}; }
+  if (m.how !== 'yes' || !same(P, t, m.x.n)) { if (left(R, now) < ASK && R.ext !== R.i) { R.ext = R.i; R.at = now - (SECS - ASK) * 1000; } return {maybe: m.x.n}; }
   return close(R, {n: m.x.n, g: m.x.r}, DATA, PEOPLE);
 }
 function expire(R, DATA, PEOPLE, now) { if (R.step !== 'ask' || left(R, now) > 0) return false; close(R, {n: '', g: 6, late: 1}, DATA, PEOPLE); return true; }

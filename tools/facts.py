@@ -31,7 +31,7 @@ PEN = {'False Start': 'False start', 'Offensive Holding': 'Holding=Offensive hol
  'Illegal Touch Kick': 'Illegal touching of a kick', 'Illegal Touch Pass': 'Illegal touching=Illegal touch', 'Leverage': 'Leverage', 'Lowering the Head to Make Forcible Contact': 'Lowering the head=Lowering the helmet=Use of helmet=Leading with the helmet', 'Illegal Substitution': 'Illegal substitution', 'Illegal Bat': 'Illegal bat=Illegal batting=Batting', 'Illegal Double-Team Block': 'Illegal double-team block',
  'Illegal Crackback': 'Crackback block=Illegal crackback', 'Hip Drop Tackle': 'Hip-drop tackle=Hip drop', 'Leaping': 'Leaping', 'Illegal Kick/Kicking Loose Ball': 'Illegal kick=Kicking a loose ball', 'Clipping': 'Clipping', 'Illegal Peelback': 'Peel-back block', 'Invalid Fair Catch Signal': 'Invalid fair catch signal', 'Offside on Free Kick': 'Offside on a kickoff'}
 pen = Counter()
-did = defaultdict(Counter); yards = defaultdict(Counter)      # who did what, and how far
+did = defaultdict(Counter)      # who did what
 def by(what, r, *cols):
     for c in cols:
         p = MAN.get(r[c]); 
@@ -42,12 +42,10 @@ for p in PBP:
         if r['play_type'] in ('pass', 'run') and '1' in (r['pass_touchdown'][:1], r['rush_touchdown'][:1]):
             if r['pass_touchdown'][:1] == '1': by('threw', r, 'passer_player_id'); by('caught', r, 'receiver_player_id')
             else: by('ran', r, 'rusher_player_id')
-            if n('yards_gained'): yards['td'][n('yards_gained')] += 1
         if r['play_type'] != 'no_play':
             if r['interception'][:1] == '1': by('picked', r, 'interception_player_id')
             if r['sack'][:1] == '1': by('sacked', r, 'sack_player_id', 'half_sack_1_player_id', 'half_sack_2_player_id')
-            if r['field_goal_result'] == 'made': by('kicked', r, 'kicker_player_id'); yards['fg'][n('kick_distance')] += 1
-            if r['play_type'] == 'punt' and (n('kick_distance') or 0) > 0: yards['punt'][n('kick_distance')] += 1
+            if r['field_goal_result'] == 'made': by('kicked', r, 'kicker_player_id')
         k = r['penalty_type']
         if k in ('', 'NA'): continue
         if 'Too Many Men' in k: k = 'Too Many'
@@ -55,13 +53,6 @@ for p in PBP:
 def pens(c, least, extra=()): return [[PEN[k].split('=')[0], n, *PEN[k].split('=')[1:]] for k, n in c.most_common() if k in PEN and n >= least] + list(extra)
 u = f'called # time~ since {years[0]}'
 put('list', 'a penalty in the NFL', u, pens(pen, 1, [['Palpably unfair act', 0]]))
-
-# ---- final scores: by how often they have happened ----
-JAN99 = ['24-17', '20-7', '30-27', '25-10', '20-18', '41-21', '38-3', '34-24', '30-27', '23-10', '34-19']      # the playoffs of January 1999, from before games.csv starts
-def score(q, games, cuts):
-    c = Counter(tuple(map(int, x.split('-'))) for x in JAN99) + Counter(tuple(sorted((g['hs'], g['as']), reverse=True)) for g in games)
-    put('number', q, 'happened # time~', [[f'{a}-{b}', n, f'{b}-{a}'] for (a, b), n in sorted(c.items(), key=lambda x: (-x[1], sum(x[0])))], x=1, c=cuts)
-score('a final score of an NFL game since 1999, like 21-0', ALL, [60, 25, 10, 3]); score('a final score of an NFL playoff game since 1999, like 21-0', [g for g in ALL if g['game_type'] != 'REG'], [5, 4, 3, 2])
 
 # ---- stadiums: every place a game has been played ----
 NAMED = {'NAS00': 'Nissan Stadium', 'JAX00': 'EverBank Stadium', 'OAK00': 'Oakland Coliseum', 'MIN00': 'Metrodome', 'SFO00': 'Candlestick Park', 'STL00': 'Edward Jones Dome', 'BUF00': 'Highmark Stadium', 'NOR00': 'Superdome', 'KAN00': 'Arrowhead Stadium', 'DEN00': 'Empower Field at Mile High', 'WAS00': 'FedExField', 'HOU00': 'NRG Stadium', 'PIT00': 'Acrisure Stadium', 'PHO00': 'State Farm Stadium', 'SEA00': 'Lumen Field', 'CIN00': 'Paycor Stadium', 'DEN99': 'Old Mile High Stadium', 'CHI99': 'Memorial Stadium in Champaign', 'SAN00': 'Alamodome', 'RIO00': 'Maracanã', 'MAD01': 'Santiago Bernabéu', 'MEX00': 'Estadio Azteca', 'SEA98': 'Kingdome', 'CIN99': 'Riverfront Stadium', 'LON02': 'Tottenham Hotspur Stadium', 'BRG00': 'Tiger Stadium', 'DET99': 'Pontiac Silverdome', 'SAO00': 'Corinthians Arena', 'CLE00': 'Huntington Bank Field', 'LAX99': 'LA Coliseum'}
@@ -94,15 +85,6 @@ for i in sorted(names, key=lambda i: (-sg[i], i)):
     n = NAMED.get(i) or names[i].most_common(1)[0][0]; plain = i in ('Memorial Stadium/Baltimore',) or not n.startswith(('Memorial Stadium in', 'League Park in', 'Turner Field in', 'Tiger Stadium in'))
     L = [y for x in [n, *(x for x in names[i] if x != 'The Coliseum' and plain), *ALSO.get(i, '').split('|')] if x for y in short(x)]; rows.append([n, sg[i] or None, *[x for x in dict.fromkeys(L) if x != n]])
 put('list', 'a stadium that has hosted an NFL game', '# game~ played there', rows)
-
-# ---- one number: by how often it has happened ----
-# also: ones the data is too young or too short for, which count with no number next to them
-def number(q, c, u, also=(), least=1): put('number', q, u, [[str(k), n] for k, n in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k >= least] + [[str(k), None] for k in also if k not in c], x=1)
-number('a number of points a team has scored in an NFL game', Counter(g[k] for g in ALL for k in ('hs', 'as')), 'scored # time~ since 1999', [4, 60, 61, 64, 65, 66, 72, 73], 0)
-number('a number of points an NFL team has won by', Counter(abs(g['hs'] - g['as']) for g in ALL), 'happened # time~ since 1999', [47, 51, 53, 54, 56, 60, 64, 66, 73])
-number('the length in yards of a made NFL field goal', yards['fg'], f'made # time~ since {years[0]}', range(9, 69))      # under 17 is from when the posts stood on the goal line
-number('the length in yards of an NFL touchdown play', yards['td'], f'happened # time~ since {years[0]}', range(1, 110))      # over 99 is a return
-number('the length in yards of an NFL punt', yards['punt'], f'happened # time~ since {years[0]}', [*range(1, 92), 93, 94, 98])
 
 # ---- who did it: by how often ----
 for k, q, u in (('caught', 'caught a touchdown', '# touchdown catch*'), ('ran', 'run for a touchdown', '# rushing touchdown~'), ('threw', 'thrown a touchdown', '# touchdown pass*'), ('picked', 'intercepted a pass', '# interception~'), ('sacked', 'had a sack', 'in on # sack~'), ('kicked', 'made a field goal', '# field goal~')):
