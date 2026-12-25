@@ -22,6 +22,7 @@ test('every question has plenty of answers, exactly one worth 100 with a story, 
 test('most questions are not about players, and none asks for a number or a plain list of teams or colleges', () => {
   for (const L of B.order) { assert.equal(L.length, 7); assert.ok(L.filter(q => !/player|quarterback|kicker|receiver|running back|lineman|Heisman|MVP/.test(q) || !BK.who(q)).length >= 4, L.join()); }
   assert.ok(P.q.filter(q => q.who === 1).length < all.length / 2); B.order.slice(0, 15).forEach(L => assert.ok(L.filter(q => P.q.find(x => x.q === q).who === 1).length <= 3, L.join()));
+  for (const p of all) assert.ok(!/in the cast of|character (in|on)|the TV show/.test(p.q), 'nothing about one show or movie: ' + p.q);
   for (const p of all) { assert.ok(!/^(how many|an? NFL team$|a college$)/.test(p.q), p.q); assert.ok(BK.answers(p).every(x => !/^\d+$/.test(x.n)), p.q); }
 });
 
@@ -33,7 +34,7 @@ test('the long lists keep out nobodies, hold everyone who made the cut, and are 
   const has = (q, n) => assert.equal(says(q, n), n, `${q}: ${n}`), not = (q, n) => assert.equal(says(q, n), null, `${q}: ${n}`);
   assert.ok(BK.answers(Q('scored an NFL touchdown since 2010')).length > 2000); assert.ok(BK.answers(Q('drafted since 2015, any round')).length > 2500); assert.ok(all.filter(p => BK.answers(p).length >= 200).length >= 15);
   has('scored 10 or more NFL', 'Mike Vrabel'); has('player drafted in the first round since 2000', 'JaMarcus Russell'); not('drafted since 2015, any round', 'Tom Brady'); not('20 or more career sacks', 'Tom Brady'); has('by any name it has had', 'StubHub Center'); assert.equal(says('by any name it has had', 'heinz field'), 'Acrisure Stadium'); assert.equal(says('by any name it has had', 'azteca'), 'Azteca Stadium'); has('coached 30 or more', 'Greg Schiano'); not('coached 30 or more', 'Urban Meyer');
-  for (const p of [Q('drafted since 2015, any round'), Q('scored an NFL touchdown since 2010')]) { BK.read(p, 'warm up please'); const t = performance.now(); for (let i = 0; i < 5; i++) BK.read(p, 'some long wrong answer ' + 'abcde'[i]); assert.ok((performance.now() - t) / 5 < 250, p.q); }
+  for (const p of [Q('drafted since 2015, any round'), Q('scored an NFL touchdown since 2010')]) { BK.read(p, 'warm up please'); const ms = [...'abcde'].map(c => { const t = performance.now(); BK.read(p, 'some long wrong answer ' + c); return performance.now() - t; }).sort((a, b) => a - b); assert.ok(ms[1] < 150, `${p.q}: ${ms}`); }      // a busy machine slows some of them, not all
 });
 
 test('one round a day, the sets in order, and nothing repeats until every one has been played', () => {

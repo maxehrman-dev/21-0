@@ -14,13 +14,13 @@
 100: Appendix: It has shown up on the report 5 times
 @ playoff TD* | someone who has scored a touchdown in the playoffs since 1999 (thrown ones don't count) | scored #
 100: Garry Gilliam: A Seahawks lineman who caught one from the punter in the title game against Green Bay
-& - | a character on the TV show The League |
-10: Taco MacArthur=Taco, Ruxin=Rodney Ruxin
-15: Andre Nowzick=Andre=Dr. Andre, Kevin MacArthur=Kevin, Jenny MacArthur=Jenny
-30: Pete Eckhart=Pete, Rafi
-60: Sofia Ruxin=Sofia, Dirty Randy=Randy, Shiva=Shivakamini=Shivakamini Somakandarkram
-85: Ellie MacArthur=Ellie, Baby Geoffrey=Geoffrey Ruxin=Geoffrey, Meegan Eckhart=Meegan, Russell Deramo=Russell=El Cunado, Trixie, Rupert Ruxin=Rupert, Ted Rappaport=Ted, Gina Gibiatti=Gina, Frank Gibiatti=Frank the Body=The Body, Spazz, Ashley, Bethesda, Mr. Friedman=Freaky Friedman, Bryce, Meghan, Lane, Pam, Lee Wei Lee, Brooke, April, Stu Pompeu=Box Stuffer
-100: Chuck: One of the two members nobody ever sees at the draft, played by Will Forte
+? - | an animal that an NFL or top-level college football team is named after |
+10: Lion=Nittany lion, Bear=Golden bear=Bruin=Bears, Eagle=Golden eagle, Tiger=Bengal=Bengal tiger, Bulldog=Dog
+15: Falcon, Panther, Dolphin, Raven, Ram, Horse=Bronco, Gator=Alligator, Cardinal, Seahawk=Osprey, Wildcat, Jaguar
+30: Colt, Longhorn=Steer=Bull with long horns=Cow, Wolverine, Duck, Buffalo=Bison, Badger, Husky, Wolf=Wolfpack=Lobo=Red wolf, Hawk=RedHawk=Warhawk=Jayhawk
+60: Razorback=Hog=Pig=Wild boar=Boar, Gamecock=Rooster=Chicken=Chanticleer, Cougar=Mountain lion=Puma, Beaver, Gopher=Golden gopher, Terrapin=Turtle, Mustang, Bull, Owl, Bobcat
+85: Horned frog=Frog=Horned lizard=Lizard=Horned toad, Yellow jacket=Wasp=Bee, Hornet, Blue hen=Hen, Bearcat=Bearkat=Binturong
+100: Roadrunner: UTSA's. The team only started playing in 2011
 @ drafted since 2015* | a player drafted since 2015, any round | drafted in #
 100: Mitch Wishnowsky: A punter from Australia who used to fit windows. The 49ers took him in the fourth round
 ? - | a kind of fantasy football league or scoring |
@@ -85,13 +85,13 @@
 100: Ojos Así=Ojos Asi=Eyes Like Yours: Shakira's belly dance number, half in Arabic
 @ TD since 2010* | someone who has scored an NFL touchdown since 2010 (thrown ones don't count) | scored #
 100: Donald Penn: A left tackle, well over 300 pounds, who caught four of them
-& - | a main character on the TV show Friday Night Lights |
-10: Eric Taylor=Coach Taylor=Coach, Tim Riggins=Riggins=Tim
-15: Matt Saracen=Saracen=QB1, Tami Taylor=Tami=Mrs. Taylor, Smash Williams=Smash=Brian Williams=Brian Smash Williams
-30: Jason Street=Street=Jason, Lyla Garrity=Lyla, Landry Clarke=Landry=Lance, Tyra Collette=Tyra, Julie Taylor=Julie, Vince Howard=Vince
-60: Buddy Garrity=Buddy, Billy Riggins=Billy, Luke Cafferty=Luke, Jess Merriweather=Jess, Becky Sproles=Becky, J.D. McCoy=JD=McCoy
-85: Grandma Saracen=Lorraine Saracen, Mindy Collette=Mindy=Mindy Riggins, Joe McCoy, Gracie Taylor=Gracie=Gracie Belle, Santiago Herrera=Santiago, Buddy Garrity Jr.=Buddy Jr, Voodoo Tatom=Voodoo, Mac McGill=Coach McGill, Angela Collette=Angela, Carlotta, Katie McCoy=Katie, Virgil Merriweather=Virgil=Big Mary, Stan Traub=Stan=Coach Traub, Tinker, Epyck
-100: Hastings Ruckle=Hastings: The basketball player who joins the Lions in the last season
+& - | someone who has announced a Super Bowl on TV in English, in the booth or on the sideline |
+10: Tony Romo, Al Michaels, John Madden, Troy Aikman, Joe Buck, Tom Brady
+15: Jim Nantz, Cris Collinsworth, Erin Andrews, Pat Summerall, Mike Tirico, Greg Olsen
+30: Kevin Burkhardt, Phil Simms, Frank Gifford, Tracy Wolfson, Pam Oliver, Michele Tafoya, Mike Pereira, Gene Steratore, Curt Gowdy, Dan Dierdorf
+60: Boomer Esiason, Dick Enberg, Joe Theismann, Don Meredith, Lynn Swann, Nate Burleson, Melissa Stark, Chris Myers, Jay Feely, Tom Rinaldi, Terry McAulay, Jack Buck, Greg Gumbel, Merlin Olsen, Noah Eagle, Kaylee Hartung, Patrick Star
+85: Lesley Visser, Andrea Kremer, Suzy Kolber, Steve Tasker, Solomon Wilcots, Evan Washburn, Mike Carey, Alex Flanagan, Sam Ryan, Armen Keteyian, Bonnie Bernstein, Jack Arute, Ron Pitts, Bill Maas, Jim Gray, Will McDonough, Paul Maguire, Pat O'Brien, Bob Trumpy, O.J. Simpson, Todd Christensen, John Dockery, Randy Cross, Bob Griese, Len Dawson, John Brodie, Hank Stram, Tom Brookshier, Bart Starr, Jack Kemp, Al DeRogatis, Bill Enis, Kyle Rote, Ray Scott, Jack Whitaker, Paul Christman, Charlie Jones, Sandy Cheeks, Larry the Lobster, Dylan Schefter, Irv Cross, Kevin Harlan, Daryl Johnston, Kathryn Tappen
+100: SpongeBob SquarePants=SpongeBob=Sponge Bob=Tom Kenny: Nickelodeon put him in the booth for the Chiefs and 49ers in February 2024
 @ QB drafted* | a quarterback who has been drafted since 1990, any round | drafted in #
 100: Giovanni Carmazzi: The 49ers took him over Tom Brady in 2000, and he never played in a real game
 ? - | a nickname for an NFL team's fans |
@@ -124,13 +124,13 @@
 30: Jacoby Jones, Ted Ginn Jr., Leon Washington, Steve Smith, Jamal Agnew, Rashid Shaheed, Ed Reed, Nyheim Hines
 60: Kene Nwangwu, Jakeem Grant, Trindon Holliday, Pacman Jones, Micah Hyde, Antwaan Randle El, Marcus Sherels, Brian Mitchell, Travis Benjamin, Nate Burleson, Eddie Drummond, Allen Rossum, Andre Roberts
 100: Micheal Spurlock: Ran back the first kickoff touchdown in Buccaneers history, after 32 seasons without one
-& - | a character in the movie The Replacements (last name is fine) |
-10: Shane Falco=Falco=Footsteps Falco
-15: Jimmy McGinty=McGinty=Coach McGinty
-30: Clifford Franklin=Franklin, Danny Bateman=Bateman, Nigel Gruff=Gruff=The Leg
-60: Annabelle Farrell=Annabelle, Fumiko=Jumbo Fumiko, Eddie Martel=Martel
-85: Brian Murphy=Murphy, Ray Smith=Earl Wilkinson=Wilkinson, Walter Cochran=Cochran, Jamal Jackson=Jamal, Andre Jackson=Andre, Pilachowski=Coach Pilachowski, Banes=Coach Banes, Wilson Carr=Carr, Malcolm LaMont=LaMont, Heather, Dawn, Pat Summerall=Summerall, John Madden=Madden
-100: Edward O'Neil=O'Neil=The owner: The Sentinels owner, one of Jack Warden's last roles
+? - | a kind of person that an NFL or top-level college football team is named after |
+10: Cowboy, Pirate=Buccaneer, Viking, Patriot, Saint
+15: Packer=Meat packer=Meatpacker, Steelworker=Steeler=Steel worker, Gold miner=49er=Miner=Forty-niner=Prospector, Raider=Red Raider=Blue Raider, Chief=Kansas City Chief, Commander, Texan
+30: Knight=Black Knight=Scarlet Knight=Golden Knight, Spartan, Trojan, Irishman=Irish=Fighting Irish=Leprechaun, Volunteer, Seminole, Rebel
+60: Boilermaker, Cornhusker=Corn husker, Sooner=Settler, Mountaineer, Hoosier, Farmer=Aggie, Cajun=Ragin' Cajun, Sailor=Midshipman=Navy officer, Warrior=Rainbow Warrior, Tar Heel, Cavalier, Minuteman, King=Monarch
+85: Aztec, Ute, Chippewa, Illini=Fighting Illini, Duke, Hilltopper, Deacon=Demon Deacon
+100: Commodore: Vanderbilt's, after the nickname of the shipping tycoon who paid for the school
 @ top 100 since 2020* | a player taken in the top 100 picks of the draft since 2020 | drafted in #
 100: Jake Moody: The 49ers used the 99th pick on a kicker
 ? - | a holiday that has had a real NFL game on it, playoffs included |
@@ -163,13 +163,13 @@
 100: Lose Control: Missy Elliott's last one, on the night Left Shark stole the show
 @ TD SF* | someone who has scored a touchdown for the 49ers since 1999 (not thrown) | # touchdown~ for San Francisco
 100: Glen Coffee: Quit football at 23 and joined the Army
-& - | someone in the cast of The Longest Yard (the 2005 one) |
-10: Adam Sandler, Chris Rock
-15: Terry Crews, Nelly=Cornell Haynes Jr, Burt Reynolds
-30: Goldberg=Bill Goldberg, Steve Austin=Stone Cold=Stone Cold Steve Austin, Michael Irvin, Rob Schneider
-60: Bob Sapp, The Great Khali=Dalip Singh=Khali, Brian Bosworth=Boz, Bill Romanowski, Kevin Nash, Tracy Morgan, Courteney Cox, James Cromwell, William Fichtner, Chris Berman, Nicholas Turturro, Joey Diaz, Dan Patrick
-85: Jim Rome, Cloris Leachman, Ed Lauter, David Patrick Kelly, Allen Covert, Sean Salisbury, Lobo Sebastian, Steve Reevis, Eddie Bunker, Conrad Goode, Michael Papajohn, Brandon Molale, Rob Moore, Patrick Bristow, Lauren Sanchez, Todd Holland, Kuniva, Proof=Deshaun Holton, Bizarre=Rufus Johnson, Kon Artis=Denaun Porter, Swift=Swifty McVay, Christopher Neiman, Stink Fisher, John Hockridge, Shane Ralston, Walter Williamson, Kurt Alexander
-100: D12: Eminem's rap group are in the prison yard
+? - | a U.S. city in the top 50 by population with no NFL stadium in it right now |
+10: San Diego, San Antonio, Portland, Austin, New York=New York City=NYC, Oklahoma City=OKC
+15: Los Angeles=LA, Boston, Columbus, Oakland, San Francisco~The 49ers play in Santa Clara, Dallas~The Cowboys play in Arlington, Milwaukee, Memphis, Sacramento
+30: Las Vegas=Vegas~The Raiders' stadium is in Paradise Nevada, Miami~The Dolphins play in Miami Gardens, Washington=Washington DC=DC, San Jose, Fort Worth, Phoenix~The Cardinals play in Glendale, Raleigh, Omaha
+60: El Paso, Albuquerque, Tucson, Tulsa, Virginia Beach, Fresno, Colorado Springs, Long Beach
+85: Mesa, Bakersfield, Wichita, Aurora
+100: Louisville: Had its own NFL team in the early 1920s, the Brecks
 @ late Pro Bowl* | a player drafted in the fourth round or later since 1990 who has made a Pro Bowl | drafted in #
 100: Sean Morey: A seventh-rounder from Brown who made it for covering kicks
 ? - | a car brand that has run a Super Bowl ad since 2020 |
@@ -203,13 +203,13 @@
 100: I Would Die 4 U=I Would Die for You: A duet with a giant video of Prince, in Prince's home city
 @ TD KC* | someone who has scored a touchdown for the Chiefs since 1999 (not thrown) | # touchdown~ for Kansas City
 100: Dontari Poe: A 346-pound tackle who ran one in, and threw one too
-& - | someone in the cast of Remember the Titans |
-10: Denzel Washington
-15: Ryan Gosling, Hayden Panettiere
-30: Donald Faison, Wood Harris, Will Patton
-60: Kate Bosworth, Ethan Suplee, Ryan Hurst, Kip Pardue
-85: Nicole Ari Parker, Craig Kirkwood, Burgess Jenkins, Earl Poitier=Earl C. Poitier, Gregory Alan Williams
-100: Neal Ghant: Plays Frankie Glascoe, and almost nobody can name him
+? - | a city or town with a top-level college football team |
+10: Austin, Los Angeles=LA=Pasadena, Tuscaloosa, Ann Arbor, Columbus, Miami=Coral Gables=Miami Gardens, State College=University Park=Happy Valley, South Bend
+15: Baton Rouge, Athens, Knoxville, Gainesville, Norman, Eugene, Auburn, Clemson, Tallahassee, Madison, Lincoln, College Station, Houston, Seattle, Nashville
+30: Iowa City, East Lansing, Oxford, Chapel Hill, Boulder, Atlanta, Boise, Tucson, Tempe, Fort Worth, Dallas, Waco, Lubbock, San Diego, Las Vegas=Vegas=Paradise, Philadelphia=Philly, Pittsburgh, Boston=Chestnut Hill, Bloomington, Minneapolis, New Orleans=NOLA, Lexington, Louisville, Stillwater, Salt Lake City=SLC, Honolulu, Tampa, Orlando, Memphis, Cincinnati, Raleigh, Durham
+60: Columbia, Starkville, Fayetteville, Morgantown, West Lafayette, Ames, Lawrence, Manhattan, Provo, Berkeley, Stanford=Palo Alto, Syracuse, Buffalo, West Point, Annapolis, Blacksburg, Charlottesville, Winston-Salem, Charlotte, Evanston=Chicago, Champaign=Urbana=Urbana-Champaign, College Park, Piscataway=New Brunswick, Corvallis, Pullman, San Jose, Fresno, Sacramento, Albuquerque, El Paso, San Antonio, Tulsa, Birmingham, Toledo, Akron, Reno, Colorado Springs=USAF Academy=Air Force Academy, Boca Raton
+85: Boone, Jonesboro, Muncie, Bowling Green, Mount Pleasant, Conway, Fort Collins, Newark, Greenville, Ypsilanti=Ypsi, Jacksonville, Harrisonburg, Kennesaw, Kent, Lynchburg, Lafayette, Ruston, Huntington, Murfreesboro, Springfield, Las Cruces, Fargo, Denton, DeKalb, Norfolk, Huntsville, Mobile, Hattiesburg, San Marcos, Troy, Storrs=East Hartford=Hartford, Monroe, Amherst, Logan, Kalamazoo, Laramie
+100: Statesboro: Georgia Southern's. Coach Erk Russell named a ditch there Beautiful Eagle Creek and took jugs of it to road games
 @ 1st Alabama | someone drafted in the first round out of Alabama since 2010 | drafted in #
 10: Julio Jones, Bryce Young, Tua Tagovailoa, Jahmyr Gibbs, DeVonta Smith, Mark Ingram
 15: Josh Jacobs, Jaylen Waddle, Najee Harris, Mac Jones, Amari Cooper, Jameson Williams, Will Anderson Jr., Pat Surtain II, Minkah Fitzpatrick
@@ -251,20 +251,20 @@
 60: Richard Rodgers, John Kuhn, Eddie Lacy, Christian Watson, Pat Freiermuth, Jamaal Williams, Geronimo Allison, Marcedes Lewis
 85: Donald Lee, Andrew Quarless, James Starks
 100: Spencer Havner: A linebacker the Packers turned into a tight end
-& - | a character in the movie Little Giants |
-10: Icebox=Becky O'Shea=Becky=Becky Icebox O'Shea
-15: Danny O'Shea=Danny, Kevin O'Shea=Kevin
-30: Spike Hammersmith=Spike, Junior Floyd=Junior
-60: Rudy Zolteck=Rudy=Gasman=Zolteck, Rashid Hanon=Rashid=Hot Hands, Nubie, John Madden=Madden, Emmitt Smith
-85: Jake Berman=Jake=Berman, Tad Simpson=Tad, Marcus=The Toe, Timmy Moore=Timmy, Johnny Vennaro=Johnny=Viper, Mike Hammersmith, Sean Murphy=Murphy, Patty Floyd=Patty, Karen O'Shea=Karen, Debbie O'Shea=Debbie, Priscilla O'Shea=Priscilla, Coach Butz=Harold Butz=Butz, Briggs, Billy Patterson=Patterson, Fast Eddie, Cliff Parsons, Wilbur, Orville, Louise, Bruce Smith, Tim Brown
-100: Steve Emtman=Emtman: The first pick in the 1992 draft shows up on the bus with John Madden
-? - | a TV show that aired right after a Super Bowl since 1990 |
-10: The Office, Friends, The Simpsons
-15: Family Guy, This Is Us, Grey's Anatomy=Greys Anatomy, The Masked Singer=Masked Singer, Survivor
-30: American Dad, New Girl, Brooklyn Nine-Nine=Brooklyn 99, House=House MD, Glee, The Voice, Tracker, The Blacklist=Blacklist
-60: Criminal Minds, Undercover Boss, The X-Files=X Files, Malcolm in the Middle, The Equalizer=Equalizer, 60 Minutes, The Winter Olympics=Olympics=Winter Olympics, The Floor, Next Level Chef, The Late Show=Late Show with Stephen Colbert=Colbert
-85: Elementary, Alias, The Practice, 3rd Rock from the Sun=Third Rock from the Sun, 24: Legacy=24=24 Legacy, Homicide: Life on the Street=Homicide, 48 Hours, The John Larroquette Show, The Good Life, Extreme, Davis Rules, Grand Slam, Rock Paper Scissors, The Z-Suite=Z Suite, Jimmy Kimmel Live=Jimmy Kimmel
-100: The World's Best=Worlds Best: James Corden's talent show got the spot in 2019 and lasted one season
+? - | a kind of pass or throw in football |
+10: Hail Mary, Screen pass=Screen=Bubble screen=Tunnel screen, Play action=Play-action pass, Bomb=Deep ball=Long ball=Deep pass, Spiral=Tight spiral
+15: Fade=Fade pass, Lateral=Backward pass, Shovel pass=Shovel, Bullet=Bullet pass=Laser=Dart, Lob=Lob pass=Touch pass=Floater, Slant=Slant pass
+30: Back-shoulder throw=Back shoulder=Back shoulder fade, Checkdown=Check down=Dump off=Dump-off pass, Throwaway=Throw away=Throwing it away, No-look pass=No look, Jump ball=50/50 ball=Fifty fifty ball, Flea flicker, Halfback pass=HB pass=Running back pass, Swing pass=Swing, Sidearm pass=Sidearm=Side arm
+60: Rollout pass=Rollout=Bootleg pass=Bootleg, Jump pass, Left-handed pass=Opposite hand pass, Underhand pass=Underhand toss, Hook and lateral=Hook and ladder, Seam pass=Seam, Quick out=Out pass, Flat pass=Pass to the flat, Spike=Spiking it, Pitch=Toss=Pitch out, Wobbler=Duck=Wounded duck, Double pass, Curl pass=Hook pass, Go ball=Nine ball=Streak, Post pass=Post
+85: RPO=Run pass option=RPO pass, Rainbow=Moon ball, Hot route throw=Hot throw, Behind-the-back pass=Behind the back, Touchdown pass=TD pass, Alley-oop=Alley oop, Corner pass=Corner route throw, Wheel route throw=Wheel, Crossing pass=Drag pass=Crosser, Pop pass=Tap pass=Jet sweep pass, Hitch pass=Hitch, Philly Special=Reverse pass=Wide receiver pass, Hole shot=Turkey hole throw, Tight window throw=Tight-window throw, Pump and go=Pump fake=Sluggo, Forward pass, Two-point pass=2 point pass, Interception=Pick, Incomplete pass=Incompletion
+100: Statue of Liberty=Statue of Liberty pass: He winds up to throw, and a runner takes the ball out of his hand from behind
+? - | a state with two or more top-level college football teams |
+10: Texas, Florida, California, Alabama, Ohio, Georgia, Michigan
+15: Louisiana, North Carolina, South Carolina, Mississippi, Oklahoma, Tennessee, Indiana, Pennsylvania
+30: Arizona, Virginia, Kansas, Oregon, Washington, Illinois, Iowa, Kentucky, New York
+60: Utah, Colorado, Nevada, Arkansas, Maryland, Missouri
+85: Massachusetts, West Virginia
+100: New Mexico: The state school and New Mexico State, who have played each other since before it was a state
 @ undrafted 1000 | an undrafted player who has had a 1,000-yard season, running or receiving, since 1999 | did it # time~
 10: Wes Welker, Arian Foster, Adam Thielen, Antonio Gates, Victor Cruz
 15: Priest Holmes, LeGarrette Blount, Raheem Mostert, Jakobi Meyers, Rico Dowdle
@@ -302,13 +302,13 @@
 60: Edinburgh=Glasgow=Scotland, Montreal, Orlando, New York=New Jersey=East Rutherford
 85: Birmingham, San Antonio, Sacramento, Columbus=Ohio
 100: Raleigh=Durham=Raleigh-Durham: The Skyhawks went 0-10 in 1991 and never played again
-& - | someone in the cast of The Waterboy |
-10: Adam Sandler
-15: Kathy Bates, Henry Winkler
-30: Fairuza Balk, Rob Schneider, Lawrence Taylor
-60: Jerry Reed, Paul Wight=Big Show=The Giant=Captain Insano, Jimmy Johnson, Bill Cowher, Lee Corso, Dan Patrick, Dan Fouts, Clint Howard, Peter Dante, Blake Clark
-85: Larry Gilliard Jr.=Larry Gilliard, Jonathan Loughran, Allen Covert, Kevin Farley, Robert Kokol, Frank Coraci, Brent Musburger, Chris Fowler, Todd Holland, Jamie Williams, Soon Hee Newbold, Trevor Miller, Jennifer Bini Taylor, Marc Kittay
-100: Lynn Swann: The Steelers Hall of Famer plays himself, calling the game on TV
+& - | a head coach who has won 10 or more games in an NFL season since 1999, playoffs included |
+10: Andy Reid, John Harbaugh, Sean Payton, Mike Tomlin, Bill Belichick, Mike McCarthy, Sean McVay, Kyle Shanahan
+15: Pete Carroll, Sean McDermott, Matt LaFleur, Zac Taylor, Mike Vrabel, Todd Bowles, Kevin Stefanski, Ron Rivera, Nick Sirianni, Dan Campbell, Dan Quinn, Doug Pederson, Kevin O'Connell, DeMeco Ryans
+30: Jim Harbaugh, Mike McDaniel, Brian Daboll, Jon Gruden, Marvin Lewis, Mike Zimmer, Bruce Arians, John Fox, Frank Reich, Jeff Fisher, Tom Coughlin, Mike Macdonald=Mike MacDonald, Raheem Morris, Lovie Smith, Jason Garrett, Kliff Kingsbury, Jack Del Rio, Mike Shanahan, Doug Marrone, Bill O'Brien, Matt Nagy, Adam Gase, Brandon Staley, Anthony Lynn
+60: Gary Kubiak, Ben Johnson, Liam Coen, Tony Dungy, Mike Holmgren, Brian Flores, Jim Caldwell, Norv Turner, Brian Billick, Rex Ryan, Dick Jauron, Ken Whisenhunt, Chuck Pagano, Bill Cowher, Herm Edwards=Herman Edwards, Romeo Crennel, Mike Smith, Mike Mularkey, Jim Mora=Jim L. Mora=Jim Mora Jr., Steve Mariucci, Jim Haslett, Mike Sherman, Dick Vermeil, Dennis Green
+85: Wade Phillips, Marty Schottenheimer, Mike Martz, Mike McCoy, Jim Fassel, Chip Kelly, Bill Parcells, Joe Brady, Eric Mangini, Jim Schwartz, Dan Reeves, Brad Childress, Dave Wannstedt, Bill Callahan, Joe Gibbs, Ben McAdoo, Leslie Frazier, Todd Haley, Jimmy Johnson
+100: Tony Sparano: Took a 1-15 Dolphins team to 11-5 in his first year, with the Wildcat
 @ WR top 2 rounds* | a wide receiver drafted in the first two rounds since 2000 | drafted in #
 100: Jerome Simpson: The one who did a front flip over a defender and stuck the landing in the end zone
 & - | someone who has been on ESPN's College GameDay team |
@@ -343,13 +343,13 @@
 60: New Mexico, West Virginia, North Dakota, South Dakota, Vermont, New Hampshire
 85: Delaware
 100: Rhode Island: Its Providence Steam Roller won the NFL title in 1928, and three years later they were gone
-& - | someone in the cast of The Blind Side |
-10: Sandra Bullock
-15: Tim McGraw
-30: Kathy Bates, Quinton Aaron
-60: Lily Collins, Jae Head, Nick Saban
-85: Ray McKinnon, Kim Dickens, Adriane Lenox, IronE Singleton, Sharon Conley, Brandon Rivers, Lou Holtz, Phillip Fulmer, Tommy Tuberville, Houston Nutt, Tom Lemming
-100: Ed Orgeron=Coach O: Plays himself on the recruiting trail, years before he won it all at LSU
+& - | a head coach whose team beat Bill Belichick's Patriots |
+10: Andy Reid, John Harbaugh, Sean Payton, Mike Tomlin, Mike McCarthy, Sean McVay, Kyle Shanahan
+15: Pete Carroll, Sean McDermott, Matt LaFleur, Zac Taylor, Mike Vrabel, Todd Bowles, Ron Rivera, Nick Sirianni, Doug Pederson, Kevin O'Connell, Robert Saleh, Jim Harbaugh
+30: Shane Steichen, Mike McDaniel, Brian Daboll, Marvin Lewis, Bruce Arians, John Fox, Frank Reich, Jeff Fisher, Tom Coughlin, Dennis Allen, Matt Eberflus, Mike Shanahan, Doug Marrone, Bill O'Brien, Adam Gase, Brandon Staley, Gary Kubiak, Tony Dungy
+60: Brian Flores, Vic Fangio, Jim Caldwell, Norv Turner, Rex Ryan, Dick Jauron, Ken Whisenhunt, Bill Cowher, Josh McDaniels, Herm Edwards=Herman Edwards, Matt Patricia, Romeo Crennel, Jim Mora=Jim L. Mora=Jim Mora Jr., Mike Sherman, Dick Vermeil, Dennis Green, Wade Phillips, Marty Schottenheimer
+85: Mike Martz, Chip Kelly, Eric Mangini, Joe Philbin, Dave Wannstedt, Tony Sparano, Gregg Williams, Bill Callahan, Chan Gailey, Dick LeBeau, Chris Palmer, Steve Spurrier, Nick Saban, Al Groh, Jim Bates
+100: Gary Moeller: Took over the 2000 Lions midseason and beat them on Thanksgiving
 @ 1st round* | a player drafted in the first round since 2000 | drafted in #
 100: Sebastian Janikowski: The Raiders spent the 17th pick of the 2000 draft on a kicker
 & ref50 | an NFL referee (the one in the white hat) who has worked 50 or more games since 1999 | # games
@@ -513,12 +513,13 @@
 60: Hook 'Em=Hook Em, Truman=Truman the Tiger, Boomer, Sooner, Tony the Landshark=Landshark=Tony, Mr. Commodore=Mr C, Colonel Reb=Col Reb
 85: Tusk, Big Red, Alberta, Scratch, Sue E, Ribby, Pork Chop, Boss Hog, Rebel Black Bear=Rebel, Sir Big Spur, Aurea, Nova, Spirit, War Eagle, Davy Crockett, Dak, Jak
 100: Anchor: Vanderbilt's live dog, with his own handlers on the sideline
-? - | a TV show about American football with 5,000 or more ratings on IMDb |
-10: Friday Night Lights, The League, Ballers
-15: Blue Mountain State, All American, Last Chance U, Quarterback
-30: Coach, Chad Powers, 30 for 30
-60: Colin in Black & White=Colin in Black and White, The Game, Killer Inside: The Mind of Aaron Hernandez=Killer Inside=Aaron Hernandez, Untold
-100: Necessary Roughness: A therapist works for a pro football team. It ran for three seasons
+? - | a stat kept for running backs or receivers |
+10: Touchdowns=TDs=Rushing touchdowns=Receiving touchdowns, Rushing yards=Yards=Receiving yards=Yardage, Receptions=Catches, Fumbles=Fumbles lost, Carries=Rushing attempts=Attempts
+15: Targets, Yards per carry=YPC=Average, Yards after catch=YAC, Drops=Dropped passes, First downs, Yards per catch=Yards per reception
+30: Longest run=Long=Longest catch, Broken tackles=Missed tackles forced, Yards after contact, 100-yard games=100 yard games, All-purpose yards=All purpose yards, Two-point conversions=2 point conversions, Yards per game, Snaps=Snap count
+60: Catch rate=Catch percentage, Target share, Air yards, Separation, Yards per route run=YPRR, Contested catches, Return yards=Kick return yards=Punt return yards, Scrimmage yards=Yards from scrimmage, Red zone touches=Red zone targets, Touches, Top speed=Miles per hour=Speed, 20-yard plays=Explosive plays=Big plays=20+ yard runs, Fantasy points
+85: Routes run, Average depth of target=ADOT=Depth of target, Success rate, EPA=Expected points added, Yards before contact, Rush yards over expected=RYOE, Cushion, YAC over expected, Goal-line carries=Goal line carries, Pancake blocks=Blocks, DVOA, WOPR=Weighted opportunity, Breakaway runs=Breakaway percentage, Stuffed runs=Stuff rate=Tackles for loss, Games played=Games, Games started=Starts, Hurdles, Penalties, PFF grade=Grade, Points
+100: Time behind the line=Time behind line of scrimmage=Time behind the line of scrimmage: Chips in the shoulder pads clock how long a runner takes to get past it
 @ over 40 | someone who has played in an NFL game since 1999 at 40 or older | was still playing at #
 10: Tom Brady, Aaron Rodgers, Brett Favre, Adam Vinatieri, Philip Rivers
 15: Drew Brees, Jerry Rice, Warren Moon, Joe Flacco, Junior Seau
