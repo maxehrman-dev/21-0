@@ -36,6 +36,14 @@ test('every day has seven different prompts, and none comes back within five day
   assert.deepEqual(BK.forDay(day(20), D, P), BK.forDay(day(20), D, P));
 });
 
+test('the ten a day are all different, and the first is the daily', () => {
+  for (const i of [0, 3, 40]) {
+    const L = Array.from({ length: BK.DAILIES }, (_, n) => BK.forDay(day(i), D, P, n + 1)); assert.deepEqual(L[0], BK.forDay(day(i), D, P)); assert.equal(new Set(L.map(R => R.key)).size, BK.DAILIES);
+    for (const R of L) { assert.ok(BK.ok(R, D, P)); assert.equal(new Set(R.qs).size, 7); assert.equal(R.qs.filter(q => B.decks.list.includes(q)).length, 5); }
+    const six = L.slice(0, 6).flatMap(R => R.qs); assert.equal(new Set(six).size, 42, 'nothing twice in the first six');
+  }
+});
+
 test('every fact belongs to an answer, and everything worth 100 on a written list has one', () => {
   const W = all.filter(p => p.F); assert.ok(W.length > 35);
   for (const p of W) {
