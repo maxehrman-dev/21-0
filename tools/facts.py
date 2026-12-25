@@ -57,8 +57,9 @@ u = f'called # time~ since {years[0]}'
 put('list', 'a penalty in the NFL', u, pens(pen, 1, [['Palpably unfair act', 0]]))
 
 # ---- final scores: by how often they have happened ----
+JAN99 = ['24-17', '20-7', '30-27', '25-10', '20-18', '41-21', '38-3', '34-24', '30-27', '23-10', '34-19']      # the playoffs of January 1999, from before games.csv starts
 def score(q, games, cuts):
-    c = Counter(tuple(sorted((g['hs'], g['as']), reverse=True)) for g in games)
+    c = Counter(tuple(map(int, x.split('-'))) for x in JAN99) + Counter(tuple(sorted((g['hs'], g['as']), reverse=True)) for g in games)
     put('number', q, 'happened # time~', [[f'{a}-{b}', n, f'{b}-{a}'] for (a, b), n in sorted(c.items(), key=lambda x: (-x[1], sum(x[0])))], x=1, c=cuts)
 score('a final score of an NFL game since 1999, like 21-0', ALL, [60, 25, 10, 3]); score('a final score of an NFL playoff game since 1999, like 21-0', [g for g in ALL if g['game_type'] != 'REG'], [5, 4, 3, 2])
 
@@ -95,23 +96,28 @@ for i in sorted(names, key=lambda i: (-sg[i], i)):
 put('list', 'a stadium that has hosted an NFL game', '# game~ played there', rows)
 
 # ---- one number: by how often it has happened ----
-def number(q, c, u): put('number', q, u, [[str(k), n] for k, n in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k], x=1)
-number('a number of points a team has scored in an NFL game', Counter(g[k] for g in ALL for k in ('hs', 'as')), 'scored # time~ since 1999')
-number('a number of points an NFL team has won by', Counter(abs(g['hs'] - g['as']) for g in ALL), 'happened # time~ since 1999')
-number('the length in yards of a made NFL field goal', yards['fg'], f'made # time~ since {years[0]}'); number('the length in yards of an NFL touchdown play', yards['td'], f'happened # time~ since {years[0]}')
-number('the length in yards of an NFL punt', yards['punt'], f'happened # time~ since {years[0]}')
+# also: ones the data is too young or too short for, which count with no number next to them
+def number(q, c, u, also=(), least=1): put('number', q, u, [[str(k), n] for k, n in sorted(c.items(), key=lambda x: (-x[1], x[0])) if k >= least] + [[str(k), None] for k in also if k not in c], x=1)
+number('a number of points a team has scored in an NFL game', Counter(g[k] for g in ALL for k in ('hs', 'as')), 'scored # time~ since 1999', [4, 60, 61, 64, 65, 66, 72, 73], 0)
+number('a number of points an NFL team has won by', Counter(abs(g['hs'] - g['as']) for g in ALL), 'happened # time~ since 1999', [47, 51, 53, 54, 56, 60, 64, 66, 73])
+number('the length in yards of a made NFL field goal', yards['fg'], f'made # time~ since {years[0]}', range(9, 69))      # under 17 is from when the posts stood on the goal line
+number('the length in yards of an NFL touchdown play', yards['td'], f'happened # time~ since {years[0]}', range(1, 110))      # over 99 is a return
+number('the length in yards of an NFL punt', yards['punt'], f'happened # time~ since {years[0]}', [*range(1, 92), 93, 94, 98])
 
 # ---- who did it: by how often ----
 for k, q, u in (('caught', 'caught a touchdown', '# touchdown catch*'), ('ran', 'run for a touchdown', '# rushing touchdown~'), ('threw', 'thrown a touchdown', '# touchdown pass*'), ('picked', 'intercepted a pass', '# interception~'), ('sacked', 'had a sack', 'in on # sack~'), ('kicked', 'made a field goal', '# field goal~')):
     put('did', f'an NFL player who has {q} since {years[0]}', u, [[n, c] for n, c in did[k].most_common()], w=1)
 
 # ---- coaches and quarterbacks ----
-def coach(q, games, u, side=('h', 'a')):
+# who took over during a season, whom games.csv leaves out, and the playoffs of January 1999, from before it starts
+TOOK_OVER = {'Jeff Ulbrich': 12, 'Darren Rizzi': 8, 'Mike Kafka': 7, 'Thomas Brown': 5, 'John Fassel': 3}
+def coach(q, games, u, side=('h', 'a'), also={}):
     c = Counter(); [c.update([g['home_coach'] if s == 'h' else g['away_coach']]) for g in games for s in side if side != ('w',)]
     if side == ('w',): c = Counter(g['home_coach'] if g['win'] == g['h'] else g['away_coach'] for g in games if g['win'])
+    c['Jerry Rosburg'] += c.pop('Jay Rosburg', 0); c += Counter({n: k for n, k in also.items() if n not in c})
     put('men', q, u, [[n, k] for n, k in c.most_common() if n and n != 'NA'], w=1)
-coach('someone who has been an NFL head coach since 2000', [g for g in ALL if g['y'] >= 2000], 'coached # game~'); coach('a head coach who has won a playoff game since 1999', [g for g in ALL if g['game_type'] != 'REG'], '# playoff win~', ('w',))
-def passers(q, games, u, teams=None, where=FACTS, only=None):
+coach('someone who has been an NFL head coach since 2000', [g for g in ALL if g['y'] >= 2000], 'coached # game~', also=TOOK_OVER); coach('a head coach who has won a playoff game since 1999', [g for g in ALL if g['game_type'] != 'REG'], '# playoff win~', ('w',), {'Bill Parcells': 1, 'Vince Tobin': 1})
+def passers(q, games, u, teams=None, where=FACTS, only=None, also={}):
     c = Counter()
     for g in games:
         for s, t in (('home_qb_name', g['h']), ('away_qb_name', g['a'])):
@@ -119,9 +125,9 @@ def passers(q, games, u, teams=None, where=FACTS, only=None):
     for n in list(c):      # one man, listed with and without his suffix
         m = re.sub(r' (Jr\.?|Sr\.?|I{2,3}|IV|V)$', '', n)
         if m != n and m in c: c[n] += c.pop(m)
-    put('start' if teams else 'men', q, u, [[n, k] for n, k in c.most_common()], where, w=1)
-passers('a quarterback who has started a Super Bowl since 1999', ALL, '# start~ since 1999', only={g[s] for g in SB for s in ('home_qb_name', 'away_qb_name')})
-for t in sorted(TEAMS): passers(f"a quarterback who has started for the {TEAMS[t]['nick']} since 1999", ALL, '# start~', t, STARTS)
+    put('start' if teams else 'men', q, u, [[n, k] for n, k in (c + Counter({n: also[n] for n in also if n not in c})).most_common()], where, w=1)
+passers('a quarterback who has started a Super Bowl since 1999', ALL, '# start~ since 1999', only={g[s] for g in SB for s in ('home_qb_name', 'away_qb_name')} | {'Chris Chandler'}, also={'John Elway': 3})
+for t in sorted(TEAMS): passers(f"a quarterback who has started for the {TEAMS[t]['nick']} since 1999", ALL, '# start~', t, STARTS, also={'DEN': {'John Elway': 3}, 'NE': {'Scott Zolak': 1}}.get(t, {}))
 
 J = json.load(open(OUT, encoding='utf8')); J['fact'] = FACTS; J['start'] = STARTS
 json.dump(J, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
