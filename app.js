@@ -1320,6 +1320,9 @@ const todayD = () => { const day = dayKey(); return {day, no: BK.dayNo(day)}; };
 let PEOPLE = null, peopleIn = null;
 const getPeople = () => peopleIn || (peopleIn = getJson('people.json').then(p => { BK.bank(DATA, p); PEOPLE = p; }).catch(e => { peopleIn = null; throw e; }));
 const todayLog = () => { const r = dailyLog()[dayKey()]; return r && r.g === 7 ? r : null; };      // an older kind of daily does not count as today's
+// how many of today's are done, and the ones after the first: only the first one counts for anything
+const roundOf = R => R.n || 1, moreOf = r => r && Array.isArray(r.more) ? r.more.filter(Boolean) : [];
+const doneToday = () => { const r = todayLog(), S = gzToday(); return Math.min(BK.DAILIES, Math.max(r ? 1 + moreOf(r).length : 0, S ? roundOf(S) - (S.step === 'over' ? 0 : 1) : 0)); };
 const starsOf = r => r ? (r.stars == null ? (r.met ? 1 : 0) : r.stars) : 0;
 const starRow = (n, cls) => `<span class="stars ${cls || ''}" role="img" aria-label="${n} of 3 stars">${[0, 1, 2].map(i => `<i class="${i < n ? 'on' : ''}">★</i>`).join('')}</span>`;
 const dayName = (k, o) => new Date(k + 'T00:00:00Z').toLocaleDateString('en-US', Object.assign({timeZone: 'UTC'}, o || {weekday: 'short', month: 'short', day: 'numeric'}));
@@ -1352,14 +1355,14 @@ function gzDraw() {
 const suddenBest = () => { const n = parseInt(localGet(SUDB_KEY), 10); return n > 0 && n <= GT.GAMES ? `${plu(n, 'win', 'wins')} in a row` : ''; };
 // The first screen, every time: today's challenge, or your team
 function mainMenu() {
-  const D = todayD(), mine = todayLog(), half = !mine && (R => R && R.step !== 'intro' ? R : null)(gzToday()), pal = palFor(D.no), n = CH.streak(dailyLog(), D.day), main = slotMeta('main'), side = isSide(G), saved = !G && hasSave(), best = suddenBest();
+  const D = todayD(), mine = todayLog(), half = (R => R && !['intro', 'over'].includes(R.step) ? R : null)(gzToday()), pal = palFor(D.no), done = doneToday(), all = done >= BK.DAILIES, tens = BK.DAILIES > 1, n = CH.streak(dailyLog(), D.day), main = slotMeta('main'), side = isSide(G), saved = !G && hasSave(), best = suddenBest();
   const what = !G ? '' : side ? (G.weekly ? 'Weekly challenge' : G.vs ? 'Friend challenge' : 'Challenge season') : 'Your team';
   return `<div class="gz-mid menu"><div class="mm">
     <div class="mm-logo">21<span>-</span>0</div>
-    <button class="mm-tile daily" data-act="gz" data-k="${mine ? 'show' : 'daily'}">${bkStage('loop')}<span class="kicker">Daily challenge #${D.no}</span><b>Ball Knowledge</b>
-      <span class="mm-d">${mine ? `You scored <b class="num">${+mine.score}</b>. ${esc(mine.label)}. ${starRow(starsOf(mine))}` : half ? `You are on question ${Math.min(BK.QS, half.ans.length + 1)} of ${BK.QS}.` : pal ? `A friend scored <b class="num">${pal.score}</b> today. Beat it.` : 'Name seven things. Go rare, go far.'}</span>
-      <span class="mm-go">${mine ? 'See your answers' : half ? 'Keep going' : 'Play'}</span>
-      <span class="small mm-f">${mine ? 'Next one in' : 'Ends in'} <span class="dcount num">${clockLeft()}</span>${n ? ` · ${n} day streak` : ''}</span></button>
+    <button class="mm-tile daily" data-act="gz" data-k="${all ? 'show' : 'daily'}">${bkStage('loop')}<span class="kicker">Daily challenge #${D.no}${tens ? ` · ${all ? `all ${done} done` : `${done + 1} of ${BK.DAILIES}`}` : ''}</span><b>Ball Knowledge</b>
+      <span class="mm-d">${mine && !half ? (x => `You scored <b class="num">${+x.score || 0}</b>. ${esc(x.label)}. ${starRow(starsOf(x))}`)(moreOf(mine).pop() || mine) : half ? `You are on question ${Math.min(BK.QS, half.ans.length + 1)} of ${BK.QS}.` : pal ? `A friend scored <b class="num">${pal.score}</b> today. Beat it.` : 'Name seven things. Go rare, go far.'}</span>
+      <span class="mm-go">${all ? 'See your answers' : half ? 'Keep going' : done ? 'Play the next one' : 'Play'}</span>
+      <span class="small mm-f">${all ? 'More in' : 'Ends in'} <span class="dcount num">${clockLeft()}</span>${n ? ` · ${n} day streak` : ''}</span></button>
     ${G ? `<div class="mm-tile"><span class="kicker">${what}</span><span class="mm-team">${badge(G.user)}<b>${esc(G.teams[G.user].nick)}</b></span><span class="mm-d">${G.phase === 'offseason' ? '' : `${rec(G.user)} · `}${esc(phaseLabel())}</span><button class="mm-go alt" data-act="gz" data-k="close">Continue</button>${side ? '' : `<span class="mm-two"><button data-act="switchTeam">Change team</button><button data-act="switchPick" data-t="${G.user}">Start over</button></span>`}</div>`
       : `<button class="mm-tile" data-act="gz" data-k="${saved && !main ? 'saved' : 'close'}"><span class="kicker">Your team</span><b>Go 21-0</b><span class="mm-d">Take over a team. Trade, sign, draft and play full seasons.</span><span class="mm-go alt">${saved && !main ? 'Resume' : 'Pick a team'}</span></button>`}
     ${main && (side || !G) ? `<button class="mm-tile slim" data-act="gz" data-k="main"><span class="mm-team">${badge(main.t)}<b>Back to your ${esc(DATA.teams[main.t].nick)}</b></span><span class="mm-d num">${esc(main.rec || '')}</span></button>` : ''}
@@ -1431,7 +1434,7 @@ function gzOver(R) {
 // ball.js counts grades up from the easy ones; the colours count down from the best
 const bkT = a => 't' + (a.g > 5 ? 6 : 5 - a.g);
 const bkRows = R => `<div class="bk-row" aria-hidden="true">${Array.from({length: BK.QS}, (_, i) => { const a = R.ans[i]; return `<i class="${a ? bkT(a) + (i === R.ans.length - 1 ? ' new' : '') : i === R.i && R.step !== 'over' ? 'on' : ''}">${a ? a.y : i + 1}</i>`; }).join('')}</div>`;
-const bkPage = (R, mid, foot, right) => `<div class="gz-top"><button class="gz-x" data-act="gz" data-k="menu">‹ Menu</button><b>${R.day ? `Daily #${BK.dayNo(R.day)}` : 'Practice'}</b><span class="bk-right">${right || ''}</span></div><div class="gz-mid"><div class="gz-in">${mid}</div></div>${foot ? `<div class="gz-foot"><div class="gz-in">${foot}</div></div>` : ''}`;
+const bkPage = (R, mid, foot, right) => `<div class="gz-top"><button class="gz-x" data-act="gz" data-k="menu">‹ Menu</button><b>${R.day ? `Daily #${BK.dayNo(R.day)}${BK.DAILIES > 1 ? ` · ${roundOf(R)} of ${BK.DAILIES}` : ''}` : 'Practice'}</b><span class="bk-right">${right || ''}</span></div><div class="gz-mid"><div class="gz-in">${mid}</div></div>${foot ? `<div class="gz-foot"><div class="gz-in">${foot}</div></div>` : ''}`;
 // the run: every answer is its own run from the goal line, one yard a point. The camera sits behind the runner
 const BK_HUE = ['#eef4f0', '#ffd95a', '#5fe39c', '#6fa8ff', '#c08bff', '#7fe9ff'];
 const bkTime = y => y ? 750 + y * 25 : 520;      // how long a run takes, in ms
@@ -1512,9 +1515,9 @@ function bkScene(onGate) {
 }
 function bkRun() {
   const R = GZ.R;
-  if (R.step === 'intro') { const pal = R.day && palFor(BK.dayNo(R.day)); return bkPage(R, `${bkStage('loop')}<h2>Ball Knowledge</h2>${pal ? `<p class="gz-lead">Your friend scored <b class="num gold">${pal.score}</b>. Your turn.</p>` : ''}
+  if (R.step === 'intro') { const pal = R.day && roundOf(R) === 1 && palFor(BK.dayNo(R.day)); return bkPage(R, `${bkStage('loop')}<h2>Ball Knowledge</h2>${pal ? `<p class="gz-lead">Your friend scored <b class="num gold">${pal.score}</b>. Your turn.</p>` : ''}
     <ol class="gz-how"><li><b>Seven football prompts</b><span>Like "Name a penalty". ${BK.SECS} seconds each.</span></li><li><b>Keep trying until one counts</b><span>Wrong answers only cost time. The first right one is locked in.</span></li><li><b>Go rare to go far</b><span>Every answer is a run. An obvious one goes 10 yards. The rarest goes all 100.</span></li></ol>
-    <p class="small muted">${R.day ? 'Same prompts for everyone. One try a day. ' : ''}The clock keeps going if you leave.</p>`, gzBtn('start', 'Start')); }
+    <p class="small muted">${R.day ? 'Same prompts for everyone. One try each. ' : ''}The clock keeps going if you leave.</p>`, gzBtn('start', 'Start')); }
   const l = BK.left(R, Date.now());
   if (R.step === 'ask') return bkPage(R, `${bkStage('wait')}${bkRows(R)}<div class="bk-panel"><div class="bk-time" style="--t:${l}s;--w:${l / BK.SECS}"><i></i></div><div><span class="kicker">Name</span><h2 class="bk-q">${esc(R.qs[R.i])}</h2></div>
       <div class="bk-say"><input id="bkIn" class="bk-in" type="text" inputmode="${/^(a number|the length)/.test(R.qs[R.i]) ? 'numeric' : 'text'}" maxlength="60" autocomplete="off" ${/^(an NFL player|a quarterback|a head coach|a first-round|a Heisman|an NFL announcer|someone)/.test(R.qs[R.i]) ? 'autocorrect="off" spellcheck="false"' : 'autocorrect="on" spellcheck="true"'} autocapitalize="sentences" enterkeyhint="done" placeholder="Your answer" aria-label="Your answer"><button class="btn go" data-act="gz" data-k="say">Go</button></div><div id="bkMsg" class="bk-maybe" role="alert"></div></div>`, '', `<b id="bkClock" class="num bk-clock" role="timer">${Math.ceil(l)}</b>`);
@@ -1528,19 +1531,22 @@ function bkShown(R) {
     `<div class="gz-odds"><b id="bkSum" class="num gold">${BK.points(R)}</b><span class="small muted">so far</span></div>${end ? gzBtn('finish', 'See your score') : gzBtn('start', 'Next prompt')}`);
 }
 // the best daily so far, other than this one
-function bkBest(R, score) { const L = Object.entries(dailyLog()).filter(([d, x]) => d !== R.day && x && x.g >= 5).map(x => x[1].score || 0); return !!R.day && L.length > 0 && score > Math.max(...L); }
+function bkBest(R, score) { const L = Object.entries(dailyLog()).filter(([d, x]) => d !== R.day && x && x.g >= 5).map(x => x[1].score || 0); return !!R.day && roundOf(R) === 1 && L.length > 0 && score > Math.max(...L); }
 function bkOver(R) {
-  const r = BK.result(R), n = CH.streak(dailyLog(), dayKey()), pal = R.day && palFor(BK.dayNo(R.day)), d = pal ? r.score - pal.score : 0;
+  const r = BK.result(R), n = CH.streak(dailyLog(), dayKey()), first = R.day && roundOf(R) === 1, next = R.day && roundOf(R) < BK.DAILIES, pal = first && palFor(BK.dayNo(R.day)), d = pal ? r.score - pal.score : 0;
   return bkPage(R, `<div class="gz-big"><h2>${esc(r.label)}</h2><strong id="bkEnd" class="num gold">${r.score}</strong><span>points out of 700</span>${bkBest(R, r.score) ? '<b class="bk-hype">New personal best!</b>' : ''}${starRow(r.stars, 'big')}<span class="bk-emoji">${BK.emoji(r.grid)}</span></div>
     ${pal ? `<div class="bk-vs ${d > 0 ? 'up' : ''}"><b>${d > 0 ? `You beat your friend by ${d}` : d < 0 ? `Your friend beat you by ${-d}` : 'Dead even with your friend'}</b><div><span>You</span>${r.pts.map((x, i) => `<b class="num ${x > pal.pts[i] ? 'good' : ''}">${x}</b>`).join('')}</div><div><span>Them</span>${pal.pts.map((x, i) => `<b class="num ${x > r.pts[i] ? 'good' : ''}">${x}</b>`).join('')}</div></div>` : ''}
     ${r.best ? `<p class="bk-best">Best answer: <b>${esc(r.best.n)}</b>, for ${r.best.y} points.</p>` : ''}
     <div class="bk-ans">${R.ans.map((a, i) => `<div><span>${esc(R.qs[i][0].toUpperCase() + R.qs[i].slice(1))}<em>${a.n ? esc(a.n) : 'No answer'}</em></span><b class="num ${bkT(a)}">${a.y}</b></div>`).join('')}</div>
-    <p class="small muted">${R.day ? `${n > 1 ? `${n} day streak. ` : ''}Next daily in <span class="dcount num">${clockLeft()}</span>.` : 'Practice never counts.'}</p>
-    <div class="gz-more">${R.day ? '<button class="btn" data-act="gz" data-k="pic">Save a picture</button>' : ''}<button class="btn" data-act="gz" data-k="practice">Practice round</button><button class="btn" data-act="dailyBoard">Your dailies</button></div>`, R.day ? gzBtn('share', 'Challenge a friend') : gzBtn('practice', 'Go again'));
+    <p class="small muted">${R.day ? `${n > 1 ? `${n} day streak. ` : ''}${first || BK.DAILIES < 2 ? '' : 'Only the first one each day counts for your streak. '}New ones in <span class="dcount num">${clockLeft()}</span>.` : 'Practice never counts.'}</p>
+    <div class="gz-more">${first && next ? '<button class="btn" data-act="gz" data-k="share">Challenge a friend</button>' : ''}${first ? '<button class="btn" data-act="gz" data-k="pic">Save a picture</button>' : ''}<button class="btn" data-act="gz" data-k="practice">Practice round</button><button class="btn" data-act="dailyBoard">Your dailies</button></div>`, next ? gzBtn('daily', `Play ${roundOf(R) + 1} of ${BK.DAILIES}`) : first ? gzBtn('share', 'Challenge a friend') : gzBtn('practice', 'Go again'));
 }
 // the day's daily is over: it is written down once
 function bkFinish(R) {
   const r = BK.result(R), L = dailyLog(); if (r.score >= 600) { confetti(); setTimeout(confetti, 700); setTimeout(confetti, 1400); } else if (r.stars > 1 || bkBest(R, r.score)) confetti(); else sfx('win');
+  if (R.day && roundOf(R) > 1) {      // one of the extra ones: kept with the day, and that is all
+    const T = L[R.day]; if (T) { T.more = moreOf(T); T.more[roundOf(R) - 2] = {score: r.score, stars: r.stars, label: r.label, rec: r.rec}; try { localStorage.setItem(DAILY_KEY, JSON.stringify(L)); } catch (e) { /* private mode */ } } return;
+  }
   if (!R.day || (L[R.day] && L[R.day].g === 7)) return;
   L[R.day] = {g: 7, n: 'Ball Knowledge', score: r.score, stars: r.stars, rec: r.rec, label: r.label, grid: r.grid, pts: r.pts};
   try { localStorage.setItem(DAILY_KEY, JSON.stringify(L)); } catch (e) { /* private mode */ }
@@ -1626,7 +1632,7 @@ function gzAct(k, el) {
     if (GZ.wait) return; GZ.wait = k; const at = GZ.view; toast('Getting the questions...');
     getPeople().then(() => { const w = GZ.wait; GZ.wait = null; if (w && GZ.view === at) gzAct(w, el); }, () => { GZ.wait = null; toast('The questions did not load. Check your connection and tap again.'); }); return;
   }
-  if (k === 'daily' || k === 'show') { closeModal(); const S = gzToday(); GZ.R = S && BK.ok(S, DATA, PEOPLE) ? S : todayLog() ? null : BK.forDay(dayKey(), DATA, PEOPLE); if (!GZ.R) { dailyBoard(); return; } navMark(); gzSave(); gzShow('run'); bkTick(); return; }
+  if (k === 'daily' || k === 'show') { closeModal(); const S = gzToday(); const done = doneToday(); GZ.R = S && BK.ok(S, DATA, PEOPLE) && (S.step !== 'over' || done >= BK.DAILIES || k === 'show') ? S : done >= BK.DAILIES ? null : BK.forDay(dayKey(), DATA, PEOPLE, done + 1); if (!GZ.R) { dailyBoard(); return; } navMark(); gzSave(); gzShow('run'); bkTick(); return; }
   if (k === 'practice') { closeModal(); GZ.R = BK.practice(Date.now(), DATA, PEOPLE); navMark(); gzSave(); gzShow('run'); return; }
   if (k === 'gaunt' || k === 'gauntNew') { closeModal(); GZ.R = (k === 'gaunt' && gauntSaved(PRAC_KEY)) || GT.practice(Date.now(), DATA); GZ.big = 0; navMark(); gzSave(); gzShow('run'); return; }
   if (k === 'sudden' || k === 'suddenNew') { closeModal(); GZ.R = (k === 'sudden' && gauntSaved(SUD_KEY)) || GT.sudden(Date.now(), DATA); GZ.big = 0; navMark(); gzSave(); gzShow('run'); return; }

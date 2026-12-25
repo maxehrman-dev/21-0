@@ -557,10 +557,14 @@ const deal = (deck, k, n, per) => { const L = shuffled(deck, k); return Array.fr
 const open = (key, day, qs) => ({v: 7, key, day, qs, step: 'intro', i: 0, at: 0, ans: []});
 // five lists, a number, and one about people: the kinds take turns, a kind a day
 const FANS = ['men', 'did', 'start', 'college', 'draft'];
-function forDay(day, DATA, PEOPLE) {
-  const B = bank(DATA, PEOPLE).decks, n = dayNo(day) + 9999, k = FANS[n % FANS.length], [first, ...rest] = deal(B.list, 'list', n, 5);
-  rest.push(deal(B.number, 'number', n, 1)[0], deal(B[k], k, Math.floor(n / FANS.length), 1)[0]);
-  return open('ball' + day, day, [first, ...shuffled(rest, day)]);
+// How many dailies a day. The first is the one that counts: the streak, the leaderboard and friends. 1 puts it back to one a day
+const DAILIES = 10;
+// round: 1 is the daily. The ones after it go on through the same decks, so nothing comes back until all of a deck has been
+function forDay(day, DATA, PEOPLE, round = 1) {
+  const B = bank(DATA, PEOPLE).decks, n = dayNo(day) + 9999, m = round - 1, from = (d, now) => [...now, ...shuffled(B[d].filter(q => !now.includes(q)), 'more' + day)];
+  const kind = i => FANS[i % FANS.length], turn = d => deal(B[d], d, Math.floor(n / FANS.length), 1), L = from('list', deal(B.list, 'list', n, 5)), N = from('number', deal(B.number, 'number', n, 1)), k = kind(n + m), W = from(k, turn(k));
+  const [first, ...rest] = Array.from({length: 5}, (_, i) => L[(m * 5 + i) % L.length]); rest.push(N[m % N.length], W[Math.floor(m / FANS.length) % W.length]);
+  return Object.assign(open('ball' + day + (m ? '-' + round : ''), day, [first, ...shuffled(rest, day)]), {n: round});
 }
 function practice(n, DATA, PEOPLE) {
   const B = bank(DATA, PEOPLE).decks, any = (d, k) => shuffled(B[d], k + n), [first, ...rest] = any('list', 'p').slice(0, 5);
@@ -617,6 +621,6 @@ function unpack(s) {
   return {no: L[0], pts: L.slice(1), score: L.slice(1).reduce((a, b) => a + b, 0)};
 }
 
-const api = {GRADES, STARS, QS, SECS, dayNo, bank, answers, find, read, forDay, practice, ok, left, start, answer, why, fact, expire, finish, points, hot, hype, result, emoji, pack, unpack};
+const api = {GRADES, STARS, DAILIES, QS, SECS, dayNo, bank, answers, find, read, forDay, practice, ok, left, start, answer, why, fact, expire, finish, points, hot, hype, result, emoji, pack, unpack};
 if (typeof module !== 'undefined') module.exports = api; else root.BK = api;
 })(typeof self !== 'undefined' ? self : this);
