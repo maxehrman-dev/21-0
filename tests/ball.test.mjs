@@ -36,6 +36,13 @@ test('every day has seven different prompts, and none comes back within five day
   assert.deepEqual(BK.forDay(day(20), D, P), BK.forDay(day(20), D, P));
 });
 
+test('answers people were right about, and the same thing under another name is worth the same', () => {
+  const got = (q, t) => { const m = BK.read(B.all[Object.keys(B.all).find(k => k.includes(q))], t); return m && m.how !== 'maybe' ? m.x.n : null; }, pts = (q, t) => BK.read(B.all[Object.keys(B.all).find(k => k.includes(q))], t).x.r;
+  for (const [q, L] of [['touchdown play', ['99', '109 yards']], ['made NFL field goal', ['66']], ['won by', ['73']], ['points a team has scored', ['0', '73']], ['NFL punt', ['98']], ['head coach since 2000', ['John Fassel', 'Darren Rizzi', 'Jeff Ulbrich', 'Jerry Rosburg']], ['halftime', ['Nicki Minaj', 'Jessica Simpson', 'LMFAO']], ['bowl game', ['orange', 'Tangerine Bowl']], ['went to Alabama', ['Don Hutson', 'Bart Starr']]]) for (const t of L) assert.ok(got(q, t), `${q}: ${t}`);
+  for (const [q, a, b] of [['bowl game', 'Valero Alamo Bowl', 'Alamo Bowl'], ['video game', 'Madden 07', 'Madden'], ['football field', '30 yard line', 'Yard line'], ['with a nickname', 'Tyree catch', 'Helmet Catch']]) assert.equal(got(q, a), b);
+  for (const [q, t] of [['bowl game', 'zzz bowl'], ['kind of block', 'cinder block'], ['bowl game', 'puppy bowl'], ['touchdown play', '110'], ['won by', '0'], ['movie', 'Space Jam']]) assert.equal(got(q, t), null, t);
+});
+
 test('the ten a day are all different, and the first is the daily', () => {
   for (const i of [0, 3, 40]) {
     const L = Array.from({ length: BK.DAILIES }, (_, n) => BK.forDay(day(i), D, P, n + 1)); assert.deepEqual(L[0], BK.forDay(day(i), D, P)); assert.equal(new Set(L.map(R => R.key)).size, BK.DAILIES);
