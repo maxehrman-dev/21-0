@@ -50,9 +50,10 @@ for p in PBP:
         if k in ('', 'NA'): continue
         if 'Too Many Men' in k: k = 'Too Many'
         pen[k] += 1
-def pens(c, least, extra=()): return [[PEN[k].split('=')[0], n, *PEN[k].split('=')[1:]] for k, n in c.most_common() if k in PEN and n >= least] + list(extra)
+def pens(c, least): return [[PEN[k].split('=')[0], n, *PEN[k].split('=')[1:]] for k, n in c.most_common() if k in PEN and n >= least]
 u = f'called # time~ since {years[0]}'
-put('list', 'a penalty in the NFL', u, pens(pen, 1, [['Palpably unfair act', 0]]))
+L = pens(pen, 1); L.insert(-1, ['Palpably unfair act', None])      # in the rules, but not called in these years
+put('list', 'a penalty in the NFL', u, L)
 
 # ---- stadiums: every place a game has been played ----
 NAMED = {'NAS00': 'Nissan Stadium', 'JAX00': 'EverBank Stadium', 'OAK00': 'Oakland Coliseum', 'MIN00': 'Metrodome', 'SFO00': 'Candlestick Park', 'STL00': 'Edward Jones Dome', 'BUF00': 'Highmark Stadium', 'NOR00': 'Superdome', 'KAN00': 'Arrowhead Stadium', 'DEN00': 'Empower Field at Mile High', 'WAS00': 'FedExField', 'HOU00': 'NRG Stadium', 'PIT00': 'Acrisure Stadium', 'PHO00': 'State Farm Stadium', 'SEA00': 'Lumen Field', 'CIN00': 'Paycor Stadium', 'DEN99': 'Old Mile High Stadium', 'CHI99': 'Memorial Stadium in Champaign', 'SAN00': 'Alamodome', 'RIO00': 'Maracanã', 'MAD01': 'Santiago Bernabéu', 'MEX00': 'Estadio Azteca', 'SEA98': 'Kingdome', 'CIN99': 'Riverfront Stadium', 'LON02': 'Tottenham Hotspur Stadium', 'BRG00': 'Tiger Stadium', 'DET99': 'Pontiac Silverdome', 'SAO00': 'Corinthians Arena', 'CLE00': 'Huntington Bank Field', 'LAX99': 'LA Coliseum'}
