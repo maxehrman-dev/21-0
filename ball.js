@@ -44,9 +44,12 @@ function why(q, n) {
   return P.u.replace('#', c.toLocaleString('en-US')).replace('~', c === 1 ? '' : 's').replace('*', c === 1 ? '' : 'es');
 }
 const answers = P => P.L;
+// how many of each letter a word has. Letters one has and the other lacks are slips for certain, which rules most of a long list out at a glance
+const BAG = new Map(), bag = s => { let n = BAG.get(s); if (!n) { n = new Uint8Array(37); for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); n[c > 96 && c < 123 ? c - 97 : c > 47 && c < 58 ? c - 22 : 36]++; } if (BAG.size > 4e4) BAG.clear(); BAG.set(s, n); } return n; };
+function apart(a, b) { const A = bag(a), B = bag(b); let x = 0, y = 0; for (let i = 0; i < 37; i++) { const d = A[i] - B[i]; if (d > 0) x += d; else y -= d; } return [Math.min(x, y), Math.max(x, y)]; }
 // how many slips apart two words are, up to a limit
 function slips(a, b, max) {
-  if (Math.abs(a.length - b.length) > max) return max + 1; let p = Array.from({length: b.length + 1}, (_, i) => i), pp = null;
+  if (Math.abs(a.length - b.length) > max || apart(a, b)[1] > max) return max + 1; let p = Array.from({length: b.length + 1}, (_, i) => i), pp = null;
   for (let i = 1; i <= a.length; i++) { const c = [i]; for (let j = 1; j <= b.length; j++) { c[j] = Math.min(p[j] + 1, c[j - 1] + 1, p[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); if (pp && i > 1 && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) c[j] = Math.min(c[j], pp[j - 2] + 1); } pp = p; p = c; }
   return p[b.length];
 }
@@ -55,7 +58,8 @@ const FILL = /^(the|a|an|to|of|his|her|your|their|my|you|they|it|and)$/;
 const stem = w => { const x = w.replace(/ies$/, 'y').replace(/(..)(ing|ed|es|s)$/, '$1').replace(/e$/, ''); return x.replace(/(.)\1$/, '$1'); };
 const stems = s => s.split(' ').filter(w => !FILL.test(w)).map(stem).join('');
 // how a word sounds, roughly: "mahomez" and "mahomes", "quaterback" and "quarterback"
-const sound = s => glue(s).replace(/ph/g, 'f').replace(/^kn/, 'n').replace(/^wr/, 'r').replace(/ck|q/g, 'k').replace(/c(?=[eiy])|z/g, 's').replace(/c/g, 'k').replace(/x/g, 'ks').replace(/gh/g, '').replace(/(?!^)[aeiouyhw]/g, '').replace(/(.)\1+/g, '$1');
+const HEAR = new Map(), sound = s => { let x = HEAR.get(s); if (x == null) { if (HEAR.size > 4e4) HEAR.clear(); HEAR.set(s, x = sounded(s)); } return x; };
+const sounded = s => glue(s).replace(/ph/g, 'f').replace(/^kn/, 'n').replace(/^wr/, 'r').replace(/ck|q/g, 'k').replace(/c(?=[eiy])|z/g, 's').replace(/c/g, 'k').replace(/x/g, 'ks').replace(/gh/g, '').replace(/(?!^)[aeiouyhw]/g, '').replace(/(.)\1+/g, '$1');
 // every answer to every prompt: something that is spelled right but does not fit is wrong, not a typo
 let VOC = null, VOF = null;
 function real(t) {
@@ -92,12 +96,13 @@ function off(t, k, max) {
 const KEYS = ['qwertyuiop', 'asdfghjkl', 'zxcvbnm'], SPOT = {}; KEYS.forEach((r, y) => [...r].forEach((c, x) => SPOT[c] = [x + y * .5, y]));
 const LIKE = ['aeiouy', 'ckq', 'szc', 'gj', 'fv', 'dt', 'mn', 'bp'], COST = {};
 const swap = (a, b) => a === b ? 0 : COST[a + b] ??= LIKE.some(g => g.includes(a) && g.includes(b)) ? .55 : SPOT[a] && SPOT[b] && Math.hypot(SPOT[a][0] - SPOT[b][0], SPOT[a][1] - SPOT[b][1]) < 1.3 ? .6 : 1;
+const DROP = new Map(), drops = s => { let d = DROP.get(s); if (!d) { if (DROP.size > 4e4) DROP.clear(); DROP.set(s, d = [...s].map((c, i) => c === s[i - 1] || c === s[i + 1] ? .45 : 'aeiouhy'.includes(c) ? .75 : .9)); } return d; };
 function cost(a, b, max) {
-  if (Math.abs(a.length - b.length) * .45 > max) return 99; const one = (s, i) => s[i] === s[i - 1] || s[i] === s[i + 1] ? .45 : /[aeiouhy]/.test(s[i]) ? .75 : .9;
-  let p = [0], pp = null; for (let j = 1; j <= b.length; j++) p[j] = p[j - 1] + one(b, j - 1);
+  if (Math.abs(a.length - b.length) * .45 > max) return 99; const X = drops(a), Y = drops(b);
+  let p = [0], pp = null; for (let j = 1; j <= b.length; j++) p[j] = p[j - 1] + Y[j - 1];
   for (let i = 1; i <= a.length; i++) {
-    const c = [p[0] + one(a, i - 1)]; let low = c[0]; for (let j = 1; j <= b.length; j++) {
-      let v = Math.min(p[j] + one(a, i - 1), c[j - 1] + one(b, j - 1), p[j - 1] + swap(a[i - 1], b[j - 1])); if (pp && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + .7);
+    const c = [p[0] + X[i - 1]]; let low = c[0]; for (let j = 1; j <= b.length; j++) {
+      let v = Math.min(p[j] + X[i - 1], c[j - 1] + Y[j - 1], p[j - 1] + swap(a[i - 1], b[j - 1])); if (pp && j > 1 && a[i - 1] === b[j - 2] && a[i - 2] === b[j - 1]) v = Math.min(v, pp[j - 2] + .7);
       c[j] = v; if (v < low) low = v; }
     if (low > max + 1) return 99; pp = p; p = c;
   }
@@ -106,11 +111,13 @@ function cost(a, b, max) {
 const heard = s => s.replace(/ph/g, 'f').replace(/shun|sion/g, 'tion').replace(/kw/g, 'qu').replace(/ght/g, 't').replace(/ck/g, 'k');
 // the nearest answer and how near: 0 is the same, .3 is a third of its letters wrong. Spaces are free. With as many words in both, each has to be close
 function near(P, t) {
-  const last = isMen(P), A = t.split(' '), g = glue(t), h = heard(g), T = t.match(TAIL); if (g.length < 3) return null; let best = null, top = .36;
+  const last = isMen(P), A = t.split(' '), g = glue(t), h = heard(g), T = t.match(TAIL); if (g.length < 3) return null; let best = null, top = .271;      // anything further off is never used
   for (const x of answers(P)) for (const [k, b, B, hb, tail] of x.near || (x.near = [...new Set(last ? [...x.keys, clean(x.n), lastName(x)] : x.keys)].map(k => [k, glue(k), k.split(' '), heard(glue(k)), k.match(TAIL)]))) {
     if (b.length < 4) continue; const n = Math.max(g.length, b.length), max = top * n; if (Math.abs(g.length - b.length) * .45 > max) continue;
+    const least = (p, q) => { const [lo, hi] = apart(p, q); return lo * .55 + (hi - lo) * .45; }, plain = h === g && hb === b;
+    if (least(g, b) > max && (plain || .3 + least(h, hb) > max)) continue;
     let common = 0; for (const c of b) if (g.includes(c)) common++; if ((b.length - common) * .55 > max) continue;
-    let d = cost(g, b, max); if (h !== g || hb !== b) d = Math.min(d, .3 + cost(h, hb, max)); if (d / n >= top) continue;
+    let d = cost(g, b, max); if (!plain) d = Math.min(d, .3 + cost(h, hb, max)); if (d / n >= top) continue;
     if (A.length === B.length && A.length > 1 && A.some((w, i) => cost(w, B[i], 9) > Math.max(w.length < 4 ? 1 : 1.3, .42 * Math.max(w.length, B[i].length)))) continue;
     if (tail && T && tail[1] === T[1]) { const v = t.slice(0, T.index), w = k.slice(0, tail.index); if (cost(v, w, 9) > Math.max(.8, .3 * w.length)) continue; }
     top = d / n; best = x;
