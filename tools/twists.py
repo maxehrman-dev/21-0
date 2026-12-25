@@ -96,7 +96,8 @@ for k in ('12', '21', '88'): put(f'an NFL player who has worn No. {k} since 2000
 ON = defaultdict(set); NOW = {'STL': 'LA', 'SD': 'LAC', 'OAK': 'LV', 'LAR': 'LA', 'ARZ': 'ARI', 'BLT': 'BAL', 'CLV': 'CLE', 'HST': 'HOU', 'SL': 'LA'}
 for y, t, i, _ in ROS: ON[NOW.get(t, t)].add(i)
 for k, L in json.load(open(os.path.join(root, 'tools', 'clubs.json'), encoding='utf8')).items():
-    a, b = k.split(); have = {bare(n) for n in L}
+    a, b = k.split(); us = {}; [us.setdefault(bare(MAN[i]['display_name']), i) for i in sorted(ON[a] & ON[b], key=lambda i: -DONE[i]) if i in MAN]
+    L = [name(us[bare(n)]) if bare(n) in us else n for n in L]; have = {bare(n.split(' (')[0]) for n in L}      # the man who was on both, not a better known one with his name
     put(f"a player who has been on both the {TEAMS[a]['nick']} and the {TEAMS[b]['nick']}", L + [name(i) for i in ON[a] & ON[b] if i in played and bare(MAN[i]['display_name'] if i in MAN else '') not in have], BOTH)
 put('a member of the Pro Football Hall of Fame', json.load(open(os.path.join(root, 'tools', 'alumni.json'), encoding='utf8'))['hof'])
 J['twist'], J['both'] = TWIST, BOTH

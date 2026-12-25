@@ -141,6 +141,6 @@ test('the shout after an answer is true, and quiet when there is nothing to shou
 });
 
 test('a friend link carries the score and nothing else', () => {
-  const u = BK.unpack(BK.pack(5, [10, 0, 100, 60, 85, 30, 15])); assert.deepEqual([u.no, u.score], [5, 300]);
+  const u = BK.unpack(BK.pack(5, [10, 0, 100, 60, 85, 30, 15])); assert.deepEqual([u.no, u.n, u.score], [5, 1, 300]); assert.equal(BK.unpack(BK.pack(5, [10, 0, 100, 60, 85, 30, 15], 3)).n, 3, 'the third of the day');
   for (const x of ['', 'a.b', '5.1.2', '5.10.0.100.40.60.30.10', '5.10.0.100.60.85.30.<b>', null]) assert.equal(BK.unpack(x), null);
 });

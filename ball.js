@@ -537,11 +537,11 @@ function result(R) {
   return {score, best, stars: STARS.filter(n => score >= n).length, label: DAYS.find(d => score >= d[0])[1] + ' day', grid: R.ans.map(a => a.g).join(''), pts: R.ans.map(a => a.y), rec: `${R.ans.filter(a => a.y).length}/${QS}`};
 }
 const emoji = grid => [...String(grid)].map(x => (GRADES[+x] || GRADES[6])[2]).join('');
-// a friend's score in a link: the day, and the points of each answer. Never the answers
-const pack = (no, pts) => [no, ...pts].join('.');
+// a friend's score in a link: the day, the points of each answer, and which of the day's dailies it was if not the first. Never the answers
+const pack = (no, pts, n) => [no, ...pts, ...(n > 1 ? [n] : [])].join('.');
 function unpack(s) {
-  const L = String(s || '').split('.').map(x => /^\d{1,5}$/.test(x) ? +x : NaN); if (L.length !== QS + 1 || L.some(isNaN) || L[0] < 1 || L.slice(1).some(x => !GRADES.some(g => g[0] === x))) return null;
-  return {no: L[0], pts: L.slice(1), score: L.slice(1).reduce((a, b) => a + b, 0)};
+  const L = String(s || '').split('.').map(x => /^\d{1,5}$/.test(x) ? +x : NaN), n = L.length === QS + 2 ? L.pop() : 1; if (L.length !== QS + 1 || L.some(isNaN) || !(n >= 1 && n <= 99) || L[0] < 1 || L.slice(1).some(x => !GRADES.some(g => g[0] === x))) return null;
+  return {no: L[0], n, pts: L.slice(1), score: L.slice(1).reduce((a, b) => a + b, 0)};
 }
 
 const who = q => !!BANK && isMen(BANK.all[q]);

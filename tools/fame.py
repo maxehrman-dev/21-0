@@ -36,7 +36,15 @@ def more(n):
     for w, y in JOB[bare(n)]:
         if w: yield f'{n} ({w})'; yield f'{n} ({w}, born {y})'
         if y: yield f'{n} (American football, born {y})'
-lost = [n for n in NAMES if not PAGE[n][1]]; print('not found at first:', len(lost)); ask(t for n in lost for t in more(n))
+lost = [n for n in NAMES if not PAGE[n][1]]; print('not found at first:', len(lost))
+# most of those pages do not exist: look which ones do first, because counting is what Wikipedia is slow with
+T = list(dict.fromkeys(t for n in lost for t in more(n) if t not in PAGE))
+for i in range(0, len(T), 50):
+    q = get(action='query', titles='|'.join(T[i:i + 50]))['query']; gone = {p['title'] for p in q['pages'] if p.get('missing')}
+    for t in T[i:i + 50]:
+        if t in gone: PAGE[t] = [0, False]
+    json.dump(PAGE, open(WORK, 'w', encoding='utf8')); print('looked at', i + 50, 'of', len(T), flush=True); time.sleep(1)
+ask(t for n in lost for t in more(n))
 V = {}
 for n in NAMES:
     v = max([PAGE[t][0] for t in [n, *more(n)] if t in PAGE and PAGE[t][1]], default=0)

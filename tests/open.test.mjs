@@ -314,6 +314,10 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   const D = JSON.parse(read('data.json')), P = JSON.parse(read('people.json')), BK = p.win.BK, B = BK.bank(D, P), b = () => run('21-0-ball'), type = t => { p.win.document.querySelector('#bkIn').value = t; go('say'); };
   for (let i = 0; i < 7; i++) { const L = BK.answers(B.all[b().qs[i]]); type((L.find(x => x.r === 5) || L[L.length - 1]).n); assert.equal(b().ans.length, i + 1); assert.match(gz(p), /You could have said/); go(i < 6 ? 'start' : 'finish'); }
   assert.match(gz(p), /Challenge a friend/);
+  // sending it: the score, the squares and a link that opens the same day, never an answer
+  let sent = null; const nav = p.win.navigator, was = nav.share; nav.share = async d => { sent = d; }; go('share'); await new Promise(r => setTimeout(r, 0)); nav.share = was;
+  assert.match(sent.text, /I scored 700[\s\S]*Can you beat 700\?\nhttps:\/\/21-0-rust\.vercel\.app\/beat\?b=/); assert.equal(BK.unpack(sent.text.split('b=')[1]).score, 700); for (const a of b().ans) assert.ok(!sent.text.includes(a.n), a.n);
+  assert.match(read('beat.html'), /location\.replace\('\/' \+ location\.search\)/);
   const [day, r] = Object.entries(run('21-0-daily'))[0]; assert.equal(day, b().day); assert.equal(r.score, r.pts.reduce((a, x) => a + x, 0)); assert.equal(r.grid.length, 7); assert.equal(r.score, 700); assert.equal(r.label, 'Legendary day');
   assert.equal(p.win.E.save(), before, 'the season game is exactly as it was');
   // ten a day: the next one is new, and only the first counts
@@ -321,7 +325,7 @@ test('the main menu is the first screen, and the daily leaves your team alone', 
   for (let n = 2; n <= 10; n++) {
     if (b().step === 'intro') go('start'); assert.equal(b().n, n);
     for (let i = 0; i < 7; i++) { type(BK.answers(B.all[b().qs[i]])[0].n); assert.equal(b().ans.length, i + 1); go(i < 6 ? 'start' : 'finish'); }
-    assert.match(gz(p), n < 10 ? new RegExp(`Play ${n + 1} of 10`) : /Go again/); if (n < 10) go('daily');
+    assert.match(gz(p), n < 10 ? new RegExp(`Play ${n + 1} of 10`) : /Challenge a friend/); if (n < 10) go('daily');
   }
   const L = run('21-0-daily'); assert.equal(Object.keys(L).length, 1); assert.equal(L[day].score, 700, 'the first one stands'); assert.equal(L[day].more.length, 9);
   go('menu'); assert.match(gz(p), /all 10 done[\s\S]*See your answers/); go('show'); assert.match(gz(p), /points out of 700/); assert.equal(b().step, 'over'); assert.equal(b().n, 10, 'no eleventh');
