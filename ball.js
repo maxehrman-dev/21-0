@@ -186,7 +186,7 @@ function maybe(P, raw) {      // spelled too far off to be sure
 
 // ---------- the day's seven ----------
 const QS = 7, SECS = 25;
-const open = (key, day, qs) => ({v: 10, key, day, qs, step: 'intro', i: 0, at: 0, ans: []});
+const open = (key, day, qs) => ({v: 11, key, day, qs, step: 'intro', i: 0, at: 0, ans: []});
 // How many dailies a day. The first is the one that counts: the streak, the leaderboard and friends
 const DAILIES = 1;
 // The sets go in the order they are written, the first of them on Daily #4, and come round again once they are used up.
@@ -196,7 +196,7 @@ function forDay(day, DATA, PEOPLE, round = 1) {
   const O = bank(DATA, PEOPLE).order, m = round - 1, i = (dayNo(day) - FIRST) * DAILIES + m;
   return Object.assign(open('ball' + day + (m ? '-' + round : ''), day, O[((i % O.length) + O.length) % O.length].slice()), {n: round});
 }
-const ok = (R, DATA, PEOPLE) => !!R && R.v === 10 && Array.isArray(R.qs) && R.qs.length === QS && Array.isArray(R.ans) && R.qs.every(q => bank(DATA, PEOPLE).all[q]);
+const ok = (R, DATA, PEOPLE) => !!R && R.v === 11 && Array.isArray(R.qs) && R.qs.length === QS && Array.isArray(R.ans) && R.qs.every(q => bank(DATA, PEOPLE).all[q]);
 
 // ---------- playing ----------
 const left = (R, now) => R.step !== 'ask' ? 0 : Math.max(0, Math.min(SECS, SECS - (now - R.at) / 1000));
