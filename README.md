@@ -128,7 +128,7 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
 | `tags.js` | Player style tags (Deep threat, Run stuffer...) picked from each player's real numbers. Display only |
 | `ball.js` | The daily challenge: its prompts and answers, reading what people type, scoring and friend links |
-| `people.json` | Every player who fits each player prompt, most famous first (`tools/people.py`), and the counted answers: stadiums, penalties, scores, distances, names, coaches and more (`tools/facts.py`, run second). Built from nflverse data and `tools/stadiums.txt` |
+| `people.json` | Every player who fits each player prompt, most famous first (`tools/people.py`, with older players from `tools/alumni.py`), and the counted answers: stadiums, penalties, scores, distances, names, coaches and more (`tools/facts.py`, run second). Built from nflverse data and `tools/stadiums.txt` |
 | `gauntlet.js` | The Gauntlet: its shop, opponents, calls and scoring |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |
@@ -138,6 +138,7 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 ## Data and credits
 
 - Rosters, stats, snap counts, draft history and trades: [nflverse](https://github.com/nflverse/nflverse-data), licensed CC BY 4.0.
+- Older players in the college prompts: names from [Wikipedia](https://en.wikipedia.org/) categories, licensed CC BY-SA 4.0.
 - Player headshots: NFL.com images, matched through nflverse player IDs.
 
 ## Legal

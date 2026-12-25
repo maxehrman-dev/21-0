@@ -1,5 +1,5 @@
 """Builds people.json: the daily's player prompts, each with every player who counts, most famous first.
-Data: nflverse players.csv and draft_picks.csv (CC BY 4.0). Usage: python3 tools/people.py players.csv draft_picks.csv"""
+Data: nflverse players.csv and draft_picks.csv (CC BY 4.0). Older players: tools/alumni.json. Usage: python3 tools/people.py players.csv draft_picks.csv"""
 import csv, json, re, sys, os
 from collections import defaultdict
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
@@ -40,6 +40,23 @@ for n, c, pos, f in OLD: rows.append({'n': n, 'f': f, 'pos': pos, 'cols': [c], '
 have = {id(x['d']) for x in rows if x['d']}
 for d in D:
     if num(d['round']) == 1 and num(d['season']) >= 2000 and id(d) not in have: n = d['pfr_player_name']; rows.append({'n': n, 'f': LOUD.get(d['position'], 0) + num(d['w_av']) * .75, 'pos': d['position'], 'cols': [], 'd': d, 'first': n.split()[0], 'sur': n.split(' ', 1)[1]}); print('ADDED', n, d['season'], d['team'])
+# everyone else who played for a college and an NFL team, back to 1920 (tools/alumni.json)
+ALUM = json.load(open(os.path.join(root, 'tools', 'alumni.json'), encoding='utf8')); HOF = {norm(n) for n in ALUM['hof']}
+bare = lambda n: norm(re.sub(r',? (Jr\.?|Sr\.?|I{2,3}|IV|V)$', '', n))
+byname = defaultdict(list)
+for x in rows: byname[bare(x['n'])].append(x)
+SAID = {'Ole Miss': 'Mississippi'}
+for c, L in ALUM['college'].items():
+    c = next(k for k in (c, SAID.get(c), c + ' (FL)', 'Southern California' if c == 'USC' else None) if k and sum(k in x['cols'] for x in rows) >= 60)
+    mine = [x for x in rows if c in x['cols']]; here = {bare(x['n']) for x in mine}; theirs = {bare(n) for n in L}
+    # known by another first name in the player file: as famous there as here
+    odd = {(x['n'][0], norm(re.sub(r'.* ', '', re.sub(r',? (Jr\.?|Sr\.?|I{2,3}|IV|V)$', '', x['n'])))): x['f'] for x in mine if bare(x['n']) not in theirs}
+    for n in L:
+        k = bare(n)
+        if k in here or ' ' not in n: continue
+        old = [x['f'] for x in byname[k] if not x['cols']]; same = odd.get((n[0], norm(re.sub(r'.* ', '', re.sub(r',? (Jr\.?|Sr\.?|I{2,3}|IV|V)$', '', n)))))
+        f = max(old) if old else same if same is not None else KNOWN.get(n, 45 if norm(n) in HOF else -100)
+        rows.append({'n': n, 'f': f, 'pos': '', 'cols': [c], 'd': None, 'first': n.split()[0], 'sur': n.split(' ', 1)[-1]}); here.add(k)
 def out(L):
     seen, r = set(), []
     for x in sorted(L, key=lambda x: (-x['f'], x['n'])):
