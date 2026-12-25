@@ -6,7 +6,7 @@ from collections import Counter, defaultdict
 root = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..'); OUT = os.path.join(root, 'people.json')
 TEAMS = json.load(open(os.path.join(root, 'data.json'), encoding='utf8'))['teams']
 ALL = [g for g in csv.DictReader(open(sys.argv[1], encoding='utf8')) if g['home_score'] not in ('', 'NA')]
-MAN = {p['gsis_id']: p for p in csv.DictReader(open(sys.argv[2], encoding='utf8'))}; PBP = sys.argv[3:]
+PBP = sys.argv[3:]
 years = sorted(re.search(r'(\d{4})', os.path.basename(p)).group(1) for p in PBP)
 MOVED = {'OAK': 'LV', 'SD': 'LAC', 'STL': 'LA', 'GNB': 'GB', 'KAN': 'KC', 'NWE': 'NE', 'NOR': 'NO', 'SFO': 'SF', 'TAM': 'TB', 'SDG': 'LAC', 'RAM': 'LA', 'LAR': 'LA', 'RAI': 'LV', 'LVR': 'LV', 'PHO': 'ARI'}
 T = lambda t: MOVED.get(t, t)
@@ -14,7 +14,7 @@ for g in ALL:
     for k in ('home_qb_name', 'away_qb_name'): g[k] = {'Taysom Kyler Murray': 'Kyler Murray'}.get(g[k], g[k])
     g['h'], g['a'], g['hs'], g['as'], g['y'] = T(g['home_team']), T(g['away_team']), int(g['home_score']), int(g['away_score']), int(g['season'])
     g['prime'] = g['gametime'] >= '19:00'; g['win'] = g['h'] if g['hs'] > g['as'] else g['a'] if g['as'] > g['hs'] else None; g['lose'] = g['a'] if g['win'] == g['h'] else g['h'] if g['win'] else None
-FACTS, STARTS = [], []
+FACTS = []
 # rows: [name, count, other ways to say it...], most common first; u says what was counted, d is the deck
 def put(d, q, u, rows, where=FACTS, **more):
     rows = [r for r in rows if r]; assert len(rows) >= 8, (q, len(rows)); where.append(dict(d=d, q=q, u=u, a=rows, **more))
@@ -31,21 +31,8 @@ PEN = {'False Start': 'False start', 'Offensive Holding': 'Holding=Offensive hol
  'Illegal Touch Kick': 'Illegal touching of a kick', 'Illegal Touch Pass': 'Illegal touching=Illegal touch', 'Leverage': 'Leverage', 'Lowering the Head to Make Forcible Contact': 'Lowering the head=Lowering the helmet=Use of helmet=Leading with the helmet', 'Illegal Substitution': 'Illegal substitution', 'Illegal Bat': 'Illegal bat=Illegal batting=Batting', 'Illegal Double-Team Block': 'Illegal double-team block',
  'Illegal Crackback': 'Crackback block=Illegal crackback', 'Hip Drop Tackle': 'Hip-drop tackle=Hip drop', 'Leaping': 'Leaping', 'Illegal Kick/Kicking Loose Ball': 'Illegal kick=Kicking a loose ball', 'Clipping': 'Clipping', 'Illegal Peelback': 'Peel-back block', 'Invalid Fair Catch Signal': 'Invalid fair catch signal', 'Offside on Free Kick': 'Offside on a kickoff'}
 pen = Counter()
-did = defaultdict(Counter)      # who did what
-def by(what, r, *cols):
-    for c in cols:
-        p = MAN.get(r[c]); 
-        if p: did[what][p['display_name']] += 1
 for p in PBP:
     for r in csv.DictReader(gzip.open(p, 'rt', encoding='utf8')):
-        n = lambda c: int(float(r[c])) if r[c] not in ('', 'NA') else None
-        if r['play_type'] in ('pass', 'run') and '1' in (r['pass_touchdown'][:1], r['rush_touchdown'][:1]):
-            if r['pass_touchdown'][:1] == '1': by('threw', r, 'passer_player_id'); by('caught', r, 'receiver_player_id')
-            else: by('ran', r, 'rusher_player_id')
-        if r['play_type'] != 'no_play':
-            if r['interception'][:1] == '1': by('picked', r, 'interception_player_id')
-            if r['sack'][:1] == '1': by('sacked', r, 'sack_player_id', 'half_sack_1_player_id', 'half_sack_2_player_id')
-            if r['field_goal_result'] == 'made': by('kicked', r, 'kicker_player_id')
         k = r['penalty_type']
         if k in ('', 'NA'): continue
         if 'Too Many Men' in k: k = 'Too Many'
@@ -85,13 +72,32 @@ rows = []
 for i in sorted(names, key=lambda i: (-sg[i], i)):
     n = NAMED.get(i) or names[i].most_common(1)[0][0]; plain = i in ('Memorial Stadium/Baltimore',) or not n.startswith(('Memorial Stadium in', 'League Park in', 'Turner Field in', 'Tiger Stadium in'))
     L = [y for x in [n, *(x for x in names[i] if x != 'The Coliseum' and plain), *ALSO.get(i, '').split('|')] if x for y in short(x)]; rows.append([n, sg[i] or None, *[x for x in dict.fromkeys(L) if x != n]])
-put('list', 'a stadium that has hosted an NFL game', '# game~ played there', rows)
+put('list', 'a stadium that has hosted an NFL game (not preseason)', '# game~ played there', rows)
 
-# ---- who did it: by how often ----
-for k, q, u in (('caught', 'caught a touchdown', '# touchdown catch*'), ('ran', 'run for a touchdown', '# rushing touchdown~'), ('threw', 'thrown a touchdown', '# touchdown pass*'), ('picked', 'intercepted a pass', '# interception~'), ('sacked', 'had a sack', 'in on # sack~'), ('kicked', 'made a field goal', '# field goal~')):
-    put('did', f'an NFL player who has {q} since {years[0]}', u, [[n, c] for n, c in did[k].most_common()], w=1)
+# the ones with something special about them, taken from the rows above
+at = lambda ids: [i for i in sorted(names, key=lambda i: (-sg[i], i)) if i in ids]; ROW = dict(zip(sorted(names, key=lambda i: (-sg[i], i)), rows))
+where = lambda g: ABROAD.get((g['gameday'], g['home_team'])) or FIX.get((g['stadium_id'], g['stadium']), g['stadium_id'])
+def some(q, u, c, note=None): put('list', q, u, [[ROW[i][0], c[i], *ROW[i][2:]] for i in sorted(c, key=lambda i: (-c[i], i == note, -sg[i], i))])
+SB = Counter(where(g) for g in ALL if g['game_type'] == 'SB'); NAME = {r[0]: i for i, r in ROW.items()}
+for n, k in {'LA Coliseum': 2, 'Orange Bowl': 5, 'Tulane Stadium': 3, 'Rice Stadium': 1, 'Superdome': 5, 'Rose Bowl': 5, 'Tampa Stadium': 2, 'Pontiac Silverdome': 1, 'Stanford Stadium': 1, 'Qualcomm Stadium': 2, 'Hard Rock Stadium': 2, 'Metrodome': 1, 'Georgia Dome': 1, 'Sun Devil Stadium': 1, 'Hard Rock Stadium ': 1}.items(): SB[NAME[n.strip()]] += k      # January 1967 to January 1999
+assert sum(SB.values()) == 60, sum(SB.values()); some('a stadium that has hosted a Super Bowl', 'hosted # Super Bowl~', SB, NAME['Stanford Stadium'])
+some('a stadium outside the United States that has hosted an NFL game (not preseason)', '# game~ played there', Counter({NAME[n]: sg[NAME[n]] for n in ('Wembley Stadium', 'Tottenham Hotspur Stadium', 'Twickenham Stadium', 'Allianz Arena', 'Deutsche Bank Park', 'Olympic Stadium in Berlin', 'Croke Park', 'Santiago Bernabéu', 'Estadio Azteca', 'Rogers Centre', 'Corinthians Arena', 'Maracanã', 'Stade de France', 'Melbourne Cricket Ground')}), NAME['Olympic Stadium in Berlin'])
+some('a stadium that has hosted an NFL playoff game since 1999', '# playoff game~ there since 1999', Counter(where(g) for g in ALL if g['game_type'] != 'REG'))
+for k in sorted(TEAMS): some(f"a stadium the {TEAMS[k]['nick']} have played in since 1999 (not preseason)", 'they have played there # time~ since 1999', Counter(where(g) for g in ALL if k in (g['h'], g['a'])))
+# ---- college stadiums: the ones today's top-level teams play in, by how often each is looked up (tools/college_stadiums.json)
+NEW = {'Nebraska': 'Memorial Stadium', 'Clemson': 'Memorial Stadium in Clemson', 'Indiana': 'Memorial Stadium in Bloomington', 'Arkansas': 'Razorback Stadium', 'Texas': 'Darrell K Royal Stadium', 'UConn': 'Rentschler Field', 'Tulsa': 'Chapman Stadium', 'Western Kentucky': 'L. T. Smith Stadium', 'Oklahoma': 'Oklahoma Memorial Stadium', 'Middle Tennessee': 'Floyd Stadium', 'USC': 'LA Coliseum', 'UCLA': 'Rose Bowl', 'Memphis': 'Liberty Bowl Memorial Stadium', 'Virginia Tech': 'Lane Stadium', 'Akron': 'InfoCision Stadium', 'Hawai{{okina}}i': 'Ching Athletics Complex', 'UTEP': 'Sun Bowl Stadium'}
+CALL = {'Nebraska': 'Tom Osborne Field|Memorial Stadium in Lincoln|Nebraska Memorial Stadium', 'Clemson': 'Clemson Memorial Stadium|Death Valley|Frank Howard Field', 'Indiana': 'Indiana Memorial Stadium|Merchants Bank Field', 'Arkansas': 'Donald W Reynolds Razorback Stadium|Frank Broyles Field', 'Texas': 'DKR|Texas Memorial Stadium|Darrell K Royal Texas Memorial Stadium|Royal Memorial Stadium', 'UConn': 'Pratt & Whitney Stadium at Rentschler Field|Pratt & Whitney Stadium', 'Tulsa': 'Skelly Field|Skelly Field at H A Chapman Stadium|H A Chapman Stadium', 'Western Kentucky': 'Houchens Industries L T Smith Stadium|Houchens Smith Stadium',
+ 'Oklahoma': 'Gaylord Family Oklahoma Memorial Stadium|Owen Field|Gaylord Family Stadium|The Palace on the Prairie', 'Middle Tennessee': 'Johnny Red Floyd Stadium|Johnny Floyd Stadium', 'USC': 'Los Angeles Memorial Coliseum|Los Angeles Coliseum|The Coliseum|Coliseum|Memorial Coliseum', 'UCLA': 'Rose Bowl Stadium', 'Memphis': 'Simmons Bank Liberty Stadium|Liberty Bowl|Simmons Bank Stadium', 'Virginia Tech': 'Worsham Field', 'Akron': 'Summa Field|InfoCision Stadium Summa Field', 'Hawai{{okina}}i': 'Clarence T C Ching Athletics Complex|Clarence Ching Stadium|Ching Stadium', 'UTEP': 'Sun Bowl',
+ 'Michigan': 'The Big House|Big House', 'LSU': 'Death Valley|LSU Stadium', 'Florida': 'The Swamp|Florida Field|Swamp|Steve Spurrier Florida Field', 'Ohio State': 'The Horseshoe|Horseshoe|The Shoe|Shoe', 'Arizona State': 'Sun Devil Stadium|Frank Kush Field', 'Arizona': 'Arizona Stadium', 'Texas Tech': 'Jones AT&T Stadium|Jones Stadium|Jones ATT Stadium', 'Louisville': "Cardinal Stadium|Papa John's Cardinal Stadium|Papa Johns", 'Syracuse': 'Carrier Dome|The Dome|JMA Dome', 'Minnesota': 'TCF Bank Stadium', 'Boise State': 'The Blue|Bronco Stadium|The Smurf Turf|Blue Turf', 'Pittsburgh': 'Heinz Field', 'Vanderbilt': 'Vanderbilt Stadium|Dudley Field',
+ 'Kentucky': 'Commonwealth Stadium', 'UCF': 'The Bounce House|Spectrum Stadium|Bounce House|FBC Mortgage Stadium|Bright House Networks Stadium', 'Maryland': 'Maryland Stadium|Byrd Stadium|Capital One Field', 'Rutgers': 'Rutgers Stadium|HighPoint.com Stadium', 'Fresno State': 'Bulldog Stadium|Save Mart Stadium', 'Penn State': 'Happy Valley', 'Florida State': 'Bobby Bowden Field|Doak', 'Colorado State': 'Sonny Lubick Field', 'Wake Forest': 'Groves Stadium|Truist Field|BB&T Field|Allegacy Stadium', 'South Carolina': 'Willy B|The Cockpit', 'Miami': 'Joe Robbie Stadium|Sun Life Stadium|Dolphin Stadium|Pro Player Stadium', 'Appalachian State': 'The Rock', 'Houston': 'Space City Financial Stadium',
+ 'Kansas State': 'Bill Snyder Stadium|Bill Snyder Family Stadium', 'Kansas': 'Kansas Memorial Stadium|Memorial Stadium in Lawrence', 'Illinois': 'Illinois Memorial Stadium|Memorial Stadium in Champaign', 'California': 'Cal Memorial Stadium|Memorial Stadium in Berkeley', 'Navy': 'Navy Marine Corps Stadium|Navy Stadium', 'Tennessee': 'Rocky Top', 'West Virginia': 'Mountaineer Field', 'Baylor': 'Baylor Stadium', 'Missouri': 'Memorial Stadium in Columbia|Missouri Memorial Stadium', 'Florida Atlantic': 'FAU Stadium', 'FIU': 'Riccardo Silva Stadium|FIU Stadium', 'North Texas': 'Apogee Stadium', 'Texas State': 'Bobcat Stadium|Jim Wacker Field', 'Rice': 'Rice Stadium', 'Southern Miss': 'M M Roberts Stadium|The Rock at Southern Miss|Roberts Stadium', 'Jacksonville State': 'Burgess Snow Field|JSU Stadium',
+ 'Louisiana-Monroe': 'Malone Stadium', 'Toledo': 'Glass Bowl Stadium', 'New Mexico': 'Dreamstyle Stadium', 'Georgia State': 'Turner Field|Georgia State Stadium', 'Temple': 'The Linc', 'South Florida': 'Ray Jay', 'UNLV': 'Las Vegas Stadium', 'Louisiana': 'Our Lady of Lourdes Stadium|Cajun Field', 'Buffalo': 'UB Stadium|University at Buffalo Stadium', 'Troy': 'Troy Memorial Stadium', 'Kennesaw State': 'Fifth Third Bank Stadium', 'Old Dominion': 'Foreman Field'}
+C = json.load(open(os.path.join(root, 'tools', 'college_stadiums.json'), encoding='utf8')); L = []; miss = (set(NEW) | set(CALL)) - {c[2] for c in C}; assert not miss, miss
+for page, n, team, v in sorted(C, key=lambda c: (-c[3], c[1])):      # the ones today's top-level teams play in, by how often each is looked up
+    N = NEW.get(team, n); L.append([N, v, *(x for x in dict.fromkeys(y for a in [N, n, re.sub(r' \(.*', '', page), *CALL.get(team, '').split('|')] if a for y in (short(a) if N != 'Memorial Stadium' else [a])) if x != N)])
+put('list', 'a stadium a major college football team plays in now', 'looked up # time~ a month', L)
 
-# ---- coaches and quarterbacks ----
+# ---- coaches ----
 # who took over during a season, whom games.csv leaves out, and the playoffs of January 1999, from before it starts
 TOOK_OVER = {'Jeff Ulbrich': 12, 'Darren Rizzi': 8, 'Mike Kafka': 7, 'Thomas Brown': 5, 'John Fassel': 3}
 def coach(q, games, u, side=('h', 'a'), also={}):
@@ -100,18 +106,6 @@ def coach(q, games, u, side=('h', 'a'), also={}):
     c['Jerry Rosburg'] += c.pop('Jay Rosburg', 0); c += Counter({n: k for n, k in also.items() if n not in c})
     put('men', q, u, [[n, k] for n, k in c.most_common() if n and n != 'NA'], w=1)
 coach('someone who has been an NFL head coach since 2000', [g for g in ALL if g['y'] >= 2000], 'coached # game~', also=TOOK_OVER); coach('a head coach who has won a playoff game since 1999', [g for g in ALL if g['game_type'] != 'REG'], '# playoff win~', ('w',), {'Bill Parcells': 1, 'Vince Tobin': 1})
-def passers(q, games, u, teams=None, where=FACTS, only=None, also={}):
-    c = Counter()
-    for g in games:
-        for s, t in (('home_qb_name', g['h']), ('away_qb_name', g['a'])):
-            if (not teams or t == teams) and (not only or g[s] in only) and g[s] not in ('', 'NA'): c[g[s]] += 1
-    for n in list(c):      # one man, listed with and without his suffix
-        m = re.sub(r' (Jr\.?|Sr\.?|I{2,3}|IV|V)$', '', n)
-        if m != n and m in c: c[n] += c.pop(m)
-    put('start' if teams else 'men', q, u, [[n, k] for n, k in (c + Counter({n: also[n] for n in also if n not in c})).most_common()], where, w=1)
-passers('a quarterback who has started a Super Bowl since 1999', ALL, '# start~ since 1999', only={g[s] for g in SB for s in ('home_qb_name', 'away_qb_name')} | {'Chris Chandler'}, also={'John Elway': 3})
-for t in sorted(TEAMS): passers(f"a quarterback who has started for the {TEAMS[t]['nick']} since 1999", ALL, '# start~', t, STARTS, also={'DEN': {'John Elway': 3}, 'NE': {'Scott Zolak': 1}}.get(t, {}))
-
-J = json.load(open(OUT, encoding='utf8')); J['fact'] = FACTS; J['start'] = STARTS
+J = json.load(open(OUT, encoding='utf8')); J['fact'] = FACTS
 json.dump(J, open(OUT, 'w', encoding='utf8'), ensure_ascii=False, separators=(',', ':'))
-for f in FACTS + (STARTS if '-v' in os.environ.get('V', '') else STARTS[:2]): print(len(f['a']), f['q'], '|', ', '.join(f'{r[0]} {r[1]}' for r in f['a'][:6]), '..', ', '.join(f'{r[0]} {r[1]}' for r in f['a'][-4:]))
+for f in FACTS: print(len(f['a']), f['q'], '|', ', '.join(f'{r[0]} {r[1]}' for r in f['a'][:6]), '..', ', '.join(f'{r[0]} {r[1]}' for r in f['a'][-4:]))

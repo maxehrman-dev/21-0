@@ -26,7 +26,7 @@ def ask(T):
             while e in to: e = to[e]
             p = P.get(e, {}); PAGE[t] = [month(p.get('pageviews')), bool(re.search(r'football|quarterback|linebacker|running back|wide receiver|NFL', p.get('description', '')))]
         json.dump(PAGE, open(WORK, 'w', encoding='utf8')); print(len(PAGE), 'done', max(0, len(T) - i - 50), 'to go', flush=True); time.sleep(1)
-ask(NAMES)
+ask(n for n in NAMES if '(' not in n)
 # more than one person by that name: the page says which one it is
 SAY = {'QB': 'quarterback', 'RB': 'running back', 'HB': 'running back', 'FB': 'fullback', 'WR': 'wide receiver', 'TE': 'tight end', 'K': 'placekicker', 'P': 'punter', 'LS': 'long snapper', 'CB': 'cornerback', 'S': 'safety', 'SS': 'safety', 'FS': 'safety', 'SAF': 'safety', 'DB': 'defensive back',
        'DE': 'defensive end', 'DT': 'defensive tackle', 'NT': 'defensive tackle', 'LB': 'linebacker', 'OLB': 'linebacker', 'ILB': 'linebacker', 'MLB': 'linebacker', 'T': 'offensive tackle', 'OT': 'offensive tackle', 'G': 'guard', 'OG': 'guard', 'C': 'center', 'OL': 'offensive lineman', 'DL': 'defensive lineman'}
@@ -41,10 +41,15 @@ def more(n):
 LISTED = defaultdict(set)
 for f in glob.glob(os.path.join(sys.argv[4], 'cat_*.json')) if len(sys.argv) > 4 else []:
     for t in json.load(open(f, encoding='utf8')): LISTED[bare(t.split(' (')[0])].add(t)
-pages = lambda n: sorted(LISTED[bare(n)]) or list(more(n))
-lost = [n for n in NAMES if not PAGE[n][1]]; print('not found at first:', len(lost)); ask(t for n in lost for t in pages(n))
+# a man who shares his name goes by his job too, "Roy Williams (receiver)": only a page that says so is his
+SAME = {'receiver': 'receiver|end', 'lineman': 'tackle|guard|center|lineman|offensive', 'safety': 'safety|defensive back', 'cornerback': 'cornerback|defensive back', 'defensive back': 'safety|cornerback|defensive back', 'defensive end': 'defensive (end|line)', 'defensive tackle': 'defensive (tackle|line)|nose', 'edge rusher': 'linebacker|defensive end', 'running back': 'running back|fullback|halfback', 'kicker': 'kicker'}
+def pages(n):
+    base, _, job = n.partition(' ('); job = job.rstrip(')'); L = [*sorted(LISTED[bare(base)]), *more(base)]
+    return [t for t in dict.fromkeys(L) if '(' in t and re.search(SAME.get(job, job), t.split('(')[1])] if job else list(dict.fromkeys(L)) 
+lost = [n for n in NAMES if '(' in n or not PAGE[n][1]]; print('not found at first:', len(lost)); ask(t for n in lost for t in pages(n))
 V = {}
 for n in NAMES:
-    v = max([PAGE[t][0] for t in [n, *pages(n), *more(n)] if t in PAGE and PAGE[t][1]], default=0)
+    v = max([PAGE[t][0] for t in ([] if '(' in n else [n]) + pages(n) if t in PAGE and PAGE[t][1]], default=0)
     if v: V[bare(n)] = max(v, V.get(bare(n), 0))
+if os.path.exists(OUT): V = {**json.load(open(OUT, encoding='utf8'))['views'], **V}      # what an earlier run found stays
 json.dump({'views': dict(sorted(V.items()))}, open(OUT, 'w', encoding='utf8'), separators=(',', ':')); print('DONE', len(V), 'of', len(NAMES), flush=True)
