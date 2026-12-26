@@ -4,11 +4,11 @@
 
 questions.txt has every question and what its answers are worth, all placed by hand. lists.json has every right answer to the
 questions that have a list on record. Stops if an answer is not on its list, is there twice, or a question does not have
-exactly one answer worth 100, so a question can never go out with a hole in it."""
+exactly one answer worth 100, or has fewer than 75, or is like another the same day or the day before, so a question can never go out with a hole in it."""
 import json, os, re, sys, unicodedata
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-WORTH, QS = [10, 15, 30, 60, 85, 100], 7
+WORTH, QS, LEAST, EASY = [10, 15, 30, 60, 85, 100], 7, 75, 8
 # what fans call them: added to that player's name wherever he is an answer
 NICK = {l.split('=')[0]: l.split('=')[1:] for l in '''Rob Gronkowski=Gronk
 Christian McCaffrey=CMC=Run CMC
@@ -65,8 +65,8 @@ def main():
         if not line.strip() or line[0] == '#': continue
         if line.startswith('== '): days.append([]); continue
         if line[0] in '?@&':
-            name, text, unit = [x.strip() for x in (line[2:] + ' ').split('|')]
-            q = {'q': text, 'a': [], 'list': name, 'at': {}}
+            name, text, unit, kind = [x.strip() for x in line[2:].split('|')]
+            q = {'q': text, 'a': [], 'list': name, 'at': {}, 'kind': kind}
             if line[0] != '?': q['who'] = line[0]
             if unit: q['u'] = unit
             days[-1].append(q); continue
@@ -84,13 +84,18 @@ def main():
     out = []
     for n, day in enumerate(days, 1):
         if len(day) != QS: bad.append((n, f'{len(day)} questions'))
-        if sum(q.get('who') == '@' for q in day) > 3 and n < 16: bad.append((n, 'more than three about players'))
+        if sum(q.get('who') == '@' for q in day) > 3: bad.append((n, 'more than three about players'))
+        kinds, prev = [q['kind'] for q in day], {q['kind'] for q in days[n - 2]}      # the day before the first is the last
+        if len(set(kinds)) != len(kinds): bad.append((n, 'two of a kind in a day'))
+        if prev & set(kinds): bad.append((n, 'like the day before: ' + ', '.join(prev & set(kinds))))
         for q in day:
             if q['list'] != '-':      # everything on the list that was not placed
                 for name, e in lists[q['list']].items():
                     v, r, also = pull(q, e)
                     if key(name) not in q['at']: q['a'].append([name, r, v, '', *also, *(NICK.get(name, []) if 'who' in q else [])])
             if sum(r[1] == 5 for r in q['a']) != 1: bad.append((q['q'], 'needs exactly one 100'))
+            if len(q['a']) < LEAST: bad.append((q['q'], f"only {len(q['a'])} answers"))
+            if sum(r[1] < 2 for r in q['a']) < EASY: bad.append((q['q'], 'not enough easy answers'))
             taken = {k: k for k in q['at']}; rows = []
             for r in sorted(q['a'], key=lambda r: r[1]):      # another way to say it never gets in the way of an answer
                 also = []

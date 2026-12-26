@@ -128,7 +128,7 @@ They play the engine end to end: a full 2026 season, trade-value sanity checks, 
 | `fun.js` | XP, levels, medals, called shots and live win odds: rules only, kept apart from the simulation |
 | `tags.js` | Player style tags (Deep threat, Run stuffer...) picked from each player's real numbers. Display only |
 | `ball.js` | The daily challenge: its prompts and answers, reading what people type, scoring and friend links |
-| `people.json` | The daily's questions and every answer that counts, with its points. Built by `python3 tools/build.py` from `tools/questions.txt` (the questions and points, by hand) and `tools/lists.json` (every right answer to the questions that go by a record, such as who has beaten Tom Brady) |
+| `people.json` | The daily's questions and every answer that counts, with its points. Built by `python3 tools/build.py` from `tools/questions.txt` (the questions and points, by hand) and `tools/lists.json` (every right answer to the questions that go by a record, such as who has 20 sacks). It stops if a question has fewer than 75 answers, or is like another the same day or the day before |
 | `gauntlet.js` | The Gauntlet: its shop, opponents, calls and scoring |
 | `data.json` | Rosters, contracts, ratings, potential, production, hype, schedule and 2027 prospects |
 | `heads.json`, `img/` | Player headshot sprite sheets, one per team |
